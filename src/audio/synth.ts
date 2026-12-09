@@ -163,6 +163,15 @@ export class Synth {
       case 'comboLost':
         this.tone(500, 0.15, 'triangle', 0.1, 300);
         break;
+      case 'splash':
+        this.noise(0.25, 0.25 + i * 0.25, 1400);
+        this.tone(600, 0.12, 'sine', 0.08, 1400);
+        break;
+      case 'sluice':
+        this.noise(0.3, 0.3, 350);
+        this.tone(160, 0.2, 'square', 0.08, 110);
+        this.arp([392, 494, 587], 0.06, 'triangle', 0.15, 0.14);
+        break;
       case 'spawn':
         this.tone(300, 0.2, 'sine', 0.15, 900);
         break;

@@ -98,12 +98,13 @@ export class Screens {
       const unlocked = !!lvl.load && actions.isUnlocked(lvl.id);
       const node = el('button', `node ${unlocked ? '' : 'locked'} ${lvl.isBoss ? 'boss' : ''} ${rec?.completed ? 'done' : ''}`);
       node.style.setProperty('--offset', `${Math.sin(i * 1.6) * 10}%`);
-      const status = !lvl.load ? 'En construction' : unlocked ? (rec?.completed ? 'Terminé' : 'Nouveau !') : 'Verrouillé';
+      const status = !lvl.load ? 'En construction' : unlocked ? (rec?.completed ? 'Terminé' : (lvl.introduces ? 'Nouveauté :' : 'À jouer')) : 'Verrouillé';
       node.innerHTML = `
         <div class="num">${lvl.isBoss ? '☠' : lvl.number}</div>
         <div class="info">
           <div class="name">${lvl.name}</div>
           <div class="sub">${status}${rec ? ` · ${fmt(rec.bestScore)} pts` : ''}</div>
+          ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
           ${rec ? `<div class="sub">${bouletsRow(rec.bestBoulets, rec.totalBoulets)} ${rec.perfect ? '<span class="perfect-mini">PERFECT</span>' : ''}</div>` : ''}
         </div>`;
       if (unlocked) node.addEventListener('click', () => this.levelDetail(lvl, world, actions));
@@ -125,6 +126,7 @@ export class Screens {
     card.innerHTML = `
       <p class="kicker">Monde ${world.number} · Niveau ${lvl.number}${lvl.isBoss ? ' · BOSS' : ''}</p>
       <h2>${lvl.name}</h2>
+      ${lvl.introduces ? `<p class="hint">Au programme : <b>${lvl.introduces}</b></p>` : ''}
       <div class="records">
         <div><span>Meilleur score</span><b>${rec ? fmt(rec.bestScore) : '—'}</b></div>
         <div><span>Meilleur temps</span><b>${rec?.bestTime != null ? formatTime(rec.bestTime) : '—'}</b></div>

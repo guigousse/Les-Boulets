@@ -7,7 +7,7 @@ import type { CircleCollider, Collider, Contact, SegmentCollider } from '../core
 import type { BossDef, TargetVariant } from '../data/types';
 import type { HitOptions } from './scoring';
 
-export type FxKind = 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame';
+export type FxKind = 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water';
 
 export type SfxName =
   | 'flipper'
@@ -33,7 +33,9 @@ export type SfxName =
   | 'portal'
   | 'tick'
   | 'comboLost'
-  | 'spawn';
+  | 'spawn'
+  | 'splash'
+  | 'sluice';
 
 export interface Hooks {
   score(base: number, x: number, y: number, opts?: HitOptions): void;
@@ -46,6 +48,8 @@ export interface Hooks {
   jam(x: number, y: number): void;
   bossDefeated(boss: BossEntity): void;
   isSolved(puzzleId: string): boolean;
+  toggleSluice(id: string): void;
+  sluiceState(id: string): boolean;
   /** Multiplicateur de dégâts (Chevalier Brise-Roc). */
   damage(): number;
   popup(text: string, x: number, y: number, color?: string): void;
@@ -130,6 +134,31 @@ export class Target extends Entity {
     this.flash = 0.25;
     h.targetHit(this.id);
     h.fx(this.variant === 'flame' ? 'flame' : 'gold', this.x, this.y, 10);
+  }
+}
+
+/** Vanne : roue de bois qui bascule les courants reliés à chaque coup. */
+export class Sluice extends Entity {
+  readonly kind = 'sluice';
+  /** Angle visuel de la roue. */
+  turn = 0;
+  constructor(room: number, x: number, y: number, public id: string) {
+    super(room, x, y);
+    this.own(circle(x, y, 16, { restitution: 0.5, kick: 320, kickThreshold: 40 }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const target = h.sluiceState(this.id) ? Math.PI : 0;
+    this.turn += (target - this.turn) * Math.min(1, dt * 8);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.3;
+    this.cooldown = 0.5;
+    h.toggleSluice(this.id);
+    h.score(200, this.x, this.y - 24);
+    h.sfx('sluice');
+    h.fx('water', this.x, this.y, 12);
+    h.shake(3);
   }
 }
 
@@ -434,6 +463,7 @@ export type AnyEntity =
   | Sling
   | Target
   | Totem
+  | Sluice
   | ShieldBearer
   | ShieldTrigger
   | Jammer

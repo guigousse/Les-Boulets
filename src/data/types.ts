@@ -7,7 +7,14 @@
 
 export type Side = 'left' | 'right';
 
-export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal';
+export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal' | 'lotus';
+
+export type FlowDir = 'up' | 'down' | 'left' | 'right';
+
+/** Ambiance lumineuse d'une section (palette du décor). */
+export type Ambience = 'dawn' | 'jungle' | 'dusk' | 'blaze' | 'lagoon';
+
+export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice';
 
 export type ElementDef =
   | { type: 'bumper'; x: number; y: number; r?: number }
@@ -27,7 +34,16 @@ export type ElementDef =
   | { type: 'door'; puzzle: string; x1: number; y1: number; x2: number; y2: number }
   /** Portail/totem de fin de niveau. */
   | { type: 'portal'; x: number; y: number; requires?: string }
-  | { type: 'boss'; boss: BossDef; x: number; y: number };
+  | { type: 'boss'; boss: BossDef; x: number; y: number }
+  /**
+   * Courant d'eau (rectangle x, y, w, h) qui porte le boulet dans une direction.
+   * Avec `sluice`, une vanne bascule le courant vers `altDir` (ou le coupe).
+   */
+  | { type: 'current'; x: number; y: number; w: number; h: number; dir: FlowDir; strength?: number; sluice?: string; altDir?: FlowDir | 'off' }
+  /** Vanne : chaque coup bascule les courants qui lui sont reliés. */
+  | { type: 'sluice'; id: string; x: number; y: number }
+  /** Plaque gravée d'indice (tutoriel) : pictogramme + quelques mots. */
+  | { type: 'hint'; x: number; y: number; text: string; icon: HintIcon };
 
 export type PuzzleDef =
   /** Allumer toutes les cibles, sans limite de temps. */
@@ -58,6 +74,7 @@ export interface SectionDef {
   id: string;
   name: string;
   kind: SectionKind;
+  ambience?: Ambience;
   /** Un checkpoint est enregistré en entrant dans la section. */
   checkpoint?: boolean;
   rooms: RoomDef[];
@@ -101,6 +118,8 @@ export interface LevelEntry {
   /** Définition jouable ; absente = niveau en construction. */
   load?: () => LevelDef;
   isBoss?: boolean;
+  /** Mécanique présentée pour la première fois dans ce niveau. */
+  introduces?: string;
 }
 
 export interface WorldDef {

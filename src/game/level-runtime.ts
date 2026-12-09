@@ -7,7 +7,7 @@ import { makeFlipper, PhysicsWorld, segment } from '../core/physics';
 import type { Flipper } from '../core/physics';
 import { buildShell, ROOM_H } from '../data/geometry';
 import type { RoomShell, ShellRole, Zone } from '../data/geometry';
-import type { ElementDef, LevelDef, RoomDef, SectionDef, Side } from '../data/types';
+import type { ElementDef, FlowDir, HintIcon, LevelDef, RoomDef, SectionDef, Side } from '../data/types';
 import {
   BossEntity,
   Bumper,
@@ -19,6 +19,7 @@ import {
   Portal,
   ShieldBearer,
   Sling,
+  Sluice,
   Target,
   Totem,
 } from './entities';
@@ -61,6 +62,26 @@ export interface Updraft {
   gate: ExitGate | null;
 }
 
+export interface Current {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  dir: FlowDir;
+  altDir: FlowDir | 'off';
+  sluice: string | undefined;
+  strength: number;
+  room: number;
+}
+
+export interface Hint {
+  x: number;
+  y: number;
+  text: string;
+  icon: HintIcon;
+  room: number;
+}
+
 export const roomOriginY = (index: number): number => -index * ROOM_H;
 
 export function roomIndexAt(y: number, count: number): number {
@@ -84,6 +105,10 @@ export class LevelRuntime {
   readonly statics: StaticSeg[] = [];
   readonly updrafts: Updraft[] = [];
   readonly flipperRoom = new Map<Flipper, number>();
+  readonly currents: Current[] = [];
+  /** État des vannes : `true` = basculée. */
+  readonly sluices = new Map<string, boolean>();
+  readonly hints: Hint[] = [];
   /** Tous les boulets du niveau (cages + boss). */
   readonly bouletIds: string[] = [];
 
@@ -208,6 +233,27 @@ export class LevelRuntime {
       case 'portal':
         this.entities.push(new Portal(i, el.x, el.y + oy, el.requires));
         break;
+      case 'current':
+        this.currents.push({
+          x0: el.x,
+          y0: el.y + oy,
+          x1: el.x + el.w,
+          y1: el.y + el.h + oy,
+          dir: el.dir,
+          altDir: el.altDir ?? 'off',
+          sluice: el.sluice,
+          strength: el.strength ?? 1600,
+          room: i,
+        });
+        if (el.sluice && !this.sluices.has(el.sluice)) this.sluices.set(el.sluice, false);
+        break;
+      case 'sluice':
+        if (!this.sluices.has(el.id)) this.sluices.set(el.id, false);
+        this.entities.push(new Sluice(i, el.x, el.y + oy, el.id));
+        break;
+      case 'hint':
+        this.hints.push({ x: el.x, y: el.y + oy, text: el.text, icon: el.icon, room: i });
+        break;
       case 'boss':
         this.bouletIds.push(el.boss.bouletId);
         if (!freed.has(el.boss.bouletId)) this.entities.push(new BossEntity(i, el.x, el.y + oy, el.boss));
@@ -239,6 +285,15 @@ export class LevelRuntime {
     const room = this.rooms[s.baseRoom]!;
     const sp = room.def.spawn ?? { x: 200, y: 200 };
     return { x: sp.x, y: sp.y + room.originY };
+  }
+
+  /** Direction effective d'un courant selon sa vanne. */
+  currentDir(c: Current): FlowDir | 'off' {
+    return c.sluice && this.sluices.get(c.sluice) ? c.altDir : c.dir;
+  }
+
+  toggleSluice(id: string): void {
+    this.sluices.set(id, !this.sluices.get(id));
   }
 
   updraftActive(u: Updraft): boolean {

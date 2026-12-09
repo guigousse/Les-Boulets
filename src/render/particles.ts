@@ -24,6 +24,7 @@ const PALETTES: Record<FxKind, string[]> = {
   free: ['#ffd45c', '#7dff8a', '#ffffff', '#ffb0d0'],
   shock: ['#a6f0ff', '#5fc6e8'],
   flame: ['#ff7a2a', '#ffd45c', '#ff3d1f'],
+  water: ['#bff8ff', '#5fe0e8', '#ffffff', '#36b8c8'],
 };
 
 const MAX = 600;
@@ -51,7 +52,7 @@ export class Particles {
         max: life,
         size: shape === 'dot' ? 2 + Math.random() * 2.5 : 3 + Math.random() * 4,
         color: pal[i % pal.length]!,
-        gravity: kind === 'flame' ? -200 : kind === 'spark' || kind === 'gold' ? 300 : 700,
+        gravity: kind === 'flame' ? -200 : kind === 'spark' || kind === 'gold' ? 300 : kind === 'water' ? 900 : 700,
         shape,
         rot: Math.random() * 6,
         vr: (Math.random() - 0.5) * 12,

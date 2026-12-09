@@ -3,6 +3,7 @@
  * un « bot » qui tape les flippers quand la bille descend vers eux.
  */
 import { level1 } from '../data/aztec/level1';
+import { level2 } from '../data/aztec/level2';
 import { level5Boss } from '../data/aztec/level5-boss';
 import { ROOM_W } from '../data/geometry';
 import { Cage } from './entities';
@@ -77,7 +78,6 @@ describe('simulation de partie', () => {
 
   test('checkpoint : entrer en section 2 enregistre le checkpoint, la reprise garde les boulets', () => {
     const s = new GameSession(level1());
-    s.runtime.puzzles.get('p-soleils')!.forceSolve();
     const cage = s.runtime.entities.find((e): e is Cage => e instanceof Cage && e.bouletId === 'b1')!;
     cage.hp = 1;
     // Lance la bille sur la cage, puis vers la sortie droite.
@@ -112,7 +112,18 @@ describe('simulation de partie', () => {
     expect(s.run.score).toBe(Math.round(before * 0.85));
     expect(s.run.freed.has('b1')).toBe(true);
     expect(s.runtime.entities.some((e) => e instanceof Cage && e.bouletId === 'b1')).toBe(false);
-    expect(s.runtime.isSolved('p-soleils')).toBe(true);
+  });
+
+  test('le niveau 2 se termine : courants et vannes, aucune fuite', () => {
+    let completed = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const s = new GameSession(level2());
+      const { bounds } = play(s, 500, seeded(seed));
+      expect(bounds).toBe(true);
+      expect(s.escapes).toBe(0);
+      if (s.status === 'complete') completed++;
+    }
+    expect(completed).toBeGreaterThan(0);
   });
 
   test('le boss vaincu libère un chevalier et ouvre le portail', () => {

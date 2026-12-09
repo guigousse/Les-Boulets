@@ -4,14 +4,23 @@
  * Un niveau sans `load` est « en construction » : visible mais non jouable.
  */
 import { level1 } from './aztec/level1';
+import { level2 } from './aztec/level2';
 import { level5Boss } from './aztec/level5-boss';
 import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
 
-const stub = (worldId: string, names: string[], loaders: Partial<Record<number, () => LevelDef>> = {}): LevelEntry[] =>
+interface Playable {
+  load: () => LevelDef;
+  introduces?: string;
+}
+
+const stub = (worldId: string, names: string[], playable: Partial<Record<number, Playable>> = {}): LevelEntry[] =>
   names.map((name, i) => {
     const entry: LevelEntry = { id: `${worldId}-${i + 1}`, number: i + 1, name, isBoss: i === 4 };
-    const load = loaders[i + 1];
-    if (load) entry.load = load;
+    const p = playable[i + 1];
+    if (p) {
+      entry.load = p.load;
+      if (p.introduces) entry.introduces = p.introduces;
+    }
     return entry;
   });
 
@@ -34,7 +43,11 @@ export const WORLDS: WorldDef[] = [
     levels: stub(
       'aztec',
       ['Le Temple des Lierres', 'Les Jardins Suspendus', 'La Cascade d’Obsidienne', 'Le Marché des Plumes', 'Le Serpent de Jade'],
-      { 1: level1, 5: level5Boss },
+      {
+        1: { load: level1, introduces: 'Flippers, glyphes et ascension' },
+        2: { load: level2, introduces: 'Courants d’eau et vannes' },
+        5: { load: level5Boss, introduces: 'Premier boss' },
+      },
     ),
   },
   {

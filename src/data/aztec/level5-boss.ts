@@ -15,6 +15,7 @@ export function level5Boss(): LevelDef {
         id: 'arena',
         name: 'L’Arène du Serpent',
         kind: 'boss',
+        ambience: 'dusk',
         puzzles: [{ id: 'p-cristaux', kind: 'timed', targets: ['cr-l', 'cr-r'], window: 6, rearmAfter: 8 }],
         rooms: [
           {

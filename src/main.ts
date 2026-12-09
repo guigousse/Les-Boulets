@@ -2,6 +2,7 @@
  * Point d'entrée : machine à états de l'application (menu → jeu → pause /
  * jauge vide / célébration), boucle d'animation et câblage des modules.
  */
+import '@fontsource/lilita-one/400.css';
 import './ui/style.css';
 import { Synth } from './audio/synth';
 import { WORLDS, findLevel } from './data/worlds';
@@ -67,6 +68,8 @@ function resize(): void {
 }
 window.addEventListener('resize', resize);
 resize();
+// La police du décor (plaques d'indice) doit être chargée avant la mise en cache.
+void document.fonts?.load('20px "Lilita One"').then(() => renderer.invalidate());
 
 const sink: FxSink = {
   fx: (kind, x, y, n) => renderer.particles.emit(kind, x, y, n),
@@ -105,6 +108,7 @@ function start(level: LevelEntry, world: WorldDef): void {
   renderer.setTheme(world.theme);
   renderer.reset();
   session = new GameSession(level.load(), sink, progress.data.activeKnight);
+  if (level.introduces && !progress.record(level.id)?.completed) session.banner('NOUVEAU !', level.introduces, 'checkpoint');
   if (dev) (window as unknown as { __boulets: unknown }).__boulets = { session };
   screens.clear();
   mode = 'playing';

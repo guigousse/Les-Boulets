@@ -87,6 +87,7 @@ export class GameSession {
   escapes = 0;
   private accumulator = 0;
   private stuckTimer = 0;
+  private inWater = false;
   private prevNudge = false;
   private readonly hooks: Hooks;
 
@@ -138,6 +139,11 @@ export class GameSession {
       },
       bossDefeated: (b) => this.onBossDefeated(b),
       isSolved: (id) => this.runtime.isSolved(id),
+      toggleSluice: (id) => {
+        this.runtime.toggleSluice(id);
+        this.popup('LE COURANT CHANGE !', this.ball.x, this.ball.y - 40, '#7ff0ff');
+      },
+      sluiceState: (id) => this.runtime.sluices.get(id) ?? false,
       damage: () => (this.knightPower === 'breaker' ? 3 : 1),
       popup: (text, x, y, color) => this.popup(text, x, y, color),
     };
@@ -299,6 +305,31 @@ export class GameSession {
       rt.world.extraAy -= 2700;
       rt.world.extraAx += (z.cx - b.x) * 60 - b.vx * 8;
     }
+    // Courants d'eau : poussée, flottaison et freinage.
+    let wet = false;
+    for (const c of rt.currents) {
+      if (b.x < c.x0 || b.x > c.x1 || b.y < c.y0 || b.y > c.y1) continue;
+      const dir = rt.currentDir(c);
+      if (dir === 'off') continue;
+      wet = true;
+      const w = rt.world;
+      const horizontal = dir === 'left' || dir === 'right';
+      w.extraAy -= w.gravity * (horizontal ? 1 : 0.75);
+      w.extraAx -= b.vx * 2.2;
+      w.extraAy -= b.vy * 2.2;
+      if (dir === 'up') w.extraAy -= c.strength;
+      else if (dir === 'down') w.extraAy += c.strength;
+      else if (dir === 'left') w.extraAx -= c.strength;
+      else w.extraAx += c.strength;
+      // Recentrage doux sur la ligne médiane du courant.
+      if (horizontal) w.extraAy += ((c.y0 + c.y1) / 2 - b.y) * 10;
+      else w.extraAx += ((c.x0 + c.x1) / 2 - b.x) * 6;
+    }
+    if (wet && !this.inWater) {
+      this.sink.sfx('splash', Math.min(1, Math.hypot(b.vx, b.vy) / 1200));
+      this.sink.fx('water', b.x, b.y, 10);
+    }
+    this.inWater = wet;
     if (this.knightPower === 'magnet') {
       let best: Target | null = null;
       let bestD = 150;

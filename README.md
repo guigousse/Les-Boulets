@@ -26,16 +26,27 @@ URL utiles : `?dev` débloque tous les niveaux et expose `window.__boulets` ; `?
 
 ## Contenu du prototype
 
-**Monde 1 — Ruines Aztèques, Niveau 1 « Le Temple des Lierres »** : 4 sections, 3 checkpoints, 4 boulets.
+**Monde 1 — Ruines Aztèques, Niveau 1 « Le Temple des Lierres »** : un tutoriel où chaque section ajoute **une seule** mécanique, annoncée par une plaque gravée dans le décor. 4 sections, 3 checkpoints, 4 boulets.
 
-| Section | Contenu | Sortie |
+| Section | Mécanique introduite | Sortie |
 |---|---|---|
-| 1. Le Parvis des Lierres | bumpers-pierres, énigme des **3 Glyphes-Soleils**, 2 Totems-Compteurs, **boulet n°1** (cage de lianes) | porte ouverte par les Glyphes → **Checkpoint 1** |
-| 2. L’Ascension des Terrasses | **3 sous-zones 2A, 2B, 2C** reliées par des passages déjà ouverts. La caméra monte d’une sous-zone à l’autre ; si le boulet retombe, il reste dans la section et il suffit de viser à nouveau le passage. **Boulet n°2** derrière une paroi fissurée, Totem-Compteur, Brouilleurs, Porteur de Bouclier | → **Checkpoint 2** |
-| 3. Le Couloir des Éclipses | énigme des **Deux Cibles Éclipses** (3 s pour enchaîner les deux), levier qui relève la herse du **boulet n°3** | → **Checkpoint 3** |
-| 4. L’Escalier du Grand Soleil | montée en 2 sous-zones, **4 Cibles-Flammes** en 12 s, **boulet n°4**, portail final | **célébration** puis sélection des niveaux |
+| 1. Le Parvis des Lierres | flippers et bumpers seuls ; **boulet n°1** dans une cage | passage ouvert → **Checkpoint 1** |
+| 2. La Cour des Soleils | les **cibles** : allumer 3 Glyphes-Soleils ouvre la porte ; Totems-Compteurs ; **boulet n°2** | → **Checkpoint 2** |
+| 3. L’Ascension des Terrasses | l’**ascension** : 2 sous-zones empilées, paroi fissurée qui cache le **boulet n°3** | → **Checkpoint 3** |
+| 4. L’Escalier du Grand Soleil | le **chrono** : 3 Flammes en 15 s ouvrent le portail ; **boulet n°4** | **célébration** |
 
-**Niveau 5 (prototype de boss) « Le Serpent de Jade »** : touchez les deux cristaux pour ouvrir sa garde, puis frappez-le. Vaincu, il libère le **Chevalier Brise-Roc**, débloqué pour de bon. Pour ce prototype, les niveaux 2 à 4 sont « en construction » et sautés dans l’ordre de déblocage : terminer le niveau 1 ouvre le boss.
+**Niveau 2 « Les Jardins Suspendus »** introduit une nouvelle mécanique : **les courants d’eau et les vannes**. Un courant porte le boulet dans sa direction (il flotte et ralentit). Frapper une **vanne** inverse ou coupe le courant qu’elle commande.
+
+| Section | Progression |
+|---|---|
+| 1. Le Bassin d’Entrée | une fontaine verticale porte le boulet vers 2 glyphes |
+| 2. Les Canaux | une vanne inverse le canal : à gauche vers la cage, à droite vers la cible qui ouvre la sortie |
+| 3. La Grande Cascade | 3 sous-zones : contourner une cascade, la couper avec une vanne, puis profiter d’un geyser |
+| 4. Le Jardin Suspendu | un circuit d’eau en boucle et 4 Lotus en 14 s |
+
+**Niveau 5 (prototype de boss) « Le Serpent de Jade »** : touchez les deux cristaux pour ouvrir sa garde, puis frappez-le. Vaincu, il libère le **Chevalier Brise-Roc**, débloqué pour de bon. Les niveaux 3 et 4 sont « en construction » et sautés dans l’ordre de déblocage.
+
+**Identité visuelle** : dalles sculptées, pierres du soleil et méandres aztèques peints dans chaque salle, lianes, torches, jungle en parallaxe, une ambiance colorée par section (aube, jungle, crépuscule, brasier, lagune), têtes de Tlaloc en bumpers, flippers de jade, police *Lilita One*.
 
 ### Règles
 - **Combo** : chaque coup qui rapporte ajoute au combo et relance un timer de 3 s. Le multiplicateur monte d’un cran tous les 8 coups (×8 au maximum).
