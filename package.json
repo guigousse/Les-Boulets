@@ -9,15 +9,19 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "ios:sync": "npm run build && cap sync ios"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
     "@types/node": "^22.10.0",
     "typescript": "~5.9",
     "vite": "^7.3.7",
     "vitest": "^3.2.7"
   },
   "dependencies": {
+    "@capacitor/core": "^7.6.11",
     "@fontsource/lilita-one": "^5.3.1"
   }
 }

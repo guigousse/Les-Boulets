@@ -15,6 +15,10 @@ npm run build      # tsc --noEmit + build Vite dans dist/
 
 URL utiles : `?dev` débloque tous les niveaux et expose `window.__boulets` ; `?level=aztec-1` lance directement un niveau.
 
+## iPhone (TestFlight)
+
+Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée sur TestFlight par GitHub Actions. Pas-à-pas : [docs/testflight.md](docs/testflight.md). Après une modification du jeu : `npm run ios:sync`.
+
 ## Contrôles
 
 | | Mobile | Clavier |
