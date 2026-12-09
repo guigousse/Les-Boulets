@@ -21,6 +21,8 @@ sur TestFlight. Aucun Mac n'est nécessaire de votre côté.
 
 ## Une seule fois : les secrets GitHub
 
+Ce sont **les mêmes valeurs que pour Brew it** : la clé API et le Team ID valent pour tout le compte Apple. Mais GitHub range les secrets par dépôt et ne permet jamais de relire leur valeur : il faut les saisir à nouveau dans ce dépôt-ci (si le fichier `.p8` est perdu, générez une nouvelle clé API, rôle Admin).
+
 Dépôt `guigousse/Les-Boulets` → *Settings* → *Secrets and variables* → *Actions* → **New repository secret** :
 
 | Nom | Valeur |
@@ -33,7 +35,7 @@ Dépôt `guigousse/Les-Boulets` → *Settings* → *Secrets and variables* → *
 ## À chaque nouvelle version
 
 1. Dépôt GitHub → onglet **Actions** → **iOS → TestFlight** → **Run workflow** (branche `claude/les-boulets-pinball-prototype-1dwfw9`).
-   On peut aussi pousser un tag : `git tag ios-v0.1.0 && git push origin ios-v0.1.0`.
+   On peut aussi ajouter une ligne au fichier `.github/testflight-request` et la pousser : le build part tout seul.
 2. Compter 10 à 15 minutes de compilation, puis 5 à 30 minutes de traitement chez Apple.
 3. App Store Connect → l'app → **TestFlight** → *Tests internes* → créez un groupe, ajoutez-vous comme testeur.
 4. Sur l'iPhone : installez l'app **TestFlight**, acceptez l'invitation, installez « Les Boulets ».
@@ -43,6 +45,7 @@ Le numéro de build est le numéro d'exécution du workflow : chaque envoi est d
 ## Bon à savoir
 
 - **Minutes GitHub** : sur un dépôt privé, une minute de Mac compte pour 10 minutes du quota gratuit (2 000 min/mois sur un compte gratuit), soit environ 10 à 15 envois par mois.
+- **Signature** : l'archive est construite sans signature, puis signée à l'export par la signature cloud d'Apple. Signer l'archive créerait un certificat de développement à chaque build, jusqu'au plafond du compte.
 - **Sauvegarde** : dans l'app, la progression est enregistrée sur l'iPhone (pas de synchronisation avec la version web sur claude.ai).
 - **En cas d'échec**, l'onglet Actions affiche l'étape fautive :
   - *Secret … manquant* : un secret n'est pas renseigné ;
