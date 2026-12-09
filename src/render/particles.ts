@@ -25,6 +25,8 @@ const PALETTES: Record<FxKind, string[]> = {
   shock: ['#a6f0ff', '#5fc6e8'],
   flame: ['#ff7a2a', '#ffd45c', '#ff3d1f'],
   water: ['#bff8ff', '#5fe0e8', '#ffffff', '#36b8c8'],
+  warp: ['#c79bff', '#ffffff', '#6a3ad8', '#ff8af0'],
+  feather: ['#2fbf5a', '#ffc23a', '#d8402a', '#2fb5a3'],
 };
 
 const MAX = 600;
@@ -41,7 +43,7 @@ export class Particles {
       const a = Math.random() * Math.PI * 2;
       const sp = (kind === 'free' ? 260 : kind === 'stone' ? 220 : 180) * (0.4 + Math.random());
       const shape: Particle['shape'] =
-        kind === 'stone' ? 'chunk' : kind === 'leaf' ? 'leaf' : kind === 'free' && i % 3 === 0 ? 'star' : 'dot';
+        kind === 'stone' ? 'chunk' : kind === 'leaf' || kind === 'feather' ? 'leaf' : kind === 'free' && i % 3 === 0 ? 'star' : 'dot';
       const life = 0.35 + Math.random() * (kind === 'free' ? 0.9 : 0.45);
       this.push({
         x,
@@ -52,7 +54,7 @@ export class Particles {
         max: life,
         size: shape === 'dot' ? 2 + Math.random() * 2.5 : 3 + Math.random() * 4,
         color: pal[i % pal.length]!,
-        gravity: kind === 'flame' ? -200 : kind === 'spark' || kind === 'gold' ? 300 : kind === 'water' ? 900 : 700,
+        gravity: kind === 'flame' ? -200 : kind === 'warp' ? 0 : kind === 'feather' ? 160 : kind === 'spark' || kind === 'gold' ? 300 : kind === 'water' ? 900 : 700,
         shape,
         rot: Math.random() * 6,
         vr: (Math.random() - 0.5) * 12,

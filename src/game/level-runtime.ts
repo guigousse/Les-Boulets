@@ -13,8 +13,11 @@ import {
   Bumper,
   Cage,
   CrackedWall,
+  Diverter,
   Door,
   ExitGate,
+  Lever,
+  Mirror,
   Jammer,
   Portal,
   ShieldBearer,
@@ -108,6 +111,8 @@ export class LevelRuntime {
   readonly currents: Current[] = [];
   /** État des vannes : `true` = basculée. */
   readonly sluices = new Map<string, boolean>();
+  /** État des leviers à plume (false = position de départ des aiguillages). */
+  readonly levers = new Map<string, boolean>();
   readonly hints: Hint[] = [];
   /** Tous les boulets du niveau (cages + boss). */
   readonly bouletIds: string[] = [];
@@ -251,6 +256,17 @@ export class LevelRuntime {
         if (!this.sluices.has(el.id)) this.sluices.set(el.id, false);
         this.entities.push(new Sluice(i, el.x, el.y + oy, el.id));
         break;
+      case 'mirror':
+        this.entities.push(new Mirror(i, el.x, el.y + oy, el.id, el.to, el.exit));
+        break;
+      case 'diverter':
+        if (!this.levers.has(el.id)) this.levers.set(el.id, false);
+        this.entities.push(new Diverter(i, el.x, el.y + oy, el.id, el.len, (el.a * Math.PI) / 180, (el.b * Math.PI) / 180));
+        break;
+      case 'lever':
+        if (!this.levers.has(el.id)) this.levers.set(el.id, false);
+        this.entities.push(new Lever(i, el.x, el.y + oy, el.id));
+        break;
       case 'hint':
         this.hints.push({ x: el.x, y: el.y + oy, text: el.text, icon: el.icon, room: i });
         break;
@@ -290,6 +306,10 @@ export class LevelRuntime {
   /** Direction effective d'un courant selon sa vanne. */
   currentDir(c: Current): FlowDir | 'off' {
     return c.sluice && this.sluices.get(c.sluice) ? c.altDir : c.dir;
+  }
+
+  toggleLever(id: string): void {
+    this.levers.set(id, !this.levers.get(id));
   }
 
   toggleSluice(id: string): void {

@@ -93,7 +93,17 @@ export class Screens {
         const rec = this.progress.record(lvl.id);
         const unlocked = !!lvl.load && actions.isUnlocked(lvl.id);
         const node = el('button', `node ${unlocked ? '' : 'locked'} ${lvl.isBoss ? 'boss' : ''} ${rec?.completed ? 'done' : ''}`);
-        const status = !lvl.load ? 'En construction' : unlocked ? (rec?.completed ? 'Terminé' : lvl.introduces ? 'Nouveauté :' : 'À jouer') : 'Verrouillé';
+        const status = !lvl.load
+          ? 'En construction'
+          : unlocked
+            ? rec?.completed
+              ? 'Terminé'
+              : lvl.introduces
+                ? 'Nouveauté :'
+                : 'À jouer'
+            : lvl.isBoss
+              ? '🔒 Terminez les 4 niveaux pour l’affronter'
+              : '🔒 Verrouillé';
         node.innerHTML = `
           <div class="num">${lvl.isBoss ? '☠' : lvl.number}</div>
           <div class="info">

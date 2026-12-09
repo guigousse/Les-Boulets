@@ -7,7 +7,10 @@ import { DRAIN_Y, HOLE_X0, HOLE_X1, ROOM_H, ROOM_W } from '../data/geometry';
 import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
-import { Cage, Jammer, ShieldBearer, Target, Totem } from './entities';
+import { Cage, Jammer, Mirror, ShieldBearer, Target, Totem } from './entities';
+import type { FlowDir } from '../data/types';
+
+const DIRS: Record<FlowDir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
 import { RunState } from './scoring';
 import type { HitOptions, RunSnapshot } from './scoring';
@@ -67,6 +70,10 @@ export class GameSession {
   readonly run = new RunState();
   status: SessionStatus = 'playing';
   currentSection = 0;
+  /** Nombre de passages par un miroir (le rendu coupe la traînée). */
+  warps = 0;
+  /** Délai après une téléportation, pour éviter les enchaînements de miroirs. */
+  private warpLock = 0;
   currentRoom = 0;
   checkpoint: Checkpoint;
   readonly popups: Popup[] = [];
@@ -144,9 +151,37 @@ export class GameSession {
         this.popup('LE COURANT CHANGE !', this.ball.x, this.ball.y - 40, '#7ff0ff');
       },
       sluiceState: (id) => this.runtime.sluices.get(id) ?? false,
+      warp: (m) => this.warp(m),
+      toggleLever: (id) => {
+        this.runtime.toggleLever(id);
+        this.popup('AIGUILLAGE !', this.ball.x, this.ball.y - 40, '#ffe27a');
+      },
+      leverState: (id) => this.runtime.levers.get(id) ?? false,
       damage: () => (this.knightPower === 'breaker' ? 3 : 1),
       popup: (text, x, y, color) => this.popup(text, x, y, color),
     };
+  }
+
+  /** Téléporte le boulet d'un miroir d'obsidienne à son jumeau. */
+  private warp(from: Mirror): void {
+    const to = this.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === from.to);
+    if (!to || this.warpLock > 0) return;
+    this.warpLock = 0.35;
+    const b = this.ball;
+    const speed = Math.max(720, Math.min(1500, Math.hypot(b.vx, b.vy)));
+    const [dx, dy] = DIRS[to.exit];
+    this.sink.fx('warp', b.x, b.y, 14);
+    b.x = to.x + dx * 34;
+    b.y = to.y + dy * 34;
+    b.vx = dx * speed;
+    b.vy = dy * speed;
+    from.cooldown = to.cooldown = 0.6;
+    from.flash = to.flash = 0.4;
+    this.sink.fx('warp', b.x, b.y, 18);
+    this.sink.sfx('warp', 1);
+    this.hooks.score(150, to.x, to.y - 30);
+    this.hitstop = Math.max(this.hitstop, 0.05);
+    this.warps++;
   }
 
   popup(text: string, x: number, y: number, color = '#ffffff'): void {
@@ -230,6 +265,7 @@ export class GameSession {
     const rt = this.runtime;
     const w = rt.world;
     const b = w.ball;
+    this.warpLock = Math.max(0, this.warpLock - dt);
 
     for (const f of w.flippers) {
       const pressed = f.side === 'left' ? input.left : input.right;

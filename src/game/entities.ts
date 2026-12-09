@@ -4,12 +4,14 @@
  */
 import { circle, segment } from '../core/physics';
 import type { CircleCollider, Collider, Contact, SegmentCollider } from '../core/physics';
-import type { BossDef, TargetVariant } from '../data/types';
+import type { BossDef, FlowDir, TargetVariant } from '../data/types';
 import type { HitOptions } from './scoring';
 
-export type FxKind = 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water';
+export type FxKind = 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather';
 
 export type SfxName =
+  | 'warp'
+  | 'lever'
   | 'flipper'
   | 'bumper'
   | 'sling'
@@ -50,6 +52,10 @@ export interface Hooks {
   isSolved(puzzleId: string): boolean;
   toggleSluice(id: string): void;
   sluiceState(id: string): boolean;
+  /** Le boulet plonge dans un miroir d'obsidienne. */
+  warp(from: Mirror): void;
+  toggleLever(id: string): void;
+  leverState(id: string): boolean;
   /** Multiplicateur de dégâts (Chevalier Brise-Roc). */
   damage(): number;
   popup(text: string, x: number, y: number, color?: string): void;
@@ -159,6 +165,77 @@ export class Sluice extends Entity {
     h.sfx('sluice');
     h.fx('water', this.x, this.y, 12);
     h.shake(3);
+  }
+}
+
+/** Miroir d'obsidienne : téléporteur couplé à un autre miroir. */
+export class Mirror extends Entity {
+  readonly kind = 'mirror';
+  readonly sensor: CircleCollider;
+  constructor(room: number, x: number, y: number, public id: string, public to: string, public exit: FlowDir) {
+    super(room, x, y);
+    this.sensor = this.own(circle(x, y, 20, { sensor: true }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    h.warp(this);
+  }
+}
+
+/** Aiguillage : mur pivotant entre deux angles selon l'état de son levier. */
+export class Diverter extends Entity {
+  readonly kind = 'diverter';
+  angle: number;
+  readonly seg: SegmentCollider;
+  constructor(room: number, x: number, y: number, public id: string, public len: number, public a: number, public b: number) {
+    super(room, x, y);
+    this.angle = a;
+    // À sens unique : la planche arrête le boulet qui monte, mais le laisse
+    // toujours retomber. Un étal ne peut donc jamais l'enfermer.
+    const flat = Math.abs(Math.cos(a)) >= Math.abs(Math.cos(b)) ? a : b;
+    this.side = Math.cos(flat) >= 0 ? 1 : -1;
+    this.seg = this.own(segment(x, y, x, y, { thickness: 6, restitution: 0.35, oneWayNormal: { x: 0, y: 1 } }));
+    this.place();
+  }
+  private readonly side: number;
+  private place(): void {
+    this.seg.bx = this.x + Math.cos(this.angle) * this.len;
+    this.seg.by = this.y + Math.sin(this.angle) * this.len;
+    const n = this.seg.oneWayNormal!;
+    n.x = -Math.sin(this.angle) * this.side;
+    n.y = Math.cos(this.angle) * this.side;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const target = h.leverState(this.id) ? this.b : this.a;
+    const d = target - this.angle;
+    const step = Math.sign(d) * Math.min(Math.abs(d), dt * 9);
+    this.angle += step;
+    this.place();
+  }
+}
+
+/** Levier à plume : chaque coup bascule les aiguillages reliés. */
+export class Lever extends Entity {
+  readonly kind = 'lever';
+  /** Inclinaison visuelle (−1..1). */
+  tilt = -1;
+  constructor(room: number, x: number, y: number, public id: string) {
+    super(room, x, y);
+    this.own(circle(x, y, 15, { restitution: 0.5, kick: 340, kickThreshold: 40 }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const target = h.leverState(this.id) ? 1 : -1;
+    this.tilt += (target - this.tilt) * Math.min(1, dt * 10);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.3;
+    this.cooldown = 0.5;
+    h.toggleLever(this.id);
+    h.score(200, this.x, this.y - 24);
+    h.sfx('lever');
+    h.fx('feather', this.x, this.y, 10);
+    h.shake(2);
   }
 }
 
@@ -464,6 +541,9 @@ export type AnyEntity =
   | Target
   | Totem
   | Sluice
+  | Mirror
+  | Diverter
+  | Lever
   | ShieldBearer
   | ShieldTrigger
   | Jammer

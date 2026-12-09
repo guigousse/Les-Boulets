@@ -25,6 +25,42 @@ export interface Palette {
 }
 
 export const PALETTES: Record<Ambience, Palette> = {
+  /** Grotte d'obsidienne : pierre noire veinée de violet, lueurs froides. */
+  obsidian: {
+    floorLight: '#5a5068',
+    floorDark: '#2a2433',
+    grout: '#16121c',
+    turquoise: '#7a5ae0',
+    red: '#c23b6a',
+    gold: '#e8c05a',
+    moss: '#4a6a5a',
+    light: '190,160,255',
+    wallLight: '#8a7c9c',
+    wallDark: '#3a3046',
+    jungle: '#0c0a14',
+    jungleLeaf: '#1c1830',
+    jungleLeaf2: '#2a2448',
+    water: '#5a4ab0',
+    waterLight: '#c8b8ff',
+  },
+  /** Marché : terre cuite chaude, toiles colorées. */
+  market: {
+    floorLight: '#e0a878',
+    floorDark: '#a0603a',
+    grout: '#6a3820',
+    turquoise: '#2fb5a3',
+    red: '#d8402a',
+    gold: '#ffc23a',
+    moss: '#7aa03a',
+    light: '255,200,140',
+    wallLight: '#ecc69a',
+    wallDark: '#8a5030',
+    jungle: '#1a2410',
+    jungleLeaf: '#2f4a1c',
+    jungleLeaf2: '#4a6a24',
+    water: '#2fa7b3',
+    waterLight: '#a8f3f0',
+  },
   dawn: {
     floorLight: '#d7b27c',
     floorDark: '#94693f',

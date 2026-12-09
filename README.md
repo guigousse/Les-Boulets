@@ -44,7 +44,25 @@ URL utiles : `?dev` débloque tous les niveaux et expose `window.__boulets` ; `?
 | 3. La Grande Cascade | 3 sous-zones : contourner une cascade, la couper avec une vanne, puis profiter d’un geyser |
 | 4. Le Jardin Suspendu | un circuit d’eau en boucle et 4 Lotus en 14 s |
 
-**Niveau 5 (prototype de boss) « Le Serpent de Jade »** : touchez les deux cristaux pour ouvrir sa garde, puis frappez-le. Vaincu, il libère le **Chevalier Brise-Roc**, débloqué pour de bon. Les niveaux 3 et 4 sont « en construction » et sautés dans l’ordre de déblocage.
+**Niveau 3 « La Cascade d’Obsidienne »** introduit **les miroirs d’obsidienne**. Le boulet qui plonge dans un miroir ressort par son jumeau, dans la direction de la flèche dorée, sans perdre sa vitesse.
+
+| Section | Progression |
+|---|---|
+| 1. Le Seuil Noir | une paire de miroirs : entrer dans une niche close (cristal et boulet), puis en ressortir |
+| 2. Les Miroirs Jumeaux | deux paires : l’une pour entrer dans la niche, l’autre pour en sortir |
+| 3. La Chute d’Obsidienne | ascension en 2 salles ; un miroir fait monter directement dans la salle du dessus |
+| 4. Le Sanctuaire Noir | 3 cristaux en 16 s, dont un au fond d’une niche |
+
+**Niveau 4 « Le Marché des Plumes »** introduit **les aiguillages et les leviers à plume**. Frapper un levier fait pivoter les planches qui portent son nom. Les planches sont à sens unique : elles arrêtent le boulet qui monte mais le laissent retomber, donc un étal fermé ne peut jamais l’enfermer.
+
+| Section | Progression |
+|---|---|
+| 1. L’Étal des Plumes | le levier ouvre l’étal où attend le boulet |
+| 2. Les Allées | un levier, deux portes : ouvrir l’étal de la sortie referme celui du boulet |
+| 3. La Montée des Toiles | ascension : chaque passage vers le haut est barré par une planche à relever |
+| 4. Le Grand Étal | 3 plumes en 20 s, dont une dans un étal à ouvrir |
+
+**Niveau 5 « Le Serpent de Jade »** (boss) : touchez les deux cristaux pour ouvrir sa garde, puis frappez-le. Vaincu, il libère le **Chevalier Brise-Roc**, débloqué pour de bon. Le boss ne s’ouvre qu’une fois **les quatre niveaux du monde terminés**.
 
 **Boulets uniques** : chaque boulet captif a son nom, sa silhouette (ronde, haute, large, petite), son pelage, son regard et une tenue du thème de son monde : coiffe de plumes, capuche de jaguar, couronne solaire ou poncho pour les Aztèques, et plus tard némès, capuche de ménestrel, haut-de-forme ou visière. Le catalogue vit dans `src/data/boulets.ts`. Les niveaux à venir reçoivent une apparence générée, propre à leur monde. Ceux qui n'ont pas encore été libérés apparaissent **en silhouette** dans le menu, la fiche du niveau, le HUD et l'écran de fin.
 

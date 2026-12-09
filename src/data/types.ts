@@ -12,9 +12,9 @@ export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' |
 export type FlowDir = 'up' | 'down' | 'left' | 'right';
 
 /** Ambiance lumineuse d'une section (palette du décor). */
-export type Ambience = 'dawn' | 'jungle' | 'dusk' | 'blaze' | 'lagoon';
+export type Ambience = 'dawn' | 'jungle' | 'dusk' | 'blaze' | 'lagoon' | 'obsidian' | 'market';
 
-export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice';
+export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch';
 
 export type ElementDef =
   | { type: 'bumper'; x: number; y: number; r?: number }
@@ -42,6 +42,19 @@ export type ElementDef =
   | { type: 'current'; x: number; y: number; w: number; h: number; dir: FlowDir; strength?: number; sluice?: string; altDir?: FlowDir | 'off' }
   /** Vanne : chaque coup bascule les courants qui lui sont reliés. */
   | { type: 'sluice'; id: string; x: number; y: number }
+  /**
+   * Miroir d'obsidienne : le boulet qui y plonge ressort par le miroir `to`,
+   * projeté dans la direction `exit` de ce dernier, sans perdre sa vitesse.
+   */
+  | { type: 'mirror'; id: string; x: number; y: number; to: string; exit: FlowDir }
+  /**
+   * Aiguillage : mur pivotant autour de (x, y), long de `len`. Il passe de l'angle
+   * `a` à l'angle `b` (degrés, 0 = vers la droite, 90 = vers le bas) quand le
+   * levier `id` est frappé.
+   */
+  | { type: 'diverter'; id: string; x: number; y: number; len: number; a: number; b: number }
+  /** Levier à plume : chaque coup bascule les aiguillages qui portent son id. */
+  | { type: 'lever'; id: string; x: number; y: number }
   /** Plaque gravée d'indice (tutoriel) : pictogramme + quelques mots. */
   | { type: 'hint'; x: number; y: number; text: string; icon: HintIcon };
 

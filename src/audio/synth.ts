@@ -172,6 +172,16 @@ export class Synth {
         this.tone(160, 0.2, 'square', 0.08, 110);
         this.arp([392, 494, 587], 0.06, 'triangle', 0.15, 0.14);
         break;
+      case 'warp':
+        this.tone(1400, 0.25, 'sine', 0.12, 180);
+        this.tone(220, 0.25, 'triangle', 0.1, 1200);
+        this.noise(0.15, 0.15, 3000);
+        break;
+      case 'lever':
+        this.tone(320, 0.06, 'square', 0.1, 520);
+        this.noise(0.08, 0.2, 2200);
+        this.arp([659, 880], 0.05, 'triangle', 0.12, 0.1);
+        break;
       case 'spawn':
         this.tone(300, 0.2, 'sine', 0.15, 900);
         break;

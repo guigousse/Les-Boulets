@@ -5,6 +5,8 @@
  */
 import { level1 } from './aztec/level1';
 import { level2 } from './aztec/level2';
+import { level3 } from './aztec/level3';
+import { level4 } from './aztec/level4';
 import { level5Boss } from './aztec/level5-boss';
 import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
 
@@ -46,6 +48,8 @@ export const WORLDS: WorldDef[] = [
       {
         1: { load: level1, introduces: 'Flippers, glyphes et ascension' },
         2: { load: level2, introduces: 'Courants d’eau et vannes' },
+        3: { load: level3, introduces: 'Miroirs d’obsidienne (téléportation)' },
+        4: { load: level4, introduces: 'Aiguillages et leviers à plume' },
         5: { load: level5Boss, introduces: 'Premier boss' },
       },
     ),

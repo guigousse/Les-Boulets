@@ -98,6 +98,50 @@ const C: Record<string, Record<string, BouletCharacter>> = {
       look: { ...fur(3), shape: 'small', furStyle: 'spiky', eyes: 'tiny', outfit: 'warrior', accent: '#d8402a' },
     },
   },
+  'aztec-3': {
+    b1: {
+      name: 'Itztli',
+      bio: 'Né dans la grotte noire, sa couronne reflète la lueur des miroirs.',
+      look: { ...fur(2), shape: 'wide', furStyle: 'curly', eyes: 'big', outfit: 'sun-crown', accent: '#b48aff' },
+    },
+    b2: {
+      name: 'Tezca',
+      bio: 'Jaguar d’obsidienne, il voit à travers chaque miroir.',
+      look: { ...fur(4), shape: 'tall', furStyle: 'spiky', eyes: 'sleepy', outfit: 'jaguar', accent: '#5a4ab0' },
+    },
+    b3: {
+      name: 'Mazatl',
+      bio: 'Le plus rapide de la cascade, une plume toujours au vent.',
+      look: { ...fur(1), shape: 'small', furStyle: 'shaggy', eyes: 'round', outfit: 'quetzal', accent: '#7a5ae0' },
+    },
+    b4: {
+      name: 'Coatl',
+      bio: 'Gardien du sanctuaire, peint aux couleurs de la nuit.',
+      look: { ...fur(5), shape: 'round', furStyle: 'soft', eyes: 'tiny', outfit: 'warrior', accent: '#7a5ae0' },
+    },
+  },
+  'aztec-4': {
+    b1: {
+      name: 'Pochtli',
+      bio: 'Marchand de tissus, il ne quitte jamais son plus beau poncho.',
+      look: { ...fur(3), shape: 'round', furStyle: 'curly', eyes: 'big', outfit: 'poncho', accent: '#2fb5a3' },
+    },
+    b2: {
+      name: 'Tlatoa',
+      bio: 'Crieur du marché, sa coiffe se voit d’une allée à l’autre.',
+      look: { ...fur(4), shape: 'wide', furStyle: 'soft', eyes: 'sleepy', outfit: 'plumes', accent: '#ff8a3a' },
+    },
+    b3: {
+      name: 'Huitzi',
+      bio: 'Petit colibri du marché, couvert de perles de jade.',
+      look: { ...fur(5), shape: 'tall', furStyle: 'spiky', eyes: 'round', outfit: 'jade', accent: '#2fcf6e' },
+    },
+    b4: {
+      name: 'Momoxtli',
+      bio: 'Doyenne des marchands de plumes, sage et un peu sourde.',
+      look: { ...fur(1), shape: 'wide', furStyle: 'shaggy', eyes: 'tiny', outfit: 'priest', accent: '#d8402a' },
+    },
+  },
   'aztec-5': {
     kb1: {
       name: 'Chevalier Brise-Roc',

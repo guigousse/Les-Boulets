@@ -132,6 +132,17 @@ describe('progression persistante', () => {
     expect(p.isUnlocked('aztec-5', order)).toBe(true);
   });
 
+  test('le boss ne s’ouvre qu’après tous les niveaux de son monde', () => {
+    const p = new Progress(new MemoryStorage());
+    const order = ['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5'];
+    expect(p.isUnlocked('aztec-2', order)).toBe(false);
+    for (const id of order.slice(0, 3)) p.submit(result({ levelId: id }));
+    expect(p.isUnlocked('aztec-4', order)).toBe(true);
+    expect(p.isUnlocked('aztec-5', order)).toBe(false);
+    p.submit(result({ levelId: 'aztec-4' }));
+    expect(p.isUnlocked('aztec-5', order)).toBe(true);
+  });
+
   test('un chevalier libéré est débloqué pour de bon et devient actif', () => {
     const store = new MemoryStorage();
     const p = new Progress(store);

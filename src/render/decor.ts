@@ -591,6 +591,23 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
       }
       g.stroke();
       break;
+    case 'mirror':
+      g.ellipse(-3, 0, 3.5, 6, 0, 0, TAU);
+      g.moveTo(9.5, 0);
+      g.ellipse(6, 0, 3.5, 6, 0, 0, TAU);
+      g.moveTo(0, -2);
+      g.lineTo(2.5, 0);
+      g.lineTo(0, 2);
+      g.stroke();
+      break;
+    case 'switch':
+      g.moveTo(0, 7);
+      g.lineTo(0, 0);
+      g.lineTo(-6, -6);
+      g.moveTo(0, 0);
+      g.lineTo(6, -6);
+      g.stroke();
+      break;
     case 'sluice':
       g.arc(0, 0, 6, 0, TAU);
       for (let k = 0; k < 3; k++) {

@@ -164,6 +164,12 @@ export class Progress {
     if (i < 0) return false;
     if (i === 0) return true;
     const prevId = order[i - 1];
-    return !!(prevId && this.data.levels[prevId]?.completed);
+    if (!prevId || !this.data.levels[prevId]?.completed) return false;
+    // Un boss (5e niveau d'un monde) exige tous les niveaux précédents de son monde.
+    if (levelId.endsWith('-5')) {
+      const world = levelId.split('-')[0];
+      return order.slice(0, i).filter((id) => id.startsWith(`${world}-`)).every((id) => this.data.levels[id]?.completed);
+    }
+    return true;
   }
 }

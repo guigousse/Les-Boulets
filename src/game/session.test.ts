@@ -4,6 +4,8 @@
  */
 import { level1 } from '../data/aztec/level1';
 import { level2 } from '../data/aztec/level2';
+import { level3 } from '../data/aztec/level3';
+import { level4 } from '../data/aztec/level4';
 import { level5Boss } from '../data/aztec/level5-boss';
 import { ROOM_W } from '../data/geometry';
 import { Cage } from './entities';
@@ -118,6 +120,33 @@ describe('simulation de partie', () => {
     let completed = 0;
     for (let seed = 1; seed <= 3; seed++) {
       const s = new GameSession(level2());
+      const { bounds } = play(s, 500, seeded(seed));
+      expect(bounds).toBe(true);
+      expect(s.escapes).toBe(0);
+      if (s.status === 'complete') completed++;
+    }
+    expect(completed).toBeGreaterThan(0);
+  });
+
+  test('le niveau 3 se termine : les miroirs téléportent sans fuite', () => {
+    let completed = 0;
+    let warps = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const s = new GameSession(level3());
+      const { bounds } = play(s, 500, seeded(seed));
+      expect(bounds).toBe(true);
+      expect(s.escapes).toBe(0);
+      warps += s.warps;
+      if (s.status === 'complete') completed++;
+    }
+    expect(warps).toBeGreaterThan(0);
+    expect(completed).toBeGreaterThan(0);
+  });
+
+  test('le niveau 4 se termine : aiguillages et leviers, aucune fuite', () => {
+    let completed = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const s = new GameSession(level4());
       const { bounds } = play(s, 500, seeded(seed));
       expect(bounds).toBe(true);
       expect(s.escapes).toBe(0);

@@ -1,5 +1,7 @@
 import { level1 } from './aztec/level1';
 import { level2 } from './aztec/level2';
+import { level3 } from './aztec/level3';
+import { level4 } from './aztec/level4';
 import { level5Boss } from './aztec/level5-boss';
 import { KNIGHTS } from './knights';
 import type { ElementDef, LevelDef } from './types';
@@ -41,6 +43,15 @@ function validate(def: LevelDef): void {
       }
     }
   });
+  // Miroirs : chaque jumeau existe, dans la même section.
+  for (const sec of def.sections) {
+    const els = sec.rooms.flatMap((r) => r.elements);
+    const mirrors = new Set(els.flatMap((e) => (e.type === 'mirror' ? [e.id] : [])));
+    for (const e of els) if (e.type === 'mirror') expect(mirrors, `${e.id} → ${e.to}`).toContain(e.to);
+    // Aiguillages et leviers vont par paires.
+    const levers = new Set(els.flatMap((e) => (e.type === 'lever' ? [e.id] : [])));
+    for (const e of els) if (e.type === 'diverter') expect(levers, `aiguillage ${e.id}`).toContain(e.id);
+  }
   const last = rooms[rooms.length - 1]!;
   expect(last.exit).toBeUndefined();
   expect(last.elements.some((e) => e.type === 'portal')).toBe(true);
@@ -109,6 +120,41 @@ describe('Monde 1 — Niveau 2 : courants et vannes', () => {
   });
 });
 
+describe('Monde 1 — Niveaux 3 et 4', () => {
+  test('niveau 3 : miroirs d’obsidienne, cohérent, 4 boulets', () => {
+    const def = level3();
+    validate(def);
+    expect(new LevelRuntime(def).totalBoulets).toBe(4);
+    expect(def.sections.filter((s) => s.checkpoint)).toHaveLength(3);
+    // Introduction progressive : une seule paire au début.
+    expect(def.sections[0]!.rooms.flatMap((r) => r.elements).filter((e) => e.type === 'mirror')).toHaveLength(2);
+    // Un miroir relie deux salles de l'ascension.
+    const asc = def.sections[2]!;
+    const roomOf = new Map(asc.rooms.flatMap((r) => r.elements.flatMap((e) => (e.type === 'mirror' ? [[e.id, r.id] as const] : []))));
+    expect(asc.rooms[0]!.elements.some((e) => e.type === 'mirror' && roomOf.get(e.to) !== asc.rooms[0]!.id)).toBe(true);
+  });
+
+  test('niveau 4 : aiguillages et leviers, cohérent, 4 boulets', () => {
+    const def = level4();
+    validate(def);
+    expect(new LevelRuntime(def).totalBoulets).toBe(4);
+    expect(def.sections.filter((s) => s.checkpoint)).toHaveLength(3);
+    // Section 2 : un levier, deux portes.
+    const s2 = def.sections[1]!.rooms.flatMap((r) => r.elements);
+    expect(s2.filter((e) => e.type === 'diverter' && e.id === 'allee')).toHaveLength(2);
+  });
+
+  test('un levier fait pivoter ses aiguillages, qui ne peuvent pas enfermer le boulet', () => {
+    const rt = new LevelRuntime(level4());
+    expect(rt.levers.get('etal')).toBe(false);
+    rt.toggleLever('etal');
+    expect(rt.levers.get('etal')).toBe(true);
+    const d = rt.entities.find((e) => e.kind === 'diverter');
+    const seg = d?.colliders[0];
+    expect(seg?.oneWayNormal).not.toBeNull();
+  });
+});
+
 describe('boss et registre des mondes', () => {
   test('le boss du niveau 5 est cohérent et libère un chevalier existant', () => {
     const def = level5Boss();
@@ -125,6 +171,6 @@ describe('boss et registre des mondes', () => {
       expect(w.levels).toHaveLength(5);
       expect(w.levels[4]!.isBoss).toBe(true);
     }
-    expect(playableOrder()).toEqual(['aztec-1', 'aztec-2', 'aztec-5']);
+    expect(playableOrder()).toEqual(['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5']);
   });
 });

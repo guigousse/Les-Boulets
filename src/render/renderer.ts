@@ -22,6 +22,9 @@ import {
   ShieldTrigger,
   Sling,
   Sluice,
+  Mirror,
+  Diverter,
+  Lever,
   Target,
   Totem,
 } from '../game/entities';
@@ -50,6 +53,7 @@ export class WorldRenderer {
   private time = 0;
   private hitMood = 0;
   private lastSpeed = 0;
+  private lastWarps = 0;
 
   constructor(private theme: Theme) {}
 
@@ -92,6 +96,10 @@ export class WorldRenderer {
     if (this.lastSpeed - sp > 500) this.hitMood = 0.22;
     this.lastSpeed = sp;
     this.hitMood = Math.max(0, this.hitMood - dt);
+    if (session.warps !== this.lastWarps) {
+      this.lastWarps = session.warps;
+      this.trail = [];
+    }
     if (!b.frozen) {
       this.trail.push({ x: b.x, y: b.y });
       if (this.trail.length > 14) this.trail.shift();
@@ -396,7 +404,7 @@ export class WorldRenderer {
   private drawPlinth(ctx: CanvasRenderingContext2D, e: AnyEntity, s: GameSession): void {
     if (!e.alive && !(e instanceof Portal)) return;
     const c = e.colliders.find((k) => k.kind === 'circle');
-    if (!c || c.kind !== 'circle') return;
+    if (!c || c.kind !== 'circle' || (c.sensor && !(e instanceof Portal))) return;
     const r = c.r;
     const objective =
       (e instanceof Target && !e.lit) || e instanceof Cage || e instanceof Sluice || (e instanceof Portal && e.active);
@@ -447,6 +455,9 @@ export class WorldRenderer {
     if (e instanceof Door) return this.drawDoor(ctx, e, pal);
     if (e instanceof Portal) return this.drawPortal(ctx, e, pal);
     if (e instanceof Sluice) return this.drawSluice(ctx, e, s, pal);
+    if (e instanceof Mirror) return this.drawMirror(ctx, e, s);
+    if (e instanceof Diverter) return this.drawDiverter(ctx, e, pal);
+    if (e instanceof Lever) return this.drawLever(ctx, e, pal);
     if (!e.alive) return;
     if (e instanceof Target) return this.drawTarget(ctx, e, pal);
     if (e instanceof Totem) return this.drawTotem(ctx, e, pal);
@@ -456,6 +467,155 @@ export class WorldRenderer {
     if (e instanceof Cage) return this.drawCage(ctx, e, s, pal);
     if (e instanceof CrackedWall) return this.drawCracked(ctx, e, pal);
     if (e instanceof BossEntity) return this.drawBoss(ctx, e, s);
+  }
+
+  /** Miroir d'obsidienne : disque noir poli, cerclé d'or, tourbillon violet. */
+  private drawMirror(ctx: CanvasRenderingContext2D, m: Mirror, s: GameSession): void {
+    const twin = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === m.to);
+    const f = m.flash > 0 ? m.flash / 0.4 : 0;
+    const r = 20;
+    this.glow(ctx, m.x, m.y, 50 + f * 30, `rgba(170,120,255,${0.35 + f * 0.4})`);
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    // Cadre doré à rayons.
+    ctx.fillStyle = '#e8c05a';
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU;
+      const rr = i % 2 ? r + 5 : r + 9;
+      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#3a2008';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Miroir.
+    const g = ctx.createRadialGradient(-6, -8, 2, 0, 0, r);
+    g.addColorStop(0, '#6a5a8a');
+    g.addColorStop(0.5, '#1a1424');
+    g.addColorStop(1, '#050308');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.fill();
+    // Tourbillon.
+    ctx.strokeStyle = `rgba(200,160,255,${0.6 + f * 0.4})`;
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      const a0 = this.time * 3 + (k * TAU) / 3;
+      for (let t = 0; t < 1; t += 0.1) ctx.lineTo(Math.cos(a0 + t * 4) * r * (0.85 - t * 0.7), Math.sin(a0 + t * 4) * r * (0.85 - t * 0.7));
+      ctx.stroke();
+    }
+    // Flèche de sortie (où ressort le boulet quand il arrive ici).
+    const ang = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[m.exit];
+    ctx.rotate(ang);
+    ctx.fillStyle = '#ffe9a0';
+    ctx.strokeStyle = '#3a2008';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(r + 18, 0);
+    ctx.lineTo(r + 10, -6);
+    ctx.lineTo(r + 10, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    // Fil discret vers le jumeau s'il est dans la même salle.
+    if (twin && twin.room === m.room && m.id < twin.id) {
+      ctx.save();
+      ctx.setLineDash([3, 9]);
+      ctx.lineDashOffset = -this.time * 20;
+      ctx.strokeStyle = 'rgba(200,160,255,0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(twin.x, twin.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /** Aiguillage : planche de bois cerclée d'or, pivot en jade, plume au bout. */
+  private drawDiverter(ctx: CanvasRenderingContext2D, d: Diverter, pal: Palette): void {
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate(d.angle);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.roundRect(2, -3, d.len, 14, 6);
+    ctx.fill();
+    ctx.fillStyle = '#120904';
+    ctx.beginPath();
+    ctx.roundRect(-4, -9, d.len + 8, 18, 8);
+    ctx.fill();
+    const g = ctx.createLinearGradient(0, -7, 0, 7);
+    g.addColorStop(0, '#c88a4a');
+    g.addColorStop(1, '#7a4a20');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(-2, -7, d.len + 4, 14, 7);
+    ctx.fill();
+    ctx.fillStyle = pal.gold;
+    for (let x = 14; x < d.len - 6; x += 18) ctx.fillRect(x, -7, 4, 14);
+    // Plume à l'extrémité.
+    ctx.fillStyle = pal.red;
+    ctx.beginPath();
+    ctx.ellipse(d.len + 2, 0, 9, 4, 0.5, 0, TAU);
+    ctx.fill();
+    // Pivot.
+    ctx.fillStyle = '#2fbf8a';
+    ctx.strokeStyle = '#120904';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Levier à plume : manche de bois incliné, grand panache coloré. */
+  private drawLever(ctx: CanvasRenderingContext2D, l: Lever, pal: Palette): void {
+    const f = l.flash > 0 ? l.flash / 0.3 : 0;
+    ctx.save();
+    ctx.translate(l.x, l.y);
+    // Socle.
+    const g = ctx.createRadialGradient(-4, -5, 2, 0, 0, 15);
+    g.addColorStop(0, pal.wallLight);
+    g.addColorStop(1, pal.wallDark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = f > 0 ? '#fff6c8' : pal.gold;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Manche et panache.
+    ctx.rotate(l.tilt * 0.7);
+    ctx.strokeStyle = '#5a3418';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.lineTo(0, -16);
+    ctx.stroke();
+    const cols = ['#2fbf5a', '#ffc23a', '#d8402a'];
+    for (let k = 0; k < 3; k++) {
+      ctx.save();
+      ctx.translate(0, -16);
+      ctx.rotate((k - 1) * 0.45);
+      ctx.fillStyle = cols[k]!;
+      ctx.beginPath();
+      ctx.ellipse(0, -9, 4, 10, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = pal.gold;
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, TAU);
+    ctx.fill();
+    ctx.restore();
   }
 
   /** Bumper : tête de pierre sculptée aux yeux-lunettes (esprit de la pluie). */
