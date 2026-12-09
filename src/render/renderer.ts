@@ -30,6 +30,7 @@ import type { Current, LevelRuntime, RuntimeRoom } from '../game/level-runtime';
 import type { GameSession } from '../game/session';
 import { FONT, PALETTES } from './ambience';
 import type { Palette } from './ambience';
+import { characterFor } from '../data/boulets';
 import { drawBoulet } from './boulet';
 import type { Mood } from './boulet';
 import { Camera } from './camera';
@@ -964,6 +965,7 @@ export class WorldRenderer {
       lookX: dx,
       lookY: dy,
       t: this.time + c.x,
+      character: characterFor(s.def.id, c.bouletId).look,
     });
     const bars = Math.max(2, Math.round(7 * (c.hp / c.maxHp)));
     ctx.strokeStyle = '#2f6a22';

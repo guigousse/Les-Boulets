@@ -46,6 +46,10 @@ URL utiles : `?dev` débloque tous les niveaux et expose `window.__boulets` ; `?
 
 **Niveau 5 (prototype de boss) « Le Serpent de Jade »** : touchez les deux cristaux pour ouvrir sa garde, puis frappez-le. Vaincu, il libère le **Chevalier Brise-Roc**, débloqué pour de bon. Les niveaux 3 et 4 sont « en construction » et sautés dans l’ordre de déblocage.
 
+**Boulets uniques** : chaque boulet captif a son nom, sa silhouette (ronde, haute, large, petite), son pelage, son regard et une tenue du thème de son monde : coiffe de plumes, capuche de jaguar, couronne solaire ou poncho pour les Aztèques, et plus tard némès, capuche de ménestrel, haut-de-forme ou visière. Le catalogue vit dans `src/data/boulets.ts`. Les niveaux à venir reçoivent une apparence générée, propre à leur monde. Ceux qui n'ont pas encore été libérés apparaissent **en silhouette** dans le menu, la fiche du niveau, le HUD et l'écran de fin.
+
+**Menu** : une seule page qui défile verticalement, tous les mondes l'un sous l'autre. Elle se place d'elle-même sur le prochain niveau à jouer.
+
 **Identité visuelle** : dalles sculptées, pierres du soleil et méandres aztèques peints dans chaque salle, lianes, torches, jungle en parallaxe, une ambiance colorée par section (aube, jungle, crépuscule, brasier, lagune), têtes de Tlaloc en bumpers, flippers de jade, police *Lilita One*.
 
 ### Règles

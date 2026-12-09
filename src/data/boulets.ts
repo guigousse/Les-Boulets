@@ -1,0 +1,177 @@
+/**
+ * Les boulets captifs sont tous uniques : silhouette, pelage, regard et tenue.
+ * La tenue suit le thème du monde (aztèque, égyptien, médiéval, vapeur, futur).
+ * Les boulets des niveaux existants sont dessinés à la main ; ceux des niveaux
+ * à venir reçoivent une apparence générée, déterministe et propre à leur monde.
+ */
+import type { LevelDef } from './types';
+
+export type BodyShape = 'round' | 'tall' | 'wide' | 'small';
+export type FurStyle = 'spiky' | 'soft' | 'curly' | 'shaggy';
+export type EyeStyle = 'round' | 'big' | 'sleepy' | 'tiny';
+
+export const OUTFITS = {
+  aztec: ['plumes', 'quetzal', 'jaguar', 'jade', 'sun-crown', 'poncho', 'warrior', 'priest'],
+  egypt: ['nemes', 'scarab', 'kohl'],
+  medieval: ['hood', 'crown', 'jester'],
+  steam: ['tophat', 'goggles'],
+  future: ['visor', 'antenna'],
+} as const;
+export type WorldTheme = keyof typeof OUTFITS;
+export type Outfit = (typeof OUTFITS)[WorldTheme][number] | 'knight';
+
+export interface CharacterLook {
+  fur: string;
+  furLight: string;
+  furDark: string;
+  shape: BodyShape;
+  furStyle: FurStyle;
+  eyes: EyeStyle;
+  outfit: Outfit;
+  /** Couleur principale de la tenue. */
+  accent: string;
+}
+
+export interface BouletCharacter {
+  name: string;
+  /** Petite phrase de présentation. */
+  bio: string;
+  look: CharacterLook;
+}
+
+/** Pelages : du marron classique au roux, au caramel et au chocolat. */
+const FURS: [string, string, string][] = [
+  ['#6e3f1f', '#9a6136', '#3d2210'], // châtaigne
+  ['#a0612a', '#cf8a45', '#5a3010'], // caramel
+  ['#4a2a18', '#6e4430', '#24130a'], // chocolat
+  ['#b4552a', '#e07a44', '#5e2612'], // roux
+  ['#8a7058', '#b49a80', '#4a3a2a'], // grisonnant
+  ['#c89a5a', '#ecc58a', '#6a4a20'], // sable
+];
+const fur = (i: number): Pick<CharacterLook, 'fur' | 'furLight' | 'furDark'> => {
+  const [a, b, c] = FURS[i % FURS.length]!;
+  return { fur: a, furLight: b, furDark: c };
+};
+
+const C: Record<string, Record<string, BouletCharacter>> = {
+  'aztec-1': {
+    b1: {
+      name: 'Tlaco',
+      bio: 'Porte fièrement la coiffe de plumes de son clan.',
+      look: { ...fur(0), shape: 'round', furStyle: 'spiky', eyes: 'round', outfit: 'plumes', accent: '#2fb5a3' },
+    },
+    b2: {
+      name: 'Citlali',
+      bio: 'Fille du soleil, sa couronne brille même la nuit.',
+      look: { ...fur(5), shape: 'small', furStyle: 'soft', eyes: 'big', outfit: 'sun-crown', accent: '#ffc23a' },
+    },
+    b3: {
+      name: 'Ocelotl',
+      bio: 'Guerrier jaguar, grimpe aux terrasses sans effort.',
+      look: { ...fur(3), shape: 'wide', furStyle: 'shaggy', eyes: 'tiny', outfit: 'jaguar', accent: '#e8a53a' },
+    },
+    b4: {
+      name: 'Xochi',
+      bio: 'Grande prêtresse des flammes, un peu endormie.',
+      look: { ...fur(2), shape: 'tall', furStyle: 'curly', eyes: 'sleepy', outfit: 'priest', accent: '#1f9e95' },
+    },
+  },
+  'aztec-2': {
+    b1: {
+      name: 'Atl',
+      bio: 'Plongeur des bassins, toujours une plume de quetzal au vent.',
+      look: { ...fur(1), shape: 'tall', furStyle: 'soft', eyes: 'round', outfit: 'quetzal', accent: '#2fbf5a' },
+    },
+    b2: {
+      name: 'Chalchi',
+      bio: 'Collectionne les perles de jade du fond des canaux.',
+      look: { ...fur(4), shape: 'round', furStyle: 'curly', eyes: 'big', outfit: 'jade', accent: '#3fcf8e' },
+    },
+    b3: {
+      name: 'Tepoz',
+      bio: 'Tisse des ponchos aux couleurs des cascades.',
+      look: { ...fur(0), shape: 'wide', furStyle: 'soft', eyes: 'sleepy', outfit: 'poncho', accent: '#d8402a' },
+    },
+    b4: {
+      name: 'Yaotl',
+      bio: 'Peinture de guerre et plume d’aigle : rien ne l’arrête.',
+      look: { ...fur(3), shape: 'small', furStyle: 'spiky', eyes: 'tiny', outfit: 'warrior', accent: '#d8402a' },
+    },
+  },
+  'aztec-5': {
+    kb1: {
+      name: 'Chevalier Brise-Roc',
+      bio: 'Retenu par le Serpent de Jade, il brise tout sur son passage.',
+      look: { ...fur(0), shape: 'round', furStyle: 'spiky', eyes: 'round', outfit: 'knight', accent: '#d9a441' },
+    },
+  },
+};
+
+const NAMES: Record<WorldTheme, string[]> = {
+  aztec: ['Itzel', 'Nahui', 'Coyol', 'Tochtli', 'Mixtli', 'Ehecatl'],
+  egypt: ['Neferbou', 'Khéops', 'Ramboulès', 'Nebou', 'Tiyi', 'Sétou'],
+  medieval: ['Perceboule', 'Guenièvre', 'Bertrand', 'Ysolde', 'Gauvin', 'Mahaut'],
+  steam: ['Boulon', 'Pistonne', 'Rouage', 'Valve', 'Fumerolle', 'Bielle'],
+  future: ['Zéphyr-9', 'Nova', 'Orbi', 'Pixel', 'Quark', 'Ion'],
+};
+const ACCENTS: Record<WorldTheme, string[]> = {
+  aztec: ['#2fb5a3', '#d8402a', '#ffc23a'],
+  egypt: ['#3a6ad8', '#e0b030', '#2fb5a3'],
+  medieval: ['#2f7a3a', '#c0392b', '#7a4ad8'],
+  steam: ['#3a2a1a', '#b87333', '#6a6a6a'],
+  future: ['#5fe8ff', '#ff4dd8', '#a0ff5a'],
+};
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Monde d'un niveau, d'après son identifiant (« aztec-2 » → aztec). */
+export function themeOf(levelId: string): WorldTheme {
+  const w = levelId.split('-')[0] ?? '';
+  return (w in OUTFITS ? w : 'aztec') as WorldTheme;
+}
+
+const SHAPES: BodyShape[] = ['round', 'tall', 'wide', 'small'];
+const STYLES: FurStyle[] = ['spiky', 'soft', 'curly', 'shaggy'];
+const EYES: EyeStyle[] = ['round', 'big', 'sleepy', 'tiny'];
+
+/** Le personnage d'un boulet donné d'un niveau donné. */
+export function characterFor(levelId: string, bouletId: string): BouletCharacter {
+  const hit = C[levelId]?.[bouletId];
+  if (hit) return hit;
+  const theme = themeOf(levelId);
+  const h = hash(`${levelId}/${bouletId}`);
+  const pick = <T,>(list: readonly T[], shift: number): T => list[(h >>> shift) % list.length]!;
+  return {
+    name: pick(NAMES[theme], 0),
+    bio: 'Un boulet captif qui n’attend que vous.',
+    look: {
+      ...fur(h >>> 3),
+      shape: pick(SHAPES, 6),
+      furStyle: pick(STYLES, 9),
+      eyes: pick(EYES, 12),
+      outfit: pick(OUTFITS[theme], 15),
+      accent: pick(ACCENTS[theme], 18),
+    },
+  };
+}
+
+/** Identifiants des boulets d'un niveau, dans l'ordre où on les rencontre. */
+export function levelBouletIds(def: LevelDef): string[] {
+  const ids: string[] = [];
+  for (const s of def.sections)
+    for (const r of s.rooms)
+      for (const e of r.elements) {
+        if (e.type === 'cage') ids.push(e.bouletId);
+        if (e.type === 'boss') ids.push(e.boss.bouletId);
+      }
+  return ids;
+}
+
+/** Les personnages faits main (pour les tests d'unicité). */
+export function handmadeCharacters(): { levelId: string; bouletId: string; c: BouletCharacter }[] {
+  return Object.entries(C).flatMap(([levelId, m]) => Object.entries(m).map(([bouletId, c]) => ({ levelId, bouletId, c })));
+}

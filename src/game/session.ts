@@ -482,6 +482,7 @@ export class GameSession {
       score: this.completion?.total ?? this.run.score,
       time: this.run.time,
       boulets: this.run.freed.size,
+      freedIds: [...this.run.freed],
       totalBoulets: this.runtime.totalBoulets,
       drains: this.run.drains,
       knightsFreed: [...this.knightsFreed],

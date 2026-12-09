@@ -7,7 +7,9 @@ import type { LevelEntry, WorldDef } from '../data/types';
 import { WORLDS } from '../data/worlds';
 import type { Progress, RecordFlags } from '../game/progress';
 import type { CompletionBreakdown } from '../game/session';
-import { bouletIcon } from '../render/boulet';
+import { characterFor, levelBouletIds } from '../data/boulets';
+import type { LevelDef } from '../data/types';
+import { bouletIcon, bouletPortrait } from '../render/boulet';
 import { formatTime } from '../render/hud';
 
 export interface MenuActions {
@@ -35,8 +37,6 @@ function button(label: string, cls: string, onClick: () => void): HTMLButtonElem
 }
 
 export class Screens {
-  private worldIndex = 0;
-
   constructor(
     private root: HTMLElement,
     private progress: Progress,
@@ -48,13 +48,10 @@ export class Screens {
   }
 
   // ————————————————————————————————————— Sélection des niveaux
+  /** Une seule page qui défile verticalement : tous les mondes, l'un sous l'autre. */
   levelSelect(actions: MenuActions): void {
     this.clear();
     this.root.className = 'screen menu';
-    const world = WORLDS[this.worldIndex]!;
-    this.root.style.setProperty('--accent', world.theme.accent);
-    this.root.style.setProperty('--sky', world.theme.sky);
-    this.root.style.setProperty('--stone', world.theme.stoneDark);
 
     const head = el('header', 'menu-head');
     head.innerHTML = `
@@ -67,56 +64,86 @@ export class Screens {
     head.append(mute);
     this.root.append(head);
 
-    const freedTotal = Object.values(this.progress.data.levels).reduce((n, r) => n + r.bestBoulets, 0);
-    const stats = el(
-      'div',
-      'stats',
-      `<span><img src="${bouletIcon(14)}" alt=""> ${freedTotal} boulets libérés</span>
-       <span>🛡️ ${this.progress.data.knights.length} / ${KNIGHTS.length} chevaliers</span>`,
+    let freedTotal = 0;
+    let bouletTotal = 0;
+    for (const w of WORLDS)
+      for (const l of w.levels) {
+        const ids = bouletIdsOf(l);
+        bouletTotal += ids.length;
+        const got = this.progress.freedBoulets(l.id);
+        freedTotal += ids.filter((id) => got.has(id)).length;
+      }
+    this.root.append(
+      el(
+        'div',
+        'stats',
+        `<span class="big"><img src="${bouletIcon(16)}" alt=""> <b>${freedTotal}</b> / ${bouletTotal} boulets libérés</span>
+         <span>🛡️ ${this.progress.data.knights.length} / ${KNIGHTS.length} chevaliers</span>`,
+      ),
     );
-    this.root.append(stats);
 
-    // Mondes.
-    const tabs = el('nav', 'worlds');
-    WORLDS.forEach((w, i) => {
-      const playable = w.levels.some((l) => l.load);
-      const t = button(`<b>${w.number}</b><span>${w.name}</span>`, `world ${i === this.worldIndex ? 'on' : ''} ${playable ? '' : 'soon'}`, () => {
-        this.worldIndex = i;
-        this.levelSelect(actions);
-      });
-      t.style.setProperty('--wc', w.theme.accent);
-      tabs.append(t);
-    });
-    this.root.append(tabs);
-
-    const title = el('div', 'world-title', `<h2>${world.name}</h2><p>${world.era}</p>`);
-    this.root.append(title);
-
-    const path = el('div', 'path');
-    world.levels.forEach((lvl, i) => {
-      const rec = this.progress.record(lvl.id);
-      const unlocked = !!lvl.load && actions.isUnlocked(lvl.id);
-      const node = el('button', `node ${unlocked ? '' : 'locked'} ${lvl.isBoss ? 'boss' : ''} ${rec?.completed ? 'done' : ''}`);
-      node.style.setProperty('--offset', `${Math.sin(i * 1.6) * 10}%`);
-      const status = !lvl.load ? 'En construction' : unlocked ? (rec?.completed ? 'Terminé' : (lvl.introduces ? 'Nouveauté :' : 'À jouer')) : 'Verrouillé';
-      node.innerHTML = `
-        <div class="num">${lvl.isBoss ? '☠' : lvl.number}</div>
-        <div class="info">
-          <div class="name">${lvl.name}</div>
-          <div class="sub">${status}${rec ? ` · ${fmt(rec.bestScore)} pts` : ''}</div>
-          ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
-          ${rec ? `<div class="sub">${bouletsRow(rec.bestBoulets, rec.totalBoulets)} ${rec.perfect ? '<span class="perfect-mini">PERFECT</span>' : ''}</div>` : ''}
-        </div>`;
-      if (unlocked) node.addEventListener('click', () => this.levelDetail(lvl, world, actions));
-      path.append(node);
-    });
-    this.root.append(path);
+    let focus: HTMLElement | null = null;
+    for (const world of WORLDS) {
+      const sec = el('section', 'world-sec');
+      sec.style.setProperty('--accent', world.theme.accent);
+      const playable = world.levels.some((l) => l.load);
+      sec.append(el('div', `world-title ${playable ? '' : 'soon'}`, `<p class="kicker">Monde ${world.number}</p><h2>${world.name}</h2><p>${world.era}</p>`));
+      const path = el('div', 'path');
+      for (const lvl of world.levels) {
+        const rec = this.progress.record(lvl.id);
+        const unlocked = !!lvl.load && actions.isUnlocked(lvl.id);
+        const node = el('button', `node ${unlocked ? '' : 'locked'} ${lvl.isBoss ? 'boss' : ''} ${rec?.completed ? 'done' : ''}`);
+        const status = !lvl.load ? 'En construction' : unlocked ? (rec?.completed ? 'Terminé' : lvl.introduces ? 'Nouveauté :' : 'À jouer') : 'Verrouillé';
+        node.innerHTML = `
+          <div class="num">${lvl.isBoss ? '☠' : lvl.number}</div>
+          <div class="info">
+            <div class="name">${lvl.name}</div>
+            <div class="sub">${status}${rec ? ` · ${fmt(rec.bestScore)} pts` : ''}${rec?.perfect ? ' <span class="perfect-mini">PERFECT</span>' : ''}</div>
+            ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
+            ${this.portraitRow(lvl, 30)}
+          </div>`;
+        if (unlocked) node.addEventListener('click', () => this.levelDetail(lvl, world, actions));
+        if (unlocked && !rec?.completed && !focus) focus = node;
+        path.append(node);
+      }
+      sec.append(path);
+      this.root.append(sec);
+    }
 
     const foot = el('footer', 'menu-foot');
     foot.append(button('🛡️ Chevaliers', '', () => this.knights(actions)));
     const help = el('p', 'help', 'Mobile : touche à gauche / à droite · bouton SECOUSSE<br>Clavier : ← / → (ou A / L), Espace = secousse, Échap = pause');
     foot.append(help);
     this.root.append(foot);
+    const target = focus;
+    if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+  }
+
+  /** Rangée des boulets d'un niveau : en couleur si libérés, en silhouette sinon. */
+  private portraitRow(lvl: LevelEntry, size: number): string {
+    const ids = bouletIdsOf(lvl);
+    if (!ids.length) return '';
+    const got = this.progress.freedBoulets(lvl.id);
+    return `<div class="portraits">${ids
+      .map((id) => {
+        const c = characterFor(lvl.id, id);
+        const ok = got.has(id);
+        return `<img class="${ok ? 'got' : 'miss'}" title="${ok ? c.name : '???'}" src="${bouletPortrait(size, c.look, { silhouette: !ok, mood: ok ? 'happy' : 'idle' })}" alt="">`;
+      })
+      .join('')}</div>`;
+  }
+
+  private bouletGallery(lvl: LevelEntry): string {
+    const ids = bouletIdsOf(lvl);
+    if (!ids.length) return '';
+    const got = this.progress.freedBoulets(lvl.id);
+    return `<p class="kicker">Boulets à libérer</p><div class="gallery">${ids
+      .map((id) => {
+        const c = characterFor(lvl.id, id);
+        const ok = got.has(id);
+        return `<figure class="${ok ? 'got' : 'miss'}"><img src="${bouletPortrait(44, c.look, { silhouette: !ok, mood: ok ? 'happy' : 'idle' })}" alt=""><figcaption>${ok ? c.name : '???'}</figcaption></figure>`;
+      })
+      .join('')}</div>`;
   }
 
   private levelDetail(lvl: LevelEntry, world: WorldDef, actions: MenuActions): void {
@@ -132,7 +159,8 @@ export class Screens {
         <div><span>Meilleur temps</span><b>${rec?.bestTime != null ? formatTime(rec.bestTime) : '—'}</b></div>
         <div><span>Boulets</span><b>${rec ? `${rec.bestBoulets} / ${rec.totalBoulets}` : '?'}</b></div>
         <div><span>Perfect</span><b>${rec?.perfect ? '★' : '☆'}</b></div>
-      </div>`;
+      </div>
+      ${this.bouletGallery(lvl)}`;
     const knights = this.progress.data.knights;
     const pick = el('div', 'knight-pick');
     pick.innerHTML = '<p class="kicker">Chevalier compagnon</p>';
@@ -219,6 +247,9 @@ export class Screens {
 
   celebration(opts: {
     levelName: string;
+    levelId: string;
+    bouletIds: string[];
+    freedIds: ReadonlySet<string>;
     breakdown: CompletionBreakdown;
     time: number;
     boulets: number;
@@ -247,9 +278,17 @@ export class Screens {
     card.innerHTML = `
       <p class="kicker">${opts.levelName}</p>
       <h1 class="done-title">NIVEAU TERMINÉ !</h1>
-      <div class="boulets-row">${Array.from({ length: opts.totalBoulets }, (_, i) =>
-        `<img class="${i < opts.boulets ? 'got' : 'miss'}" style="animation-delay:${0.6 + i * 0.25}s" src="${bouletIcon(36, i < opts.boulets ? 'happy' : 'captive', undefined, i >= opts.boulets)}" alt="">`,
-      ).join('')}</div>
+      <div class="boulets-row">${opts.bouletIds
+        .map((id, i) => {
+          const c = characterFor(opts.levelId, id);
+          const ok = opts.freedIds.has(id);
+          const isNew = opts.flags.newBouletIds.includes(id);
+          return `<figure class="${ok ? 'got' : 'miss'}" style="animation-delay:${0.6 + i * 0.25}s">
+            ${isNew ? '<span class="tag-new">NOUVEAU</span>' : ''}
+            <img src="${bouletPortrait(56, c.look, { silhouette: !ok, mood: ok ? 'happy' : 'captive' })}" alt="">
+            <figcaption>${ok ? c.name : '???'}</figcaption></figure>`;
+        })
+        .join('')}</div>
       <p class="count">${opts.boulets} / ${opts.totalBoulets} boulets libérés ${opts.flags.newBoulets ? '<span class="rec">RECORD</span>' : ''}</p>
       <table class="tally">
         <tr><td>Score</td><td data-v="${b.base}">0</td></tr>
@@ -307,6 +346,13 @@ export class Screens {
   }
 }
 
-function bouletsRow(n: number, total: number): string {
-  return `<span class="mini-boulets">${Array.from({ length: total }, (_, i) => `<img src="${bouletIcon(10, 'happy', undefined, i >= n)}" alt="">`).join('')}</span>`;
+const idsCache = new Map<string, string[]>();
+/** Identifiants des boulets d'un niveau jouable (vide pour un niveau à venir). */
+function bouletIdsOf(lvl: LevelEntry): string[] {
+  const hit = idsCache.get(lvl.id);
+  if (hit) return hit;
+  const def: LevelDef | undefined = lvl.load?.();
+  const ids = def ? levelBouletIds(def) : [];
+  idsCache.set(lvl.id, ids);
+  return ids;
 }

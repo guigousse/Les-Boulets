@@ -162,6 +162,9 @@ function celebrate(): void {
   const lvl = current;
   screens.celebration({
     levelName: lvl.level.name,
+    levelId: lvl.level.id,
+    bouletIds: [...session.runtime.bouletIds],
+    freedIds: new Set(session.run.freed),
     breakdown: session.completion,
     time: result.time,
     boulets: result.boulets,

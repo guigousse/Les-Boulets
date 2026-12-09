@@ -22,6 +22,8 @@ export interface LevelRecord {
 export interface SaveData {
   version: 1;
   levels: Record<string, LevelRecord>;
+  /** Boulets libérés au moins une fois, par niveau (identifiants). */
+  boulets: Record<string, string[]>;
   knights: string[];
   activeKnight: string | null;
   muted: boolean;
@@ -32,6 +34,8 @@ export interface LevelResult {
   score: number;
   time: number;
   boulets: number;
+  /** Identifiants des boulets libérés pendant la partie. */
+  freedIds?: string[];
   totalBoulets: number;
   drains: number;
   knightsFreed: string[];
@@ -44,12 +48,14 @@ export interface RecordFlags {
   newPerfect: boolean;
   perfect: boolean;
   firstClear: boolean;
+  /** Boulets libérés pour la première fois. */
+  newBouletIds: string[];
 }
 
 export const SAVE_KEY = 'les-boulets-save-v1';
 
 export function emptySave(): SaveData {
-  return { version: 1, levels: {}, knights: [], activeKnight: null, muted: false };
+  return { version: 1, levels: {}, boulets: {}, knights: [], activeKnight: null, muted: false };
 }
 
 export class MemoryStorage implements KVStorage {
@@ -102,6 +108,10 @@ export class Progress {
   submit(r: LevelResult): RecordFlags {
     const prev = this.data.levels[r.levelId];
     const perfect = isPerfect(r);
+    const known = new Set(this.data.boulets[r.levelId] ?? []);
+    const newBouletIds = (r.freedIds ?? []).filter((id) => !known.has(id));
+    for (const id of newBouletIds) known.add(id);
+    this.data.boulets[r.levelId] = [...known];
     const flags: RecordFlags = {
       firstClear: !prev?.completed,
       newScore: !prev || r.score > prev.bestScore,
@@ -109,6 +119,7 @@ export class Progress {
       newBoulets: !prev || r.boulets > prev.bestBoulets,
       newPerfect: perfect && !prev?.perfect,
       perfect,
+      newBouletIds,
     };
     this.data.levels[r.levelId] = {
       completed: true,
@@ -121,6 +132,11 @@ export class Progress {
     for (const k of r.knightsFreed) this.unlockKnight(k);
     this.save();
     return flags;
+  }
+
+  /** Boulets déjà libérés dans ce niveau. */
+  freedBoulets(levelId: string): ReadonlySet<string> {
+    return new Set(this.data.boulets[levelId] ?? []);
   }
 
   unlockKnight(id: string): boolean {

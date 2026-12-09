@@ -6,7 +6,8 @@
 import { LIFE_MAX } from '../game/scoring';
 import type { GameSession } from '../game/session';
 import { FONT } from './ambience';
-import { drawBoulet } from './boulet';
+import { characterFor } from '../data/boulets';
+import { bouletSprite } from './boulet';
 
 export interface HudLayout {
   pause: { x: number; y: number; r: number };
@@ -116,28 +117,19 @@ export function drawHud(
   ctx.fill();
   drawHeart(ctx, 19, ly + 7, 10, RED);
 
-  // Boulets libérés.
-  const total = s.runtime.totalBoulets;
+  // Boulets libérés : chacun avec son apparence, en silhouette tant qu'il est captif.
+  const ids = s.runtime.bouletIds;
+  const total = ids.length;
   const freed = s.run.freed.size;
   const by = top + 62;
-  for (let i = 0; i < total; i++) {
+  ids.forEach((id, i) => {
     const x = 22 + i * 24;
-    if (i < freed) drawBoulet(ctx, x, by + 7, 8.5, { mood: 'happy', t: time + i });
-    else {
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.beginPath();
-      ctx.arc(x, by + 7, 9, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = '#4f9a3f';
-      ctx.lineWidth = 2;
-      for (const dx of [-4, 0, 4]) {
-        ctx.beginPath();
-        ctx.moveTo(x + dx, by - 1);
-        ctx.lineTo(x + dx, by + 15);
-        ctx.stroke();
-      }
-    }
-  }
+    const ok = s.run.freed.has(id);
+    const look = characterFor(s.def.id, id).look;
+    const hop = ok ? Math.max(0, Math.sin(time * 5 + i)) * 2 : 0;
+    const spr = bouletSprite(13, look, { silhouette: !ok, mood: ok ? 'happy' : 'idle' });
+    if (spr) ctx.drawImage(spr, x - 13, by + 7 - 15 - hop, 26, 26);
+  });
   ctx.textBaseline = 'middle';
   outlined(ctx, `${freed}/${total}`, 16 + total * 24, by + 8, 15, CREAM);
 
