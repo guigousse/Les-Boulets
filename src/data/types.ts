@@ -43,10 +43,10 @@ export type ElementDef =
   /** Vanne : chaque coup bascule les courants qui lui sont reliés. */
   | { type: 'sluice'; id: string; x: number; y: number }
   /**
-   * Miroir d'obsidienne : le boulet qui y plonge ressort par le miroir `to`,
-   * projeté dans la direction `exit` de ce dernier, sans perdre sa vitesse.
+   * Miroir d'obsidienne : le boulet qui y plonge ressort par le miroir `to`
+   * avec exactement la vitesse (direction et force) qu'il avait en entrant.
    */
-  | { type: 'mirror'; id: string; x: number; y: number; to: string; exit: FlowDir }
+  | { type: 'mirror'; id: string; x: number; y: number; to: string }
   /**
    * Aiguillage : mur pivotant autour de (x, y), long de `len`. Il passe de l'angle
    * `a` à l'angle `b` (degrés, 0 = vers la droite, 90 = vers le bas) quand le
@@ -113,6 +113,8 @@ export interface LevelDef {
   sections: SectionDef[];
   /** Temps « par » pour l'affichage des records (secondes). */
   parTime: number;
+  /** Temps imparti en mode chrono (secondes) ; le temps « par » par défaut. */
+  chronoTime?: number;
 }
 
 export interface Theme {

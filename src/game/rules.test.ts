@@ -1,6 +1,6 @@
-import { COMBO_PER_LEVEL, DRAIN_COST, LIFE_MAX, RunState } from './scoring';
+import { COMBO_PER_LEVEL, RunState, START_BALLS } from './scoring';
 import { PuzzleState } from './puzzles';
-import { MemoryStorage, Progress } from './progress';
+import { emptySave, MemoryStorage, Progress } from './progress';
 import type { LevelResult } from './progress';
 
 describe('combo et score', () => {
@@ -34,16 +34,20 @@ describe('combo et score', () => {
     expect(r.multiplier).toBe(3);
   });
 
-  test('trois billes perdues vident la jauge ; un boulet libéré la remplit', () => {
+  test('3 boulets au départ ; chaque boulet libéré en ajoute un', () => {
     const r = new RunState();
+    expect(r.balls).toBe(START_BALLS);
     expect(r.drain()).toBe(false);
-    expect(r.life).toBe(LIFE_MAX - DRAIN_COST);
+    expect(r.balls).toBe(START_BALLS - 1);
     r.freeBoulet('b1');
-    expect(r.life).toBe(LIFE_MAX);
+    expect(r.balls).toBe(START_BALLS);
     expect(r.freeBoulet('b1')).toBe(0);
-    r.drain();
-    r.drain();
+    expect(r.balls).toBe(START_BALLS);
+    r.freeBoulet('b2');
+    expect(r.balls).toBe(START_BALLS + 1);
+    for (let i = 0; i < START_BALLS; i++) expect(r.drain()).toBe(false);
     expect(r.drain()).toBe(true);
+    expect(r.balls).toBe(0);
   });
 
   test('reprise au checkpoint : pénalité de score, combo perdu, boulets conservés', () => {
@@ -56,7 +60,7 @@ describe('combo et score', () => {
     expect(r.score).toBe(Math.round(snap.score * 0.85));
     expect([...r.freed]).toEqual(['b1']);
     expect(r.combo).toBe(0);
-    expect(r.life).toBe(LIFE_MAX);
+    expect(r.balls).toBe(START_BALLS);
   });
 });
 
@@ -121,6 +125,21 @@ describe('progression persistante', () => {
       totalBoulets: 4,
       perfect: true,
     });
+  });
+
+  test('mode chrono : ouvert après le niveau, meilleur temps gardé et fusionné', () => {
+    const store = new MemoryStorage();
+    const p = new Progress(store);
+    expect(p.isChronoUnlocked('aztec-1')).toBe(false);
+    expect(p.submit(result()).newChrono).toBe(false);
+    expect(p.isChronoUnlocked('aztec-1')).toBe(true);
+    expect(p.chronoBest('aztec-1')).toBeUndefined();
+    expect(p.submit(result({ mode: 'chrono', time: 170 })).newChrono).toBe(true);
+    expect(p.submit(result({ mode: 'chrono', time: 190 })).newChrono).toBe(false);
+    expect(new Progress(store).chronoBest('aztec-1')).toBe(170);
+    p.merge({ ...emptySave(), chrono: { 'aztec-1': 160, 'aztec-2': 200 } });
+    expect(p.chronoBest('aztec-1')).toBe(160);
+    expect(p.chronoBest('aztec-2')).toBe(200);
   });
 
   test('déblocage : les niveaux jouables s’enchaînent', () => {

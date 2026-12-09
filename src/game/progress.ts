@@ -27,6 +27,8 @@ export interface SaveData {
   knights: string[];
   activeKnight: string | null;
   muted: boolean;
+  /** Mode chrono : meilleur temps (s) par niveau réussi dans le temps imparti. */
+  chrono: Record<string, number>;
 }
 
 export interface LevelResult {
@@ -39,6 +41,8 @@ export interface LevelResult {
   totalBoulets: number;
   drains: number;
   knightsFreed: string[];
+  /** Mode joué (classique par défaut). */
+  mode?: 'classic' | 'chrono';
 }
 
 export interface RecordFlags {
@@ -50,12 +54,14 @@ export interface RecordFlags {
   firstClear: boolean;
   /** Boulets libérés pour la première fois. */
   newBouletIds: string[];
+  /** Mode chrono : premier succès, ou meilleur temps battu. */
+  newChrono: boolean;
 }
 
 export const SAVE_KEY = 'les-boulets-save-v1';
 
 export function emptySave(): SaveData {
-  return { version: 1, levels: {}, boulets: {}, knights: [], activeKnight: null, muted: false };
+  return { version: 1, levels: {}, boulets: {}, knights: [], activeKnight: null, muted: false, chrono: {} };
 }
 
 export class MemoryStorage implements KVStorage {
@@ -132,6 +138,10 @@ export class Progress {
     for (const [id, list] of Object.entries(other.boulets ?? {})) {
       this.data.boulets[id] = [...new Set([...(this.data.boulets[id] ?? []), ...list])];
     }
+    for (const [id, t] of Object.entries(other.chrono ?? {})) {
+      const m = this.data.chrono[id];
+      this.data.chrono[id] = m === undefined ? t : Math.min(m, t);
+    }
     for (const k of other.knights ?? []) if (!this.data.knights.includes(k)) this.data.knights.push(k);
     if (!this.data.activeKnight && other.activeKnight && this.data.knights.includes(other.activeKnight)) {
       this.data.activeKnight = other.activeKnight;
@@ -167,7 +177,13 @@ export class Progress {
       newPerfect: perfect && !prev?.perfect,
       perfect,
       newBouletIds,
+      newChrono: false,
     };
+    if (r.mode === 'chrono') {
+      const best = this.data.chrono[r.levelId];
+      flags.newChrono = best === undefined || r.time < best;
+      this.data.chrono[r.levelId] = best === undefined ? r.time : Math.min(best, r.time);
+    }
     this.data.levels[r.levelId] = {
       completed: true,
       bestScore: Math.max(prev?.bestScore ?? 0, r.score),
@@ -179,6 +195,16 @@ export class Progress {
     for (const k of r.knightsFreed) this.unlockKnight(k);
     this.save();
     return flags;
+  }
+
+  /** Meilleur temps du mode chrono (undefined tant qu'il n'est pas réussi). */
+  chronoBest(levelId: string): number | undefined {
+    return this.data.chrono[levelId];
+  }
+
+  /** Le mode chrono s'ouvre une fois le niveau terminé. */
+  isChronoUnlocked(levelId: string): boolean {
+    return !!this.data.levels[levelId]?.completed;
   }
 
   /** Boulets déjà libérés dans ce niveau. */

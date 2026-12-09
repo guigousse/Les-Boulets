@@ -1,13 +1,14 @@
 /**
  * Entrées : tactile (moitié gauche/droite de l'écran = flipper gauche/droit,
- * bouton central = secousse) et clavier pour tester sur ordinateur.
+ * bouton central = secousse, ou RELANCER quand le canon attend) et clavier
+ * pour tester sur ordinateur (Espace : secousse ou tir du canon).
  */
 import type { InputState } from '../game/session';
 import type { HudLayout } from '../render/hud';
 
 const LEFT_KEYS = new Set(['ArrowLeft', 'KeyA', 'KeyZ', 'ShiftLeft', 'KeyQ']);
 const RIGHT_KEYS = new Set(['ArrowRight', 'KeyL', 'KeyM', 'ShiftRight', 'Slash', 'KeyP']);
-const NUDGE_KEYS = new Set(['Space', 'ArrowUp', 'KeyW']);
+const NUDGE_KEYS = new Set(['Space', 'ArrowUp', 'KeyW', 'Enter']);
 const PAUSE_KEYS = new Set(['Escape', 'Backspace']);
 
 export class Input {
@@ -17,6 +18,8 @@ export class Input {
   usedTouch = false;
   enabled = false;
   onPause: () => void = () => {};
+  /** Appui sur RELANCER : déclenché dès le toucher, même très bref. */
+  onLaunch: () => void = () => {};
   onFirstGesture: () => void = () => {};
   layout: () => HudLayout | null = () => null;
 
@@ -51,7 +54,12 @@ export class Input {
         this.onPause();
         return;
       }
-      if (Math.hypot(x - L.nudge.x, y - L.nudge.y) < L.nudge.r + 8) {
+      const lb = L.launch;
+      if (lb && Math.abs(x - lb.x) < lb.w / 2 + 10 && Math.abs(y - lb.y) < lb.h / 2 + 12) {
+        this.onLaunch();
+        return;
+      }
+      if (!lb && Math.hypot(x - L.nudge.x, y - L.nudge.y) < L.nudge.r + 8) {
         this.pointers.set(e.pointerId, 'nudge');
         this.sync();
         return;

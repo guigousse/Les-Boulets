@@ -61,6 +61,9 @@ export interface Hooks {
   popup(text: string, x: number, y: number, color?: string): void;
 }
 
+/** Rayon du disque d'un miroir d'obsidienne. */
+export const MIRROR_RADIUS = 20;
+
 export abstract class Entity {
   abstract readonly kind: string;
   alive = true;
@@ -172,9 +175,14 @@ export class Sluice extends Entity {
 export class Mirror extends Entity {
   readonly kind = 'mirror';
   readonly sensor: CircleCollider;
-  constructor(room: number, x: number, y: number, public id: string, public to: string, public exit: FlowDir) {
+  /**
+   * Désarmé quand le boulet vient d'en sortir : il ne se réarme qu'une fois
+   * le boulet sorti de son disque, pour ne jamais le renvoyer aussitôt.
+   */
+  armed = true;
+  constructor(room: number, x: number, y: number, public id: string, public to: string) {
     super(room, x, y);
-    this.sensor = this.own(circle(x, y, 20, { sensor: true }));
+    this.sensor = this.own(circle(x, y, MIRROR_RADIUS, { sensor: true }));
   }
   override onHit(_c: Contact, h: Hooks): void {
     h.warp(this);

@@ -26,6 +26,7 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 | Flipper gauche | toucher la moitié gauche | ← · A · Z · Q · Maj gauche |
 | Flipper droit | toucher la moitié droite | → · L · M · P · Maj droite |
 | Secousse (*nudge*, recharge 4 s) | bouton SECOUSSE | Espace · ↑ · W |
+| Tir du canon après un boulet perdu | bouton RELANCER | Espace · ↑ · W · Entrée |
 | Pause | bouton ❚❚ | Échap |
 
 ## Contenu du prototype
@@ -39,7 +40,7 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 | 3. L’Ascension des Terrasses | l’**ascension** : 2 sous-zones empilées, paroi fissurée qui cache le **boulet n°3** | → **Checkpoint 3** |
 | 4. L’Escalier du Grand Soleil | le **chrono** : 3 Flammes en 15 s ouvrent le portail ; **boulet n°4** | **célébration** |
 
-**Niveau 2 « Les Jardins Suspendus »** introduit une nouvelle mécanique : **les courants d’eau et les vannes**. Un courant porte le boulet dans sa direction (il flotte et ralentit). Frapper une **vanne** inverse ou coupe le courant qu’elle commande.
+**Niveau 2 « Les Jardins Suspendus »** introduit une nouvelle mécanique : **les courants d’eau et les vannes**. Un courant porte le boulet dans sa direction (il flotte et ralentit) ; le défilement de l’eau suffit à montrer son sens. Frapper une **vanne** inverse ou coupe le courant qu’elle commande.
 
 | Section | Progression |
 |---|---|
@@ -48,7 +49,7 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 | 3. La Grande Cascade | 3 sous-zones : contourner une cascade, la couper avec une vanne, puis profiter d’un geyser |
 | 4. Le Jardin Suspendu | un circuit d’eau en boucle et 4 Lotus en 14 s |
 
-**Niveau 3 « La Cascade d’Obsidienne »** introduit **les miroirs d’obsidienne**. Le boulet qui plonge dans un miroir ressort par son jumeau, dans la direction de la flèche dorée, sans perdre sa vitesse.
+**Niveau 3 « La Cascade d’Obsidienne »** introduit **les miroirs d’obsidienne**. Le boulet qui plonge dans un miroir ressort au centre de son jumeau **avec exactement la vitesse qu’il avait en entrant** (direction et force) : on vise et on dose sa frappe. Le jumeau ne se réarme qu’une fois le boulet sorti de son disque, et si le boulet enchaîne trop de passages en 2 s, les miroirs « se troublent » 1,5 s : aucune boucle sans fin possible.
 
 | Section | Progression |
 |---|---|
@@ -79,7 +80,10 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 - **Totem-Compteur** : fragile ; il rapporte +2 au combo et +2 s au timer.
 - **Porteur de Bouclier** : il faut toucher son déclencheur (losange) pour baisser le bouclier pendant 5 s.
 - **Brouilleur** : chargé (rouge), il fait perdre un cran de multiplicateur au contact ; déchargé (bleu), il se brise.
-- **Jauge de vie** : une bille perdue coûte 34 %, un boulet libéré rend 35 %. Si la jauge est vide, on peut reprendre au dernier checkpoint (−15 % de score, combo perdu) ou recommencer le niveau.
+- **Boulets disponibles** : 3 au départ, +1 pour chaque boulet libéré. Un boulet perdu en coûte un ; un **canon** surgit alors en bas à gauche de la salle et attend qu’on appuie sur **RELANCER** pour catapulter le suivant. Quand il n’en reste plus, on peut reprendre au dernier checkpoint (−15 % de score, combo perdu, 3 boulets) ou recommencer le niveau.
+- **Modes de jeu** (choisis dans la fiche du niveau) :
+  - **Classique** : le niveau à son rythme.
+  - **Chrono** (ouvert une fois le niveau terminé) : atteindre le portail avant la fin du temps imparti (le temps « par » du niveau, ou `chronoTime`). Chaque boulet libéré rend 10 s. Meilleur temps enregistré à part. `?mode=chrono` le lance directement avec `?level=`.
 - **Fin de niveau** : bonus de temps, bonus boulets et bonus **Perfect** (tous les boulets libérés, aucune bille perdue). Les records sont enregistrés dans `localStorage` : meilleur score, meilleur temps, boulets `X / Y`, badge Perfect.
 - **Chevaliers boulets** : on choisit un compagnon actif avant chaque niveau.
   - Brise-Roc : dégâts ×3 sur les cages, les parois et les boucliers.
@@ -101,19 +105,19 @@ src/
 │   ├── knights.ts     chevaliers boulets et pouvoirs
 │   └── aztec/         level1.ts, level5-boss.ts
 ├── game/            règles
-│   ├── scoring.ts     RunState : score, combo, multiplicateur, vie, boulets, snapshot de checkpoint
+│   ├── scoring.ts     RunState : score, combo, multiplicateur, boulets disponibles et libérés, snapshot de checkpoint
 │   ├── puzzles.ts     énigmes « all » et « timed » (avec réarmement pour les boss)
 │   ├── entities.ts    bumpers, cibles, totems, porteurs, brouilleurs, cages, parois, portes, portail, boss
 │   ├── level-runtime.ts  empile les sous-zones et instancie colliders et entités en coordonnées monde
-│   ├── session.ts     boucle à pas fixe (120 Hz), hitstop, sections, checkpoints, vidange, fin de niveau
+│   ├── session.ts     boucle à pas fixe (120 Hz), hitstop, sections, checkpoints, vidange, canon de relance, mode chrono, fin de niveau
 │   └── progress.ts    records persistants, chevaliers, déblocages (stockage injectable)
 ├── render/          Canvas 2D
 │   ├── camera.ts      caméra par sous-zone, glissement vertical, tremblement
 │   ├── renderer.ts    décor procédural mis en cache par salle, entités, flippers, traînée
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or)
-│   └── hud.ts         score, multiplicateur et timer, vie, boulets X/Y, bannières, bouton de secousse
-├── ui/              écrans DOM : sélection des niveaux, fiche et choix du chevalier, pause, jauge vide, célébration
+│   └── hud.ts         score, multiplicateur et timer, boulets disponibles, boulets X/Y, chrono, bannières, SECOUSSE / RELANCER
+├── ui/              écrans DOM : sélection des niveaux, fiche (mode et chevalier), pause, plus de boulets, temps écoulé, célébration
 ├── audio/synth.ts   effets sonores synthétisés (Web Audio)
 ├── input/input.ts   tactile multi-pointeurs et clavier
 └── main.ts          machine à états de l’application et boucle d’animation

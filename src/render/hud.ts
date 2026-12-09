@@ -1,9 +1,9 @@
 /**
  * HUD en surimpression (coordonnées écran, px CSS), façon tablette de pierre
  * et or : score, médaillon solaire du multiplicateur avec son timer de combo,
- * jauge de vie, boulets X/Y, bannières, bouton de secousse, pause.
+ * réserve de boulets, boulets X/Y, chrono, bannières, bouton de secousse (ou
+ * RELANCER quand le canon attend), pause.
  */
-import { LIFE_MAX } from '../game/scoring';
 import type { GameSession } from '../game/session';
 import { FONT } from './ambience';
 import { characterFor } from '../data/boulets';
@@ -12,6 +12,8 @@ import { bouletSprite } from './boulet';
 export interface HudLayout {
   pause: { x: number; y: number; r: number };
   nudge: { x: number; y: number; r: number };
+  /** Bouton RELANCER (à la place de la secousse) quand le canon attend. */
+  launch: { x: number; y: number; w: number; h: number } | null;
 }
 
 export interface Insets {
@@ -24,12 +26,12 @@ const GOLD = '#f4c34a';
 const INK = '#1a0d05';
 const CREAM = '#fff3d0';
 const TURQ = '#2fc4b2';
-const RED = '#c23b26';
 
-export function hudLayout(w: number, h: number, insets: Insets): HudLayout {
+export function hudLayout(w: number, h: number, insets: Insets, launching = false): HudLayout {
   return {
     pause: { x: w - 26, y: insets.top + 122, r: 18 },
     nudge: { x: w / 2, y: h - insets.bottom - 40, r: 30 },
+    launch: launching ? { x: w / 2, y: h - insets.bottom - 40, w: Math.min(220, w * 0.56), h: 56 } : null,
   };
 }
 
@@ -79,7 +81,7 @@ export function drawHud(
 ): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const top = insets.top + 6;
-  const L = hudLayout(w, h, insets);
+  const L = hudLayout(w, h, insets, s.awaitingLaunch);
   const barH = top + 78;
 
   // Bandeau de pierre sombre + frise dorée.
@@ -95,27 +97,17 @@ export function drawHud(
   ctx.textAlign = 'left';
   outlined(ctx, fmt(s.run.score), 14, top + 2, 30, GOLD);
 
-  // Jauge de vie dans un cadre de pierre.
-  const lifeW = Math.min(140, w * 0.34);
-  const ly = top + 40;
-  const life = s.run.life / LIFE_MAX;
-  ctx.fillStyle = '#0d0703';
-  ctx.beginPath();
-  ctx.roundRect(32, ly, lifeW, 14, 7);
-  ctx.fill();
-  ctx.strokeStyle = GOLD;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  let col = life > 0.5 ? '#5ee06a' : life > 0.25 ? '#ffc23a' : '#ff4d4d';
-  if (life <= 0.25 && Math.floor(time * 4) % 2 === 0) col = '#ff9a9a';
-  const lg = ctx.createLinearGradient(0, ly, 0, ly + 14);
-  lg.addColorStop(0, col);
-  lg.addColorStop(1, 'rgba(0,0,0,0.35)');
-  ctx.fillStyle = lg;
-  ctx.beginPath();
-  ctx.roundRect(34, ly + 2, Math.max(0, (lifeW - 4) * life), 10, 5);
-  ctx.fill();
-  drawHeart(ctx, 19, ly + 7, 10, RED);
+  // Réserve : un boulet par boulet disponible (au-delà de 6, un compteur).
+  const ly = top + 45;
+  const balls = s.run.balls;
+  const shown = Math.min(balls, 6);
+  const low = balls <= 1 && Math.floor(time * 3) % 2 === 0;
+  const own = bouletSprite(10, undefined, { mood: balls <= 1 ? 'scared' : 'idle' });
+  for (let i = 0; i < shown; i++) if (own) ctx.drawImage(own, 12 + i * 19, ly - 10, 20, 20);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  outlined(ctx, `×${balls}`, 16 + shown * 19, ly + 1, 15, low ? '#ff6a5a' : CREAM);
+  ctx.textBaseline = 'top';
 
   // Boulets libérés : chacun avec son apparence, en silhouette tant qu'il est captif.
   const ids = s.runtime.bouletIds;
@@ -181,7 +173,13 @@ export function drawHud(
   ctx.roundRect(px - pw / 2, top + 2, pw, 40, 8);
   ctx.fill();
   outlined(ctx, label, px, top + 13, 13, CREAM);
-  outlined(ctx, formatTime(s.run.time), px, top + 31, 14, GOLD);
+  if (s.timeLeft !== null) {
+    // Mode chrono : compte à rebours, rouge et battant sous les 10 s.
+    const tl = s.timeLeft;
+    const urgent = tl <= 10;
+    const beat = urgent ? 1 + Math.max(0, Math.sin(time * Math.PI * 2)) * 0.18 : 1;
+    outlined(ctx, `⏱ ${formatTime(tl)}`, px, top + 31, Math.round(15 * beat), urgent ? '#ff5a4a' : '#7ff0ff');
+  } else outlined(ctx, formatTime(s.run.time), px, top + 31, 14, GOLD);
 
   // Pause.
   ctx.fillStyle = '#2a1a0e';
@@ -195,8 +193,10 @@ export function drawHud(
   ctx.fillRect(L.pause.x - 6, L.pause.y - 7, 4.5, 14);
   ctx.fillRect(L.pause.x + 1.5, L.pause.y - 7, 4.5, 14);
 
+  if (L.launch) drawLaunchButton(ctx, L.launch, time);
   // Secousse : disque de pierre cerclé d'or.
   const n = L.nudge;
+  if (!L.launch) {
   const ready = s.nudgeCharge >= 1;
   const ng = ctx.createRadialGradient(n.x - 8, n.y - 10, 4, n.x, n.y, n.r);
   ng.addColorStop(0, ready ? '#6a4a28' : '#3a2a1a');
@@ -223,6 +223,7 @@ export function drawHud(
     ctx.globalAlpha = 1;
   }
   outlined(ctx, 'SECOUSSE', n.x, n.y + 1, 11, ready ? CREAM : '#8a7a5a');
+  }
 
   if (showTouchHints) {
     ctx.globalAlpha = 0.45 + Math.sin(time * 4) * 0.2;
@@ -240,6 +241,37 @@ export function drawHud(
   }
 
   drawBanners(ctx, w, h, s);
+}
+
+function drawLaunchButton(ctx: CanvasRenderingContext2D, b: { x: number; y: number; w: number; h: number }, time: number): void {
+  const pulse = 1 + Math.sin(time * 6) * 0.04;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.scale(pulse, pulse);
+  const x = -b.w / 2;
+  const y = -b.h / 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.roundRect(x + 3, y + 5, b.w, b.h, b.h / 2);
+  ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + b.h);
+  g.addColorStop(0, '#ffd45c');
+  g.addColorStop(1, '#d9861e');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(x, y, b.w, b.h, b.h / 2);
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.roundRect(x + 10, y + 5, b.w - 20, 9, 5);
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  outlined(ctx, 'RELANCER', 0, 1, 24, CREAM);
+  ctx.restore();
 }
 
 function drawBanners(ctx: CanvasRenderingContext2D, w: number, h: number, s: GameSession): void {
@@ -298,16 +330,4 @@ function easeOutBack(x: number): number {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
-}
-
-function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string): void {
-  ctx.fillStyle = color;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x, y + s * 0.8);
-  ctx.bezierCurveTo(x - s * 1.4, y - s * 0.2, x - s * 0.5, y - s * 1.1, x, y - s * 0.3);
-  ctx.bezierCurveTo(x + s * 0.5, y - s * 1.1, x + s * 1.4, y - s * 0.2, x, y + s * 0.8);
-  ctx.fill();
-  ctx.stroke();
 }

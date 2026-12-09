@@ -1,16 +1,15 @@
 /**
- * État d'une partie : score, combo/multiplicateur, jauge de vie, boulets
- * libérés, chrono. Logique pure (aucune dépendance au rendu), testée.
+ * État d'une partie : score, combo/multiplicateur, boulets disponibles,
+ * boulets libérés, chrono. Logique pure (aucune dépendance au rendu), testée.
  */
 export const COMBO_WINDOW = 3;
 export const COMBO_WINDOW_MAX = 6;
 export const COMBO_PER_LEVEL = 8;
 export const MAX_MULTIPLIER = 8;
-export const LIFE_MAX = 100;
-export const DRAIN_COST = 34;
-export const BOULET_LIFE = 35;
+/** Boulets disponibles au départ (et après une reprise au checkpoint). */
+export const START_BALLS = 3;
 export const BOULET_POINTS = 5000;
-/** Pénalité de score quand on reprend au checkpoint après une jauge vide. */
+/** Pénalité de score quand on reprend au checkpoint quand il ne reste plus de boulets. */
 export const CHECKPOINT_PENALTY = 0.15;
 
 export interface HitOptions {
@@ -25,7 +24,7 @@ export interface RunSnapshot {
   freed: string[];
   time: number;
   drains: number;
-  life: number;
+  balls: number;
 }
 
 export class RunState {
@@ -33,7 +32,8 @@ export class RunState {
   combo = 0;
   comboTimer = 0;
   maxCombo = 0;
-  life = LIFE_MAX;
+  /** Boulets disponibles, celui en jeu compris. */
+  balls = START_BALLS;
   drains = 0;
   time = 0;
   freed = new Set<string>();
@@ -74,33 +74,34 @@ export class RunState {
     this.comboTimer = Math.min(this.comboTimer, 1.2);
   }
 
-  /** Bille perdue : renvoie `true` si la jauge de vie est vide. */
+  /** Boulet perdu : renvoie `true` s'il n'en reste plus aucun. */
   drain(): boolean {
     this.drains++;
     this.combo = 0;
     this.comboTimer = 0;
-    this.life = Math.max(0, this.life - DRAIN_COST);
-    return this.life <= 0;
+    this.balls = Math.max(0, this.balls - 1);
+    return this.balls <= 0;
   }
 
   freeBoulet(id: string): number {
     if (this.freed.has(id)) return 0;
     this.freed.add(id);
-    this.life = Math.min(LIFE_MAX, this.life + BOULET_LIFE);
+    // Chaque boulet libéré rejoint la réserve.
+    this.balls++;
     return this.hit(BOULET_POINTS, { comboGain: COMBO_PER_LEVEL, timerBonus: 2 });
   }
 
   snapshot(): RunSnapshot {
-    return { score: this.score, freed: [...this.freed], time: this.time, drains: this.drains, life: this.life };
+    return { score: this.score, freed: [...this.freed], time: this.time, drains: this.drains, balls: this.balls };
   }
 
-  /** Reprise au checkpoint : score du checkpoint moins la pénalité, combo perdu, vie pleine. */
+  /** Reprise au checkpoint : score du checkpoint moins la pénalité, combo perdu, réserve de boulets pleine. */
   restore(s: RunSnapshot, penalty = CHECKPOINT_PENALTY): void {
     this.score = Math.round(s.score * (1 - penalty));
     this.freed = new Set(s.freed);
     this.combo = 0;
     this.comboTimer = 0;
-    this.life = LIFE_MAX;
+    this.balls = START_BALLS;
     // Le chrono continue : le temps perdu compte.
   }
 }

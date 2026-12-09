@@ -30,6 +30,7 @@ import {
 } from '../game/entities';
 import type { AnyEntity } from '../game/entities';
 import type { Current, LevelRuntime, RuntimeRoom } from '../game/level-runtime';
+import { CANNON, CANNON_INTRO } from '../game/session';
 import type { GameSession } from '../game/session';
 import { FONT, PALETTES } from './ambience';
 import type { Palette } from './ambience';
@@ -150,6 +151,7 @@ export class WorldRenderer {
     this.drawPuzzleTimers(ctx, rt);
     for (const f of rt.world.flippers) if (f.py > top && f.py < bottom) this.drawFlipper(ctx, f);
 
+    if (session.cannon) this.drawCannon(ctx, session.cannon);
     this.drawBall(ctx, session);
     this.particles.draw(ctx);
     this.drawPopups(ctx, session);
@@ -310,24 +312,7 @@ export class WorldRenderer {
         ctx.stroke();
       }
     }
-    // Chevrons de direction.
-    ctx.globalAlpha = 0.85;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
-    const step = 70;
-    for (let s = 0; s < span; s += step) {
-      const p = (s + ((this.time * speed * sign) % step) + step) % span;
-      const cx = vertical ? c.x0 + w / 2 : c.x0 + p;
-      const cy = vertical ? c.y0 + p : c.y0 + h / 2;
-      const a = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[dir];
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a + 2.4) * 8, cy + Math.sin(a + 2.4) * 8);
-      ctx.lineTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6);
-      ctx.lineTo(cx + Math.cos(a - 2.4) * 8, cy + Math.sin(a - 2.4) * 8);
-      ctx.stroke();
-    }
     ctx.restore();
-    // Écume sur les bords.
     ctx.strokeStyle = 'rgba(255,255,255,0.6)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -469,13 +454,135 @@ export class WorldRenderer {
     if (e instanceof BossEntity) return this.drawBoss(ctx, e, s);
   }
 
+  /**
+   * Canon de relance : fût de bronze cerclé d'or sur un affût de jade. Il glisse
+   * depuis le bas à gauche, attend le tir, recule, puis repart.
+   */
+  private drawCannon(ctx: CanvasRenderingContext2D, c: { t: number; fired: number; x: number; y: number }): void {
+    const ang = Math.atan2(CANNON.vy, CANNON.vx);
+    const ux = Math.cos(ang);
+    const uy = Math.sin(ang);
+    let slide: number;
+    let recoil = 0;
+    if (c.fired < 0) {
+      const k = Math.min(1, c.t / CANNON_INTRO);
+      slide = (1 - (1 - Math.pow(1 - k, 3))) * 90;
+    } else {
+      const tf = c.t - c.fired;
+      recoil = tf < 0.25 ? Math.sin((tf / 0.25) * Math.PI) * 10 : 0;
+      slide = tf > 0.6 ? Math.pow(Math.min(1, (tf - 0.6) / 0.6), 2) * 120 : 0;
+    }
+    const back = slide + recoil;
+    const mx = c.x - ux * back;
+    const my = c.y - uy * back;
+    const waiting = c.fired < 0 && c.t >= CANNON_INTRO;
+    ctx.save();
+    if (waiting) this.glow(ctx, mx, my, 34 + Math.sin(this.time * 6) * 6, 'rgba(255,210,90,0.35)');
+    // Affût (reste horizontal) avec sa roue.
+    const px = mx - ux * 40;
+    const py = my - uy * 40;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(px + 4, py + 22, 30, 7, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#1f7a5c';
+    ctx.strokeStyle = '#0c2e22';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px - 28, py + 16);
+    ctx.lineTo(px + 18, py + 16);
+    ctx.lineTo(px + 8, py - 6);
+    ctx.lineTo(px - 18, py - 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f4c34a';
+    for (let k = 0; k < 3; k++) ctx.fillRect(px - 16 + k * 10, py + 5, 5, 5);
+    // Fût.
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(ang);
+    const g = ctx.createLinearGradient(0, -14, 0, 14);
+    g.addColorStop(0, '#d9a25a');
+    g.addColorStop(0.45, '#8a5a24');
+    g.addColorStop(1, '#3a220c');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = '#1a0d05';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-54, -14);
+    ctx.lineTo(-4, -11);
+    ctx.lineTo(-4, 11);
+    ctx.lineTo(-54, 14);
+    ctx.arc(-54, 0, 14, Math.PI / 2, -Math.PI / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Bagues dorées et bouche.
+    ctx.fillStyle = '#f4c34a';
+    for (const bx of [-44, -24]) ctx.fillRect(bx, -14, 5, 28);
+    ctx.beginPath();
+    ctx.roundRect(-6, -15, 9, 30, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#120a04';
+    ctx.beginPath();
+    ctx.ellipse(3, 0, 3, 10, 0, 0, TAU);
+    ctx.fill();
+    // Méandre gravé.
+    ctx.strokeStyle = 'rgba(255,230,160,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-36, 6);
+    ctx.lineTo(-36, -4);
+    ctx.lineTo(-30, -4);
+    ctx.lineTo(-30, 2);
+    ctx.stroke();
+    ctx.restore();
+    // Roue.
+    ctx.fillStyle = '#6a3e1a';
+    ctx.strokeStyle = '#1a0d05';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(px - 2, py + 14, 11, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#f4c34a';
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 3; k++) {
+      const a = (k * Math.PI) / 3 + back * 0.08;
+      ctx.beginPath();
+      ctx.moveTo(px - 2 + Math.cos(a) * 9, py + 14 + Math.sin(a) * 9);
+      ctx.lineTo(px - 2 - Math.cos(a) * 9, py + 14 - Math.sin(a) * 9);
+      ctx.stroke();
+    }
+    // Fumée au tir.
+    if (c.fired >= 0) {
+      const tf = c.t - c.fired;
+      if (tf < 0.7) {
+        ctx.globalAlpha = 0.6 * (1 - tf / 0.7);
+        ctx.fillStyle = '#e8dcc8';
+        for (let k = 0; k < 4; k++) {
+          const d = 14 + tf * (60 + k * 25);
+          ctx.beginPath();
+          ctx.arc(c.x + ux * d + Math.sin(k * 2.1) * 8, c.y + uy * d + Math.cos(k * 1.7) * 8, 7 + tf * 22, 0, TAU);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   /** Miroir d'obsidienne : disque noir poli, cerclé d'or, tourbillon violet. */
   private drawMirror(ctx: CanvasRenderingContext2D, m: Mirror, s: GameSession): void {
     const twin = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === m.to);
     const f = m.flash > 0 ? m.flash / 0.4 : 0;
     const r = 20;
-    this.glow(ctx, m.x, m.y, 50 + f * 30, `rgba(170,120,255,${0.35 + f * 0.4})`);
+    // Troublé (garde-fou anti-boucle) : le miroir pâlit.
+    const dim = s.mirrorBlur > 0 ? 0.4 + Math.sin(this.time * 20) * 0.1 : 1;
+    this.glow(ctx, m.x, m.y, 50 + f * 30, `rgba(170,120,255,${(0.35 + f * 0.4) * dim})`);
     ctx.save();
+    ctx.globalAlpha = dim;
     ctx.translate(m.x, m.y);
     // Cadre doré à rayons.
     ctx.fillStyle = '#e8c05a';
@@ -508,19 +615,6 @@ export class WorldRenderer {
       for (let t = 0; t < 1; t += 0.1) ctx.lineTo(Math.cos(a0 + t * 4) * r * (0.85 - t * 0.7), Math.sin(a0 + t * 4) * r * (0.85 - t * 0.7));
       ctx.stroke();
     }
-    // Flèche de sortie (où ressort le boulet quand il arrive ici).
-    const ang = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[m.exit];
-    ctx.rotate(ang);
-    ctx.fillStyle = '#ffe9a0';
-    ctx.strokeStyle = '#3a2008';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(r + 18, 0);
-    ctx.lineTo(r + 10, -6);
-    ctx.lineTo(r + 10, 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
     ctx.restore();
     // Fil discret vers le jumeau s'il est dans la même salle.
     if (twin && twin.room === m.room && m.id < twin.id) {

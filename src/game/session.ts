@@ -6,11 +6,9 @@
 import { DRAIN_Y, HOLE_X0, HOLE_X1, ROOM_H, ROOM_W } from '../data/geometry';
 import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
+import { BALL_RADIUS } from '../core/physics';
 import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
-import { Cage, Jammer, Mirror, ShieldBearer, Target, Totem } from './entities';
-import type { FlowDir } from '../data/types';
-
-const DIRS: Record<FlowDir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+import { Cage, Jammer, Mirror, MIRROR_RADIUS, ShieldBearer, Target, Totem } from './entities';
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
 import { RunState } from './scoring';
 import type { HitOptions, RunSnapshot } from './scoring';
@@ -20,6 +18,30 @@ export const STEP = 1 / 120;
 const SPAWN_DELAY = 0.9;
 const NUDGE_RECHARGE = 4;
 const STUCK_TIME = 4;
+/** Garde-fou : au-delà de ce nombre de passages rapprochés, les miroirs se troublent un instant. */
+const WARP_CHAIN_MAX = 4;
+const WARP_CHAIN_WINDOW = 2;
+const WARP_BLUR = 1.5;
+
+/** Canon de relance : bouche du fût (coordonnées locales de la salle de base) et tir. */
+export const CANNON = { x: 70, y: 392, vx: 380, vy: -1250 };
+/** Durée de l'entrée en scène du canon (s). */
+export const CANNON_INTRO = 0.55;
+
+/** Modes de jeu d'un niveau. */
+export type GameMode = 'classic' | 'chrono';
+/** Secondes rendues par un boulet libéré en mode chrono. */
+export const CHRONO_FREE_BONUS = 10;
+
+/** Temps imparti en mode chrono : le temps « par » du niveau. */
+export function chronoLimit(def: LevelDef): number {
+  return def.chronoTime ?? def.parTime;
+}
+
+export interface SessionOptions {
+  knightId?: string | null;
+  mode?: GameMode;
+}
 
 export interface FxSink {
   fx(kind: FxKind, x: number, y: number, count: number): void;
@@ -49,7 +71,7 @@ export interface Checkpoint {
   run: RunSnapshot;
 }
 
-export type SessionStatus = 'playing' | 'dead' | 'complete';
+export type SessionStatus = 'playing' | 'dead' | 'timeout' | 'complete';
 
 export interface InputState {
   left: boolean;
@@ -72,8 +94,15 @@ export class GameSession {
   currentSection = 0;
   /** Nombre de passages par un miroir (le rendu coupe la traînée). */
   warps = 0;
-  /** Délai après une téléportation, pour éviter les enchaînements de miroirs. */
-  private warpLock = 0;
+  /** Instants des derniers passages (garde-fou anti-boucle). */
+  private warpTimes: number[] = [];
+  /** Miroirs troublés (inactifs) pendant encore ce temps. */
+  mirrorBlur = 0;
+  /** Canon de relance : présent après un boulet perdu, jusqu'au tir. */
+  cannon: { t: number; fired: number; x: number; y: number } | null = null;
+  readonly mode: GameMode;
+  /** Mode chrono : temps restant (s), null en mode classique. */
+  timeLeft: number | null = null;
   currentRoom = 0;
   checkpoint: Checkpoint;
   readonly popups: Popup[] = [];
@@ -101,9 +130,11 @@ export class GameSession {
   constructor(
     readonly def: LevelDef,
     private readonly sink: FxSink = noFx,
-    knightId: string | null = null,
+    opts: SessionOptions = {},
   ) {
-    const knight = knightById(knightId);
+    this.mode = opts.mode ?? 'classic';
+    if (this.mode === 'chrono') this.timeLeft = chronoLimit(def);
+    const knight = knightById(opts.knightId ?? null);
     this.knightPower = knight?.power ?? null;
     this.knightColor = knight?.color ?? null;
     this.hooks = this.makeHooks();
@@ -162,20 +193,31 @@ export class GameSession {
     };
   }
 
-  /** Téléporte le boulet d'un miroir d'obsidienne à son jumeau. */
+  /**
+   * Téléporte le boulet d'un miroir d'obsidienne au centre de son jumeau, en
+   * conservant sa vitesse telle quelle. Le jumeau reste désarmé tant que le
+   * boulet ne l'a pas quitté : pas d'aller-retour immédiat entre les deux.
+   */
   private warp(from: Mirror): void {
+    if (!from.armed || this.mirrorBlur > 0) return;
     const to = this.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === from.to);
-    if (!to || this.warpLock > 0) return;
-    this.warpLock = 0.35;
+    if (!to) return;
     const b = this.ball;
-    const speed = Math.max(720, Math.min(1500, Math.hypot(b.vx, b.vy)));
-    const [dx, dy] = DIRS[to.exit];
+    // Garde-fou : trop de passages rapprochés (boulet coincé entre deux miroirs).
+    const now = this.run.time;
+    this.warpTimes = this.warpTimes.filter((t) => now - t < WARP_CHAIN_WINDOW);
+    if (this.warpTimes.length >= WARP_CHAIN_MAX) {
+      this.mirrorBlur = WARP_BLUR;
+      this.warpTimes.length = 0;
+      this.popup('LE MIROIR SE TROUBLE…', b.x, b.y - 40, '#c8a0ff');
+      return;
+    }
+    this.warpTimes.push(now);
     this.sink.fx('warp', b.x, b.y, 14);
-    b.x = to.x + dx * 34;
-    b.y = to.y + dy * 34;
-    b.vx = dx * speed;
-    b.vy = dy * speed;
-    from.cooldown = to.cooldown = 0.6;
+    b.x = to.x;
+    b.y = to.y;
+    from.armed = false;
+    to.armed = false;
     from.flash = to.flash = 0.4;
     this.sink.fx('warp', b.x, b.y, 18);
     this.sink.sfx('warp', 1);
@@ -218,7 +260,11 @@ export class GameSession {
   private onFree(id: string, x: number, y: number, knight?: string): void {
     const pts = this.run.freeBoulet(id);
     if (pts > 0) this.popup(`+${pts}`, x, y - 34, '#ffd45c');
-    this.popup('+VIE', x, y - 8, '#7dff8a');
+    this.popup('+1 BOULET', x, y - 8, '#7dff8a');
+    if (this.timeLeft !== null && pts > 0) {
+      this.timeLeft += CHRONO_FREE_BONUS;
+      this.popup(`+${CHRONO_FREE_BONUS} s`, x, y + 18, '#7ff0ff');
+    }
     const n = this.run.freed.size;
     if (knight) {
       this.knightsFreed.push(knight);
@@ -265,7 +311,8 @@ export class GameSession {
     const rt = this.runtime;
     const w = rt.world;
     const b = w.ball;
-    this.warpLock = Math.max(0, this.warpLock - dt);
+    this.mirrorBlur = Math.max(0, this.mirrorBlur - dt);
+    this.rearmMirrors();
 
     for (const f of w.flippers) {
       const pressed = f.side === 'left' ? input.left : input.right;
@@ -273,10 +320,14 @@ export class GameSession {
       f.pressed = pressed;
     }
 
-    // Secousse.
+    // Secousse, ou tir du canon quand il attend (bouton RELANCER).
     this.nudgeCharge = Math.min(1, this.nudgeCharge + dt / NUDGE_RECHARGE);
-    if (input.nudge && !this.prevNudge) this.tryNudge();
+    const pressed = input.nudge && !this.prevNudge;
     this.prevNudge = input.nudge;
+    if (this.cannon) {
+      this.updateCannon(dt);
+      if (pressed) this.launch();
+    } else if (pressed) this.tryNudge();
 
     // Apparition.
     if (this.spawnTimer > 0) {
@@ -317,12 +368,75 @@ export class GameSession {
     for (const e of rt.entities) if (e instanceof Target) e.lit = this.targetLit(e.id);
 
     if (this.run.tick(dt)) this.sink.sfx('comboLost', 1);
+    if (this.timeLeft !== null && this.tickChrono(dt)) return;
 
     this.trackRoom();
     this.checkPortal(contacts.map((c) => c.collider.owner));
     if (this.status !== 'playing') return;
     this.checkDrain();
     this.checkStuck(dt);
+  }
+
+  /** Un miroir désarmé se réarme dès que le boulet a quitté son disque. */
+  private rearmMirrors(): void {
+    const b = this.ball;
+    const reach = MIRROR_RADIUS + BALL_RADIUS + 2;
+    for (const e of this.runtime.entities) {
+      if (e instanceof Mirror && !e.armed && Math.hypot(b.x - e.x, b.y - e.y) > reach) e.armed = true;
+    }
+  }
+
+  /** Mode chrono : décompte ; renvoie `true` quand le temps est écoulé. */
+  private tickChrono(dt: number): boolean {
+    const before = this.timeLeft!;
+    this.timeLeft = Math.max(0, before - dt);
+    if (this.timeLeft <= 10 && Math.ceil(this.timeLeft) !== Math.ceil(before)) this.sink.sfx('tick', 1 - this.timeLeft / 10);
+    if (this.timeLeft > 0) return false;
+    this.status = 'timeout';
+    this.ball.frozen = true;
+    this.cannon = null;
+    this.sink.sfx('fail', 1);
+    return true;
+  }
+
+  private updateCannon(dt: number): void {
+    const c = this.cannon!;
+    c.t += dt;
+    const b = this.ball;
+    // Le boulet attend dans la gueule du canon, qui glisse depuis le bord gauche.
+    if (c.fired < 0) {
+      const k = Math.min(1, c.t / CANNON_INTRO);
+      const slide = (1 - easeOut(k)) * 90;
+      b.x = c.x - slide * 0.46;
+      b.y = c.y + slide * 0.89;
+    } else if (c.t - c.fired > 1.2) {
+      this.cannon = null;
+    }
+  }
+
+  /** Le canon tire le boulet en attente (bouton RELANCER). */
+  launch(): boolean {
+    const c = this.cannon;
+    if (!c || c.fired >= 0 || this.status !== 'playing' || c.t < CANNON_INTRO * 0.6) return false;
+    const b = this.ball;
+    b.x = c.x;
+    b.y = c.y;
+    b.vx = CANNON.vx;
+    b.vy = CANNON.vy;
+    b.frozen = false;
+    c.fired = c.t;
+    this.stuckTimer = 0;
+    this.shake = Math.min(14, this.shake + 7);
+    this.sink.sfx('nudge', 1);
+    this.sink.fx('stone', c.x, c.y, 16);
+    this.sink.fx('spark', c.x, c.y, 10);
+    this.sink.haptic?.(30);
+    return true;
+  }
+
+  /** Le canon attend qu'on appuie sur RELANCER. */
+  get awaitingLaunch(): boolean {
+    return !!this.cannon && this.cannon.fired < 0;
   }
 
   private targetLit(id: string): boolean {
@@ -472,11 +586,32 @@ export class GameSession {
       this.ball.frozen = true;
       return;
     }
-    this.banner('BOULET PERDU !', `Vie ${Math.round(this.run.life)} %`, 'warning');
-    this.respawn();
+    const n = this.run.balls;
+    this.banner('BOULET PERDU !', `${n} boulet${n > 1 ? 's' : ''} restant${n > 1 ? 's' : ''}`, 'warning');
+    this.loadCannon();
+  }
+
+  /** Un nouveau boulet arrive par le canon, en bas à gauche de la salle de base. */
+  private loadCannon(): void {
+    const rt = this.runtime;
+    const room = rt.rooms[rt.sections[this.currentSection]!.baseRoom]!;
+    const b = this.ball;
+    const x = CANNON.x;
+    const y = CANNON.y + room.originY;
+    b.x = x;
+    b.y = y;
+    b.vx = 0;
+    b.vy = 0;
+    b.frozen = true;
+    this.spawnTimer = 0;
+    this.stuckTimer = 0;
+    this.cannon = { t: 0, fired: -1, x, y };
+    this.currentRoom = room.index;
+    this.sink.sfx('spawn', 1);
   }
 
   respawn(): void {
+    this.cannon = null;
     const sp = this.runtime.spawnFor(this.currentSection);
     const b = this.ball;
     b.x = sp.x;
@@ -489,7 +624,7 @@ export class GameSession {
     this.sink.sfx('spawn', 1);
   }
 
-  /** Reprise au dernier checkpoint après une jauge vide (pénalité de score, combo perdu). */
+  /** Reprise au dernier checkpoint quand il ne reste plus de boulets (pénalité de score, combo perdu). */
   continueFromCheckpoint(): void {
     this.run.restore(this.checkpoint.run);
     this.build(this.checkpoint.section, this.run.freed);
@@ -502,6 +637,7 @@ export class GameSession {
   private complete(): void {
     this.status = 'complete';
     this.ball.frozen = true;
+    this.cannon = null;
     const rt = this.runtime;
     const base = this.run.score;
     const timeBonus = Math.max(0, Math.round((this.def.parTime - this.run.time) * 25));
@@ -522,6 +658,7 @@ export class GameSession {
       totalBoulets: this.runtime.totalBoulets,
       drains: this.run.drains,
       knightsFreed: [...this.knightsFreed],
+      mode: this.mode,
     };
   }
 
@@ -529,4 +666,8 @@ export class GameSession {
   remainingCages(): Cage[] {
     return this.runtime.entities.filter((e): e is Cage => e instanceof Cage && e.alive);
   }
+}
+
+function easeOut(k: number): number {
+  return 1 - Math.pow(1 - k, 3);
 }

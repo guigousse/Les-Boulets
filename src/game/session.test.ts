@@ -8,8 +8,10 @@ import { level3 } from '../data/aztec/level3';
 import { level4 } from '../data/aztec/level4';
 import { level5Boss } from '../data/aztec/level5-boss';
 import { ROOM_W } from '../data/geometry';
-import { Cage } from './entities';
-import { GameSession, STEP } from './session';
+import { Cage, Mirror } from './entities';
+import { CANNON, chronoLimit, CHRONO_FREE_BONUS, GameSession, STEP } from './session';
+import { START_BALLS } from './scoring';
+import { DRAIN_Y } from '../data/geometry';
 import type { InputState } from './session';
 
 function seeded(seed: number): () => number {
@@ -35,6 +37,8 @@ class Bot {
     let right = false;
     if (this.hold.l > 0) left = --this.hold.l < 14;
     if (this.hold.r > 0) right = --this.hold.r < 14;
+    // Le canon attend : on appuie sur RELANCER (une impulsion).
+    if (s.awaitingLaunch && s.cannon!.t > 0.5) return { left, right, nudge: !s.cannon!.t.toFixed(2).endsWith('0') };
     return { left, right, nudge: this.rand() < 0.002 };
   }
 }
@@ -100,8 +104,8 @@ describe('simulation de partie', () => {
     expect(s.currentSection).toBe(1);
     expect(s.checkpoint.section).toBe(1);
 
-    // Jauge vide → reprise au checkpoint.
-    s.run.life = 1;
+    // Plus de boulets → reprise au checkpoint.
+    s.run.balls = 1;
     s.ball.x = 200;
     s.ball.y = s.runtime.rooms[1]!.originY + 690;
     s.ball.frozen = false;
@@ -156,12 +160,126 @@ describe('simulation de partie', () => {
   });
 
   test('le boss vaincu libère un chevalier et ouvre le portail', () => {
-    const s = new GameSession(level5Boss(), undefined, null);
+    const s = new GameSession(level5Boss());
     const { bounds } = play(s, 600, seeded(7));
     expect(bounds).toBe(true);
     expect(s.escapes).toBe(0);
     expect(s.status).toBe('complete');
     expect(s.result().knightsFreed).toEqual(['brise-roc']);
     expect(s.result().boulets).toBe(1);
+  });
+
+  const idle = { left: false, right: false, nudge: false };
+
+  test('miroir : le boulet ressort du jumeau avec exactement sa vitesse, sans aller-retour', () => {
+    const s = new GameSession(level3());
+    s.spawnTimer = 0;
+    const from = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === 'm-champ')!;
+    const to = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === from.to)!;
+    const b = s.ball;
+    b.frozen = false;
+    b.x = from.x - 40;
+    b.y = from.y;
+    b.vx = 900;
+    b.vy = -300;
+    for (let i = 0; i < 20 && s.warps === 0; i++) s.update(STEP, idle);
+    expect(s.warps).toBe(1);
+    expect(Math.hypot(b.x - to.x, b.y - to.y)).toBeLessThan(31);
+    // Même direction (vers la droite et vers le haut), vitesse conservée à la gravité près.
+    expect(b.vx).toBeGreaterThan(700);
+    expect(b.vy).toBeLessThan(0);
+    // Le boulet est encore dans le jumeau : il ne repart pas aussitôt.
+    for (let i = 0; i < 10; i++) s.update(STEP, idle);
+    expect(s.warps).toBe(1);
+  });
+
+  test('miroir : un boulet immobile entre deux miroirs ne boucle pas sans fin', () => {
+    const s = new GameSession(level3());
+    s.spawnTimer = 0;
+    const m = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === 'm-champ')!;
+    // Pire cas : on replace le boulet dans un miroir armé à chaque pas.
+    let n = 0;
+    for (let i = 0; i < 240; i++) {
+      for (const e of s.runtime.entities) if (e instanceof Mirror) e.armed = true;
+      s.ball.frozen = false;
+      s.ball.x = m.x;
+      s.ball.y = m.y;
+      s.ball.vx = s.ball.vy = 0;
+      const before = s.warps;
+      s.update(STEP, idle);
+      n += s.warps - before;
+    }
+    expect(n).toBeLessThan(10);
+    expect(s.mirrorBlur).toBeGreaterThan(0);
+  });
+
+  test('boulet perdu : le canon apparaît, attend RELANCER, puis tire', () => {
+    const s = new GameSession(level1());
+    s.spawnTimer = 0;
+    const room = s.runtime.rooms[0]!;
+    s.ball.frozen = false;
+    s.ball.x = 200;
+    s.ball.y = room.originY + DRAIN_Y + 10;
+    s.update(STEP, idle);
+    expect(s.run.balls).toBe(START_BALLS - 1);
+    expect(s.awaitingLaunch).toBe(true);
+    // Il attend tant qu'on n'appuie pas.
+    for (let i = 0; i < 600; i++) s.update(STEP, idle);
+    expect(s.awaitingLaunch).toBe(true);
+    expect(s.ball.frozen).toBe(true);
+    expect(s.ball.x).toBeCloseTo(CANNON.x);
+    s.update(STEP, { ...idle, nudge: true });
+    expect(s.awaitingLaunch).toBe(false);
+    expect(s.ball.frozen).toBe(false);
+    expect(s.ball.vy).toBeLessThan(0);
+    expect(s.nudgeCharge).toBe(1);
+    // Le tir envoie le boulet haut dans la salle.
+    let top = Infinity;
+    for (let i = 0; i < 120; i++) {
+      s.update(STEP, idle);
+      top = Math.min(top, s.ball.y - room.originY);
+    }
+    expect(top).toBeLessThan(200);
+  });
+
+  test('le canon tire dans le vide, dans chaque salle de départ de section', () => {
+    for (const def of [level1(), level2(), level3(), level4(), level5Boss()]) {
+      const s = new GameSession(def);
+      for (const sec of s.runtime.sections) {
+        const room = s.runtime.rooms[sec.baseRoom]!;
+        const x = CANNON.x;
+        const y = CANNON.y + room.originY;
+        for (const e of s.runtime.entities) {
+          if (e.room !== room.index) continue;
+          for (const c of e.colliders) {
+            if (c.kind !== 'circle' || c.sensor) continue;
+            expect(Math.hypot(c.x - x, c.y - y), `${def.id} ${room.def.id} ${e.kind}`).toBeGreaterThan(c.r + 14);
+          }
+        }
+      }
+    }
+  });
+
+  test('mode chrono : le temps imparti s\'écoule, un boulet libéré rend du temps', () => {
+    const def = level1();
+    const s = new GameSession(def, undefined, { mode: 'chrono' });
+    expect(s.timeLeft).toBe(chronoLimit(def));
+    const cage = s.runtime.entities.find((e): e is Cage => e instanceof Cage)!;
+    cage.hp = 1;
+    const b = s.ball;
+    s.spawnTimer = 0;
+    b.frozen = false;
+    b.x = cage.x + 40;
+    b.y = cage.y;
+    b.vx = -600;
+    b.vy = 0;
+    const t0 = s.timeLeft!;
+    for (let i = 0; i < 30; i++) s.update(STEP, idle);
+    expect(s.run.freed.size).toBe(1);
+    expect(s.timeLeft!).toBeGreaterThan(t0 + CHRONO_FREE_BONUS - 1);
+    s.timeLeft = 0.05;
+    for (let i = 0; i < 20; i++) s.update(STEP, idle);
+    expect(s.status).toBe('timeout');
+    expect(new GameSession(def).timeLeft).toBeNull();
   });
 });

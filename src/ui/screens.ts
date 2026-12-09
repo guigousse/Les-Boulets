@@ -1,22 +1,31 @@
 /**
  * Écrans DOM : sélection des niveaux (par monde), fiche de niveau avec choix
- * du chevalier, chevaliers, pause, jauge vide, célébration de fin de niveau.
+ * du mode et du chevalier, chevaliers, pause, plus de boulets, temps écoulé,
+ * célébration de fin de niveau.
  */
 import { KNIGHTS, knightById } from '../data/knights';
 import type { LevelEntry, WorldDef } from '../data/types';
 import { WORLDS } from '../data/worlds';
 import type { Progress, RecordFlags } from '../game/progress';
-import type { CompletionBreakdown } from '../game/session';
+import { CHRONO_FREE_BONUS, chronoLimit } from '../game/session';
+import type { CompletionBreakdown, GameMode } from '../game/session';
 import { characterFor, levelBouletIds } from '../data/boulets';
 import type { LevelDef } from '../data/types';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
 import { formatTime } from '../render/hud';
 
 export interface MenuActions {
-  play(level: LevelEntry, world: WorldDef): void;
+  play(level: LevelEntry, world: WorldDef, mode: GameMode): void;
   toggleMute(): void;
   isUnlocked(levelId: string): boolean;
+  isChronoUnlocked(levelId: string): boolean;
 }
+
+/** Modes de jeu proposés dans la fiche d'un niveau. */
+const MODES: { id: GameMode; name: string; icon: string }[] = [
+  { id: 'classic', name: 'Classique', icon: '🏛️' },
+  { id: 'chrono', name: 'Chrono', icon: '⏱️' },
+];
 
 const fmt = (n: number): string => Math.round(n).toLocaleString('fr-FR');
 
@@ -91,6 +100,7 @@ export class Screens {
       const path = el('div', 'path');
       for (const lvl of world.levels) {
         const rec = this.progress.record(lvl.id);
+        const chrono = this.progress.chronoBest(lvl.id);
         const unlocked = !!lvl.load && actions.isUnlocked(lvl.id);
         const node = el('button', `node ${unlocked ? '' : 'locked'} ${lvl.isBoss ? 'boss' : ''} ${rec?.completed ? 'done' : ''}`);
         const status = !lvl.load
@@ -108,7 +118,7 @@ export class Screens {
           <div class="num">${lvl.isBoss ? '☠' : lvl.number}</div>
           <div class="info">
             <div class="name">${lvl.name}</div>
-            <div class="sub">${status}${rec ? ` · ${fmt(rec.bestScore)} pts` : ''}${rec?.perfect ? ' <span class="perfect-mini">PERFECT</span>' : ''}</div>
+            <div class="sub">${status}${rec ? ` · ${fmt(rec.bestScore)} pts` : ''}${rec?.perfect ? ' <span class="perfect-mini">PERFECT</span>' : ''}${chrono !== undefined ? ` <span class="chrono-mini">⏱ ${formatTime(chrono)}</span>` : ''}</div>
             ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
             ${this.portraitRow(lvl, 30)}
           </div>`;
@@ -124,7 +134,7 @@ export class Screens {
     foot.append(button('🛡️ Chevaliers', '', () => this.knights(actions)));
     const cloud = { on: '☁️ Progression sauvegardée sur votre compte', syncing: '☁️ Synchronisation de la progression…', off: '💾 Progression sauvegardée sur cet appareil' }[this.progress.cloud];
     foot.append(el('p', `save-state ${this.progress.cloud}`, cloud));
-    const help = el('p', 'help', 'Mobile : touche à gauche / à droite · bouton SECOUSSE<br>Clavier : ← / → (ou A / L), Espace = secousse, Échap = pause');
+    const help = el('p', 'help', 'Mobile : touche à gauche / à droite · bouton SECOUSSE<br>Clavier : ← / → (ou A / L), Espace = secousse ou relancer, Échap = pause');
     foot.append(help);
     this.root.append(foot);
     const target = focus;
@@ -158,8 +168,13 @@ export class Screens {
       .join('')}</div>`;
   }
 
-  private levelDetail(lvl: LevelEntry, world: WorldDef, actions: MenuActions): void {
+  private levelDetail(lvl: LevelEntry, world: WorldDef, actions: MenuActions, gameMode: GameMode = 'classic'): void {
     const rec = this.progress.record(lvl.id);
+    const chronoOpen = actions.isChronoUnlocked(lvl.id);
+    if (!chronoOpen) gameMode = 'classic';
+    const def = lvl.load?.();
+    const limit = def ? chronoLimit(def) : 0;
+    const best = this.progress.chronoBest(lvl.id);
     const modal = this.modal();
     const card = modal.querySelector('.card')!;
     card.innerHTML = `
@@ -173,6 +188,30 @@ export class Screens {
         <div><span>Perfect</span><b>${rec?.perfect ? '★' : '☆'}</b></div>
       </div>
       ${this.bouletGallery(lvl)}`;
+    // Choix du mode.
+    const modes = el('div', 'mode-pick');
+    modes.innerHTML = '<p class="kicker">Mode de jeu</p>';
+    const mrow = el('div', 'mode-row');
+    for (const m of MODES) {
+      const locked = m.id === 'chrono' && !chronoOpen;
+      const b = button(
+        `<span class="mi">${locked ? '🔒' : m.icon}</span><span>${m.name}</span>`,
+        `mode-opt ${gameMode === m.id ? 'on' : ''} ${locked ? 'locked' : ''}`,
+        () => {
+          if (!locked) this.levelDetail(lvl, world, actions, m.id);
+        },
+      );
+      mrow.append(b);
+    }
+    modes.append(mrow);
+    const desc =
+      gameMode === 'chrono'
+        ? `Atteignez le portail en moins de <b>${formatTime(limit)}</b>. Chaque boulet libéré rend <b>${CHRONO_FREE_BONUS} s</b>. Record : <b>${best !== undefined ? formatTime(best) : '—'}</b>`
+        : chronoOpen
+          ? 'Le niveau à votre rythme : 3 boulets, et un de plus par boulet libéré.'
+          : 'Le niveau à votre rythme. Terminez-le pour débloquer le <b>mode Chrono</b>.';
+    modes.append(el('p', 'hint', desc));
+    card.append(modes);
     const knights = this.progress.data.knights;
     const pick = el('div', 'knight-pick');
     pick.innerHTML = '<p class="kicker">Chevalier compagnon</p>';
@@ -186,7 +225,7 @@ export class Screens {
         `knight-opt ${on ? 'on' : ''}`,
         () => {
           this.progress.setActiveKnight(id);
-          this.levelDetail(lvl, world, actions);
+          this.levelDetail(lvl, world, actions, gameMode);
         },
       );
       row.append(b);
@@ -196,7 +235,7 @@ export class Screens {
     card.append(pick);
     const act = el('div', 'actions');
     act.append(button('Retour', 'ghost', () => modal.remove()));
-    act.append(button('JOUER', 'primary', () => actions.play(lvl, world)));
+    act.append(button(gameMode === 'chrono' ? 'JOUER ⏱' : 'JOUER', 'primary', () => actions.play(lvl, world, gameMode)));
     card.append(act);
   }
 
@@ -248,11 +287,26 @@ export class Screens {
     const card = modal.querySelector('.card')!;
     card.innerHTML = `
       <img class="sad" src="${bouletIcon(48, 'scared')}" alt="">
-      <h2>Jauge de vie vide !</h2>
+      <h2>Plus de boulets !</h2>
       <p class="hint">Reprendre au <b>${checkpointLabel}</b> coûte <b>15 % du score</b> et remet le <b>combo à zéro</b>.</p>`;
     const act = el('div', 'actions column');
     act.append(button(`Reprendre au ${checkpointLabel}`, 'primary', onCheckpoint));
     act.append(button('Recommencer le niveau', '', onRestart));
+    act.append(button('Sélection des niveaux', 'ghost', onQuit));
+    card.append(act);
+  }
+
+  timeUp(freed: number, total: number, onRestart: () => void, onClassic: () => void, onQuit: () => void): void {
+    this.clear();
+    const modal = this.modal('dim danger');
+    const card = modal.querySelector('.card')!;
+    card.innerHTML = `
+      <img class="sad" src="${bouletIcon(48, 'scared')}" alt="">
+      <h2>Temps écoulé !</h2>
+      <p class="hint">Le portail s’est refermé. Boulets libérés : <b>${freed} / ${total}</b>.</p>`;
+    const act = el('div', 'actions column');
+    act.append(button('Réessayer ⏱', 'primary', onRestart));
+    act.append(button('Jouer en mode Classique', '', onClassic));
     act.append(button('Sélection des niveaux', 'ghost', onQuit));
     card.append(act);
   }
@@ -268,6 +322,8 @@ export class Screens {
     totalBoulets: number;
     flags: RecordFlags;
     knights: string[];
+    /** Mode chrono : temps restant et meilleur temps. */
+    chrono: { left: number; best: number } | null;
     onContinue: () => void;
     onReplay: () => void;
     tick: () => void;
@@ -289,7 +345,8 @@ export class Screens {
     const b = opts.breakdown;
     card.innerHTML = `
       <p class="kicker">${opts.levelName}</p>
-      <h1 class="done-title">NIVEAU TERMINÉ !</h1>
+      <h1 class="done-title">${opts.chrono ? 'CHRONO RÉUSSI !' : 'NIVEAU TERMINÉ !'}</h1>
+      ${opts.chrono ? `<p class="chrono-line">⏱ ${formatTime(opts.time)} · ${formatTime(opts.chrono.left)} d’avance ${opts.flags.newChrono ? '<span class="rec">RECORD</span>' : `· record ${formatTime(opts.chrono.best)}`}</p>` : ''}
       <div class="boulets-row">${opts.bouletIds
         .map((id, i) => {
           const c = characterFor(opts.levelId, id);

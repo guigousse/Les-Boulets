@@ -1,6 +1,6 @@
 /**
  * Point d'entrée : machine à états de l'application (menu → jeu → pause /
- * jauge vide / célébration), boucle d'animation et câblage des modules.
+ * plus de boulets / temps écoulé / célébration), boucle d'animation et câblage des modules.
  */
 import '@fontsource/lilita-one/400.css';
 import './ui/style.css';
@@ -11,7 +11,7 @@ import { Progress } from './game/progress';
 import { connectCloudSave } from './game/cloud-save';
 import type { KVStorage } from './game/progress';
 import { GameSession } from './game/session';
-import type { FxSink } from './game/session';
+import type { FxSink, GameMode } from './game/session';
 import { Input } from './input/input';
 import { drawHud, hudLayout } from './render/hud';
 import type { Insets } from './render/hud';
@@ -45,7 +45,7 @@ const input = new Input(canvas);
 
 let mode: Mode = 'menu';
 let session: GameSession | null = null;
-let current: { level: LevelEntry; world: WorldDef } | null = null;
+let current: { level: LevelEntry; world: WorldDef; mode: GameMode } | null = null;
 let cssW = 0;
 let cssH = 0;
 let dpr = 1;
@@ -78,20 +78,24 @@ const sink: FxSink = {
   haptic: (ms) => navigator.vibrate?.(ms),
 };
 
-input.layout = () => (mode === 'playing' ? hudLayout(cssW, cssH, insets) : null);
+input.layout = () => (mode === 'playing' ? hudLayout(cssW, cssH, insets, !!session?.awaitingLaunch) : null);
 input.onFirstGesture = () => synth.unlock();
+input.onLaunch = () => {
+  if (mode === 'playing') session?.launch();
+};
 input.onPause = () => {
   if (mode === 'playing') pause();
   else if (mode === 'paused') resume();
 };
 
 const menuActions = {
-  play: (level: LevelEntry, world: WorldDef) => start(level, world),
+  play: (level: LevelEntry, world: WorldDef, gameMode: GameMode) => start(level, world, gameMode),
   toggleMute: () => {
     progress.setMuted(!progress.data.muted);
     synth.muted = progress.data.muted;
   },
   isUnlocked: (id: string) => dev || progress.isUnlocked(id),
+  isChronoUnlocked: (id: string) => dev || progress.isChronoUnlocked(id),
 };
 
 function showMenu(): void {
@@ -102,14 +106,15 @@ function showMenu(): void {
   screens.levelSelect(menuActions);
 }
 
-function start(level: LevelEntry, world: WorldDef): void {
+function start(level: LevelEntry, world: WorldDef, gameMode: GameMode = 'classic'): void {
   if (!level.load) return;
   synth.unlock();
-  current = { level, world };
+  current = { level, world, mode: gameMode };
   renderer.setTheme(world.theme);
   renderer.reset();
-  session = new GameSession(level.load(), sink, progress.data.activeKnight);
-  if (level.introduces && !progress.record(level.id)?.completed) session.banner('NOUVEAU !', level.introduces, 'checkpoint');
+  session = new GameSession(level.load(), sink, { knightId: progress.data.activeKnight, mode: gameMode });
+  if (gameMode === 'chrono') session.banner('MODE CHRONO', 'Atteignez le portail avant la fin du temps !', 'checkpoint');
+  else if (level.introduces && !progress.record(level.id)?.completed) session.banner('NOUVEAU !', level.introduces, 'checkpoint');
   if (dev) (window as unknown as { __boulets: unknown }).__boulets = { session };
   screens.clear();
   mode = 'playing';
@@ -124,9 +129,13 @@ function pause(): void {
   input.clear();
   screens.pause(
     resume,
-    () => current && start(current.level, current.world),
+    restart,
     showMenu,
   );
+}
+
+function restart(): void {
+  if (current) start(current.level, current.world, current.mode);
 }
 
 function resume(): void {
@@ -148,9 +157,18 @@ function gameOver(): void {
       screens.clear();
       mode = 'playing';
     },
-    () => current && start(current.level, current.world),
+    restart,
     showMenu,
   );
+}
+
+function timeUp(): void {
+  if (!session) return;
+  mode = 'over';
+  input.clear();
+  screens.timeUp(session.run.freed.size, session.runtime.totalBoulets, restart, () => {
+    if (current) start(current.level, current.world, 'classic');
+  }, showMenu);
 }
 
 function celebrate(): void {
@@ -172,8 +190,9 @@ function celebrate(): void {
     totalBoulets: result.totalBoulets,
     flags,
     knights: result.knightsFreed,
+    chrono: session.timeLeft !== null ? { left: session.timeLeft, best: progress.chronoBest(lvl.level.id) ?? result.time } : null,
     onContinue: showMenu,
-    onReplay: () => start(lvl.level, lvl.world),
+    onReplay: () => start(lvl.level, lvl.world, lvl.mode),
     tick: () => synth.countTick(),
   });
 }
@@ -187,6 +206,7 @@ function frame(now: number): void {
       session.update(dt, input.state);
       hintTimer = Math.max(0, hintTimer - dt);
       if (session.status === 'dead') gameOver();
+      if (session.status === 'timeout') timeUp();
       if (session.status === 'complete') {
         if (celebrateTimer < 0) celebrateTimer = 1.1;
         celebrateTimer -= dt;
@@ -213,7 +233,8 @@ document.addEventListener('visibilitychange', () => {
 // Accès direct : ?level=aztec-1
 const direct = new URLSearchParams(location.search).get('level');
 const found = direct ? findLevel(direct) : undefined;
-if (found?.level.load && (dev || progress.isUnlocked(found.level.id))) start(found.level, found.world);
+const directMode: GameMode = new URLSearchParams(location.search).get('mode') === 'chrono' ? 'chrono' : 'classic';
+if (found?.level.load && (dev || progress.isUnlocked(found.level.id))) start(found.level, found.world, directMode);
 else showMenu();
 requestAnimationFrame(frame);
 

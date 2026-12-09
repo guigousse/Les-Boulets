@@ -257,7 +257,7 @@ export class LevelRuntime {
         this.entities.push(new Sluice(i, el.x, el.y + oy, el.id));
         break;
       case 'mirror':
-        this.entities.push(new Mirror(i, el.x, el.y + oy, el.id, el.to, el.exit));
+        this.entities.push(new Mirror(i, el.x, el.y + oy, el.id, el.to));
         break;
       case 'diverter':
         if (!this.levers.has(el.id)) this.levers.set(el.id, false);
