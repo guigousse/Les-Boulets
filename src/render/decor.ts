@@ -130,6 +130,21 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
     g.fill();
   }
 
+  // 5b. Lierres et racines.
+  for (let i = 0; i < 4; i++) vine(g, 40 + rand() * 320, CEILING_Y + 2, 50 + rand() * 150, pal, rand);
+  for (let i = 0; i < 3; i++) root(g, rand() < 0.5 ? 22 : 378, 90 + rand() * 380, pal, rand);
+
+  // 5c. Voile : le décor inerte recule (désaturé, assombri) pour que
+  // les éléments de jeu, peints en pleine couleur, ressortent.
+  g.save();
+  g.globalCompositeOperation = 'saturation';
+  g.fillStyle = 'rgba(128,128,128,0.55)';
+  g.fillRect(0, 0, ROOM_W, ROOM_H);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = 'rgba(70,60,70,0.55)';
+  g.fillRect(0, 0, ROOM_W, ROOM_H);
+  g.restore();
+
   // 6. Vignettage.
   const vig = g.createRadialGradient(200, 300, 120, 200, 330, 470);
   vig.addColorStop(0, 'rgba(0,0,0,0)');
@@ -149,9 +164,6 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
     gg.fillRect(exit === 'left' ? 60 : 0, 0, ROOM_W - (exit ? 60 : 0), CEILING_Y);
   });
 
-  // 8. Lierres et racines.
-  for (let i = 0; i < 4; i++) vine(g, 40 + rand() * 320, CEILING_Y + 2, 50 + rand() * 150, pal, rand);
-  for (let i = 0; i < 3; i++) root(g, rand() < 0.5 ? 22 : 378, 90 + rand() * 380, pal, rand);
 
   // 9. Murs en blocs de pierre.
   for (const s of rt.statics) {

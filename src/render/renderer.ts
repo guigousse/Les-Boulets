@@ -135,10 +135,9 @@ export class WorldRenderer {
     }
     this.drawCheckpoints(ctx, session, visible);
 
-    for (const e of rt.entities) {
-      if (e.y < top - 80 || e.y > bottom + 80) continue;
-      this.drawEntity(ctx, e, session, this.pal(rt, rt.rooms[e.room]!));
-    }
+    const onScreen = rt.entities.filter((e) => e.y > top - 80 && e.y < bottom + 80);
+    for (const e of onScreen) this.drawPlinth(ctx, e, session);
+    for (const e of onScreen) this.drawEntity(ctx, e, session, this.pal(rt, rt.rooms[e.room]!));
     this.drawPuzzleTimers(ctx, rt);
     for (const f of rt.world.flippers) if (f.py > top && f.py < bottom) this.drawFlipper(ctx, f);
 
@@ -389,6 +388,57 @@ export class WorldRenderer {
   }
 
   // ————————————————————————————————————— Entités
+  /**
+   * Socle de lisibilité : ombre portée, contour encré et, pour les objectifs
+   * encore à atteindre, un halo pulsé. Peint sous l'élément lui-même.
+   */
+  private drawPlinth(ctx: CanvasRenderingContext2D, e: AnyEntity, s: GameSession): void {
+    if (!e.alive && !(e instanceof Portal)) return;
+    const c = e.colliders.find((k) => k.kind === 'circle');
+    if (!c || c.kind !== 'circle') return;
+    const r = c.r;
+    const objective =
+      (e instanceof Target && !e.lit) || e instanceof Cage || e instanceof Sluice || (e instanceof Portal && e.active);
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    if (!(e instanceof Portal)) {
+      const sh = ctx.createRadialGradient(5, 9, r * 0.4, 5, 9, r + 12);
+      sh.addColorStop(0, 'rgba(0,0,0,0.6)');
+      sh.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sh;
+      ctx.beginPath();
+      ctx.arc(5, 9, r + 12, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = '#120904';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 1.5, 0, TAU);
+      ctx.stroke();
+    }
+    if (objective) {
+      const k = 0.5 + 0.5 * Math.sin(this.time * 4 + e.x * 0.05);
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, 0, r, 0, 0, r + 18 + k * 6);
+      g.addColorStop(0, `rgba(255,214,120,${0.35 + k * 0.25})`);
+      g.addColorStop(1, 'rgba(255,214,120,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 24, 0, TAU);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = `rgba(255,236,170,${0.55 + k * 0.4})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -this.time * 14;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 6 + k * 2, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+    void s;
+  }
+
   private drawEntity(ctx: CanvasRenderingContext2D, e: AnyEntity, s: GameSession, pal: Palette): void {
     if (e instanceof Bumper) return this.drawBumper(ctx, e, pal);
     if (e instanceof Sling) return this.drawSling(ctx, e, pal);
@@ -528,7 +578,7 @@ export class WorldRenderer {
           ctx.fill();
         }
         ctx.restore();
-        ctx.fillStyle = lit ? '#ffe27a' : pal.wallDark;
+        ctx.fillStyle = lit ? '#ffe27a' : '#c88a3a';
         ctx.beginPath();
         ctx.arc(t.x, t.y, 15, 0, TAU);
         ctx.fill();
@@ -536,7 +586,7 @@ export class WorldRenderer {
         ctx.lineWidth = 2;
         ctx.stroke();
         // Visage solaire.
-        ctx.fillStyle = lit ? pal.red : 'rgba(0,0,0,0.5)';
+        ctx.fillStyle = lit ? pal.red : '#5a2a10';
         ctx.fillRect(t.x - 7, t.y - 4, 4, 3);
         ctx.fillRect(t.x + 3, t.y - 4, 4, 3);
         ctx.beginPath();
