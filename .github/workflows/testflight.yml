@@ -24,7 +24,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Vérification rapide sur Linux, avant de mobiliser un Mac (rare et décompté ×10).
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Tester la clé API et la fiche de l'app
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          [ -n "$APPLE_TEAM_ID" ] || { echo "::error title=APPLE_TEAM_ID::secret manquant"; exit 1; }
+          BUNDLE_ID=$(grep -m1 -oE "PRODUCT_BUNDLE_IDENTIFIER = [^;]+" ios/App/App.xcodeproj/project.pbxproj | cut -d' ' -f3) \
+            node ios/ci/check-asc.mjs
+
   testflight:
+    needs: verifier
     runs-on: macos-15
     timeout-minutes: 45
     env:
