@@ -132,6 +132,32 @@ describe('progression persistante', () => {
     expect(p.isUnlocked('aztec-5', order)).toBe(true);
   });
 
+  test('fusion de sauvegardes : on garde le meilleur des deux appareils', () => {
+    const a = new Progress(new MemoryStorage());
+    a.submit(result({ levelId: 'aztec-1', score: 900, time: 200, boulets: 2, freedIds: ['b1', 'b2'] }));
+    const b = new Progress(new MemoryStorage());
+    b.submit(result({ levelId: 'aztec-1', score: 500, time: 150, boulets: 1, freedIds: ['b3'] }));
+    b.submit(result({ levelId: 'aztec-2' }));
+    b.unlockKnight('brise-roc');
+    expect(a.merge(b.data)).toBe(true);
+    expect(a.record('aztec-1')).toMatchObject({ bestScore: 900, bestTime: 150, bestBoulets: 2, completed: true });
+    expect([...a.freedBoulets('aztec-1')].sort()).toEqual(['b1', 'b2', 'b3']);
+    expect(a.record('aztec-2')?.completed).toBe(true);
+    expect(a.data.knights).toEqual(['brise-roc']);
+    expect(a.data.activeKnight).toBe('brise-roc');
+    // Fusionner à nouveau ne change plus rien.
+    expect(a.merge(b.data)).toBe(false);
+    expect(a.merge(null)).toBe(false);
+  });
+
+  test('chaque enregistrement prévient la synchronisation en ligne', () => {
+    const p = new Progress(new MemoryStorage());
+    let n = 0;
+    p.onSave = () => n++;
+    p.submit(result());
+    expect(n).toBeGreaterThan(0);
+  });
+
   test('le boss ne s’ouvre qu’après tous les niveaux de son monde', () => {
     const p = new Progress(new MemoryStorage());
     const order = ['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5'];

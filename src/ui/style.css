@@ -209,3 +209,6 @@ html, body {
 @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes blink { to { opacity: .6; } }
+
+.save-state { margin: 10px 0 0; font-size: 12px; opacity: .75; }
+.save-state.on { color: #7dff8a; opacity: .9; }

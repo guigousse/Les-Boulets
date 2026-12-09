@@ -122,6 +122,8 @@ export class Screens {
 
     const foot = el('footer', 'menu-foot');
     foot.append(button('🛡️ Chevaliers', '', () => this.knights(actions)));
+    const cloud = { on: '☁️ Progression sauvegardée sur votre compte', syncing: '☁️ Synchronisation de la progression…', off: '💾 Progression sauvegardée sur cet appareil' }[this.progress.cloud];
+    foot.append(el('p', `save-state ${this.progress.cloud}`, cloud));
     const help = el('p', 'help', 'Mobile : touche à gauche / à droite · bouton SECOUSSE<br>Clavier : ← / → (ou A / L), Espace = secousse, Échap = pause');
     foot.append(help);
     this.root.append(foot);

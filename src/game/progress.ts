@@ -75,6 +75,10 @@ export function isPerfect(r: LevelResult): boolean {
 
 export class Progress {
   data: SaveData;
+  /** Appelé après chaque enregistrement (synchronisation en ligne). */
+  onSave: ((data: SaveData) => void) | null = null;
+  /** État de la sauvegarde en ligne, affiché dans le menu. */
+  cloud: 'off' | 'syncing' | 'on' = 'off';
 
   constructor(private storage: KVStorage) {
     this.data = this.load();
@@ -96,8 +100,51 @@ export class Progress {
     try {
       this.storage.setItem(SAVE_KEY, JSON.stringify(this.data));
     } catch {
-      // Stockage plein ou indisponible (navigation privée) : on joue sans sauvegarde.
+      // Stockage plein ou indisponible (navigation privée) : on joue sans sauvegarde locale.
     }
+    this.onSave?.(this.data);
+  }
+
+  /**
+   * Fusionne une autre sauvegarde (en ligne, autre appareil) : on garde le
+   * meilleur de chaque niveau et l'union des boulets et chevaliers.
+   * Renvoie true si quelque chose a changé.
+   */
+  merge(other: Partial<SaveData> | null | undefined): boolean {
+    if (!other || other.version !== 1) return false;
+    const before = JSON.stringify(this.data);
+    for (const [id, o] of Object.entries(other.levels ?? {})) {
+      const m = this.data.levels[id];
+      if (!m) {
+        this.data.levels[id] = { ...o };
+        continue;
+      }
+      const times = [m.bestTime, o.bestTime].filter((t): t is number => t !== null);
+      this.data.levels[id] = {
+        completed: m.completed || o.completed,
+        bestScore: Math.max(m.bestScore, o.bestScore),
+        bestTime: times.length ? Math.min(...times) : null,
+        bestBoulets: Math.max(m.bestBoulets, o.bestBoulets),
+        totalBoulets: Math.max(m.totalBoulets, o.totalBoulets),
+        perfect: m.perfect || o.perfect,
+      };
+    }
+    for (const [id, list] of Object.entries(other.boulets ?? {})) {
+      this.data.boulets[id] = [...new Set([...(this.data.boulets[id] ?? []), ...list])];
+    }
+    for (const k of other.knights ?? []) if (!this.data.knights.includes(k)) this.data.knights.push(k);
+    if (!this.data.activeKnight && other.activeKnight && this.data.knights.includes(other.activeKnight)) {
+      this.data.activeKnight = other.activeKnight;
+    }
+    const changed = JSON.stringify(this.data) !== before;
+    if (changed) {
+      try {
+        this.storage.setItem(SAVE_KEY, JSON.stringify(this.data));
+      } catch {
+        // Sans stockage local, la copie en ligne suffit.
+      }
+    }
+    return changed;
   }
 
   record(levelId: string): LevelRecord | undefined {

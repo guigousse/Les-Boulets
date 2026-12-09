@@ -8,6 +8,7 @@ import { Synth } from './audio/synth';
 import { WORLDS, findLevel } from './data/worlds';
 import type { LevelEntry, WorldDef } from './data/types';
 import { Progress } from './game/progress';
+import { connectCloudSave } from './game/cloud-save';
 import type { KVStorage } from './game/progress';
 import { GameSession } from './game/session';
 import type { FxSink } from './game/session';
@@ -215,3 +216,8 @@ const found = direct ? findLevel(direct) : undefined;
 if (found?.level.load && (dev || progress.isUnlocked(found.level.id))) start(found.level, found.world);
 else showMenu();
 requestAnimationFrame(frame);
+
+// Sauvegarde en ligne (page publiée) : le menu se redessine après la fusion.
+void connectCloudSave(progress, () => {
+  if (mode === 'menu') showMenu();
+});
