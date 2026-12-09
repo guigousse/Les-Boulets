@@ -1,0 +1,125 @@
+/**
+ * Définitions déclaratives des mondes, niveaux, sections et sous-zones.
+ * Les coordonnées des éléments sont LOCALES à leur sous-zone (salle) :
+ * x ∈ [0, 400], y ∈ [0, 700], y vers le bas. Le moteur empile les salles
+ * de bas en haut pour former un niveau vertical continu.
+ */
+
+export type Side = 'left' | 'right';
+
+export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal';
+
+export type ElementDef =
+  | { type: 'bumper'; x: number; y: number; r?: number }
+  | { type: 'wall'; points: number[]; thickness?: number }
+  | { type: 'target'; id: string; x: number; y: number; variant: TargetVariant }
+  /** Totem-Compteur : fragile, prolonge le timer de combo. */
+  | { type: 'totem'; x: number; y: number }
+  /** Porteur de Bouclier : invulnérable tant que son déclencheur n'est pas activé. */
+  | { type: 'shieldBearer'; x: number; y: number; trigger: { x: number; y: number } }
+  /** Brouilleur : chargé (rouge) il menace le multiplicateur, déchargé (bleu) il se brise. */
+  | { type: 'jammer'; x: number; y: number; dx: number; dy: number; period: number }
+  /** Cage de lianes retenant un boulet captif. */
+  | { type: 'cage'; bouletId: string; x: number; y: number; hp?: number }
+  /** Paroi fissurée : cède après quelques coups. */
+  | { type: 'crackedWall'; x1: number; y1: number; x2: number; y2: number; hp?: number }
+  /** Porte qui s'ouvre quand une énigme est résolue. */
+  | { type: 'door'; puzzle: string; x1: number; y1: number; x2: number; y2: number }
+  /** Portail/totem de fin de niveau. */
+  | { type: 'portal'; x: number; y: number; requires?: string }
+  | { type: 'boss'; boss: BossDef; x: number; y: number };
+
+export type PuzzleDef =
+  /** Allumer toutes les cibles, sans limite de temps. */
+  | { id: string; kind: 'all'; targets: string[] }
+  /** Allumer toutes les cibles avant la fin du compte à rebours lancé par la première. */
+  | { id: string; kind: 'timed'; targets: string[]; window: number; rearmAfter?: number };
+
+export interface CeilingExit {
+  side: Side;
+  /** Énigme à résoudre pour ouvrir la porte ; absente = passage déjà ouvert. */
+  requires?: string;
+}
+
+/** Une sous-zone = un écran de jeu avec sa paire de flippers. */
+export interface RoomDef {
+  id: string;
+  label: string;
+  /** Ouverture au plafond menant à la sous-zone supérieure. */
+  exit?: CeilingExit;
+  elements: ElementDef[];
+  /** Point d'apparition de la bille (salle de base d'une section). */
+  spawn?: { x: number; y: number };
+}
+
+export type SectionKind = 'puzzle' | 'ascent' | 'enemies' | 'sprint' | 'boss';
+
+export interface SectionDef {
+  id: string;
+  name: string;
+  kind: SectionKind;
+  /** Un checkpoint est enregistré en entrant dans la section. */
+  checkpoint?: boolean;
+  rooms: RoomDef[];
+  puzzles?: PuzzleDef[];
+}
+
+export interface BossDef {
+  id: string;
+  name: string;
+  hp: number;
+  /** Énigme qui ouvre la garde du boss quand elle est résolue. */
+  vulnerableWhen: string;
+  /** Chevalier boulet libéré à sa défaite. */
+  rewardKnight: string;
+  bouletId: string;
+  /** Amplitude du déplacement horizontal. */
+  sweep: number;
+}
+
+export interface LevelDef {
+  id: string;
+  name: string;
+  sections: SectionDef[];
+  /** Temps « par » pour l'affichage des records (secondes). */
+  parTime: number;
+}
+
+export interface Theme {
+  stone: string;
+  stoneDark: string;
+  accent: string;
+  glow: string;
+  vine: string;
+  sky: string;
+}
+
+export interface LevelEntry {
+  id: string;
+  number: number;
+  name: string;
+  /** Définition jouable ; absente = niveau en construction. */
+  load?: () => LevelDef;
+  isBoss?: boolean;
+}
+
+export interface WorldDef {
+  id: string;
+  number: number;
+  name: string;
+  era: string;
+  theme: Theme;
+  levels: LevelEntry[];
+}
+
+export type KnightPower = 'breaker' | 'shockwave' | 'magnet';
+
+export interface KnightDef {
+  id: string;
+  name: string;
+  power: KnightPower;
+  description: string;
+  color: string;
+  /** Boss qui le libère. */
+  fromBoss: string;
+}

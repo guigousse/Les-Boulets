@@ -1,0 +1,149 @@
+import { COMBO_PER_LEVEL, DRAIN_COST, LIFE_MAX, RunState } from './scoring';
+import { PuzzleState } from './puzzles';
+import { MemoryStorage, Progress } from './progress';
+import type { LevelResult } from './progress';
+
+describe('combo et score', () => {
+  test('le multiplicateur monte d’un cran tous les COMBO_PER_LEVEL coups', () => {
+    const r = new RunState();
+    expect(r.multiplier).toBe(1);
+    for (let i = 0; i < COMBO_PER_LEVEL; i++) r.hit(100);
+    expect(r.multiplier).toBe(2);
+    expect(r.hit(100)).toBe(200);
+  });
+
+  test('le combo expire sans coup pendant la fenêtre', () => {
+    const r = new RunState();
+    r.hit(100);
+    expect(r.tick(1)).toBe(false);
+    expect(r.tick(2.5)).toBe(true);
+    expect(r.combo).toBe(0);
+  });
+
+  test('un Totem-Compteur prolonge le timer', () => {
+    const r = new RunState();
+    r.hit(100, { timerBonus: 2 });
+    expect(r.comboTimer).toBeCloseTo(5);
+  });
+
+  test('un Brouilleur fait perdre au moins un cran de multiplicateur', () => {
+    const r = new RunState();
+    for (let i = 0; i < COMBO_PER_LEVEL * 3; i++) r.hit(10);
+    expect(r.multiplier).toBe(4);
+    r.jam();
+    expect(r.multiplier).toBe(3);
+  });
+
+  test('trois billes perdues vident la jauge ; un boulet libéré la remplit', () => {
+    const r = new RunState();
+    expect(r.drain()).toBe(false);
+    expect(r.life).toBe(LIFE_MAX - DRAIN_COST);
+    r.freeBoulet('b1');
+    expect(r.life).toBe(LIFE_MAX);
+    expect(r.freeBoulet('b1')).toBe(0);
+    r.drain();
+    r.drain();
+    expect(r.drain()).toBe(true);
+  });
+
+  test('reprise au checkpoint : pénalité de score, combo perdu, boulets conservés', () => {
+    const r = new RunState();
+    r.hit(10000);
+    r.freeBoulet('b1');
+    const snap = r.snapshot();
+    r.freeBoulet('b2');
+    r.restore(snap);
+    expect(r.score).toBe(Math.round(snap.score * 0.85));
+    expect([...r.freed]).toEqual(['b1']);
+    expect(r.combo).toBe(0);
+    expect(r.life).toBe(LIFE_MAX);
+  });
+});
+
+describe('énigmes', () => {
+  test('« all » : toutes les cibles, sans limite de temps', () => {
+    const p = new PuzzleState({ id: 'p', kind: 'all', targets: ['a', 'b', 'c'] });
+    expect(p.hit('a')).toBe('lit');
+    expect(p.hit('a')).toBe('ignored');
+    p.update(100);
+    expect(p.hit('b')).toBe('lit');
+    expect(p.hit('c')).toBe('solved');
+    expect(p.solved).toBe(true);
+  });
+
+  test('« timed » : échoue et se réinitialise si le temps s’écoule', () => {
+    const p = new PuzzleState({ id: 'p', kind: 'timed', targets: ['a', 'b'], window: 3 });
+    p.hit('a');
+    expect(p.update(2)).toBeNull();
+    expect(p.update(1.1)).toBe('failed');
+    expect(p.lit.size).toBe(0);
+    p.hit('b');
+    p.update(1);
+    expect(p.hit('a')).toBe('solved');
+  });
+
+  test('« timed » réarmable (boss)', () => {
+    const p = new PuzzleState({ id: 'p', kind: 'timed', targets: ['a', 'b'], window: 4, rearmAfter: 6 });
+    p.hit('a');
+    p.hit('b');
+    expect(p.solved).toBe(true);
+    expect(p.update(5)).toBeNull();
+    expect(p.update(1.5)).toBe('rearmed');
+    expect(p.solved).toBe(false);
+  });
+});
+
+describe('progression persistante', () => {
+  const result = (over: Partial<LevelResult> = {}): LevelResult => ({
+    levelId: 'aztec-1',
+    score: 1000,
+    time: 200,
+    boulets: 2,
+    totalBoulets: 4,
+    drains: 1,
+    knightsFreed: [],
+    ...over,
+  });
+
+  test('records : meilleur score, meilleur temps, boulets, perfect', () => {
+    const store = new MemoryStorage();
+    const p = new Progress(store);
+    const f1 = p.submit(result());
+    expect(f1.firstClear).toBe(true);
+    const f2 = p.submit(result({ score: 500, time: 150, boulets: 4, drains: 0 }));
+    expect(f2).toMatchObject({ newScore: false, newTime: true, newBoulets: true, newPerfect: true, perfect: true });
+    const reloaded = new Progress(store);
+    expect(reloaded.record('aztec-1')).toEqual({
+      completed: true,
+      bestScore: 1000,
+      bestTime: 150,
+      bestBoulets: 4,
+      totalBoulets: 4,
+      perfect: true,
+    });
+  });
+
+  test('déblocage : les niveaux jouables s’enchaînent', () => {
+    const p = new Progress(new MemoryStorage());
+    const order = ['aztec-1', 'aztec-5'];
+    expect(p.isUnlocked('aztec-1', order)).toBe(true);
+    expect(p.isUnlocked('aztec-5', order)).toBe(false);
+    p.submit(result());
+    expect(p.isUnlocked('aztec-5', order)).toBe(true);
+  });
+
+  test('un chevalier libéré est débloqué pour de bon et devient actif', () => {
+    const store = new MemoryStorage();
+    const p = new Progress(store);
+    p.submit(result({ levelId: 'aztec-5', knightsFreed: ['brise-roc'] }));
+    const again = new Progress(store);
+    expect(again.data.knights).toEqual(['brise-roc']);
+    expect(again.data.activeKnight).toBe('brise-roc');
+  });
+
+  test('une sauvegarde corrompue repart de zéro', () => {
+    const store = new MemoryStorage();
+    store.setItem('les-boulets-save-v1', '{oops');
+    expect(new Progress(store).data.levels).toEqual({});
+  });
+});

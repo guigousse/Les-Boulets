@@ -1,0 +1,247 @@
+/**
+ * Construit un niveau jouable à partir de sa définition : empile les
+ * sous-zones, crée les colliders et les entités en coordonnées monde, et
+ * tient l'état des énigmes, des sections et des courants ascendants.
+ */
+import { makeFlipper, PhysicsWorld, segment } from '../core/physics';
+import type { Flipper } from '../core/physics';
+import { buildShell, ROOM_H } from '../data/geometry';
+import type { RoomShell, ShellRole, Zone } from '../data/geometry';
+import type { ElementDef, LevelDef, RoomDef, SectionDef, Side } from '../data/types';
+import {
+  BossEntity,
+  Bumper,
+  Cage,
+  CrackedWall,
+  Door,
+  ExitGate,
+  Jammer,
+  Portal,
+  ShieldBearer,
+  Sling,
+  Target,
+  Totem,
+} from './entities';
+import type { AnyEntity } from './entities';
+import { PuzzleState } from './puzzles';
+
+export const BOSS_DEFEATED = 'boss-defeated';
+
+export interface RuntimeRoom {
+  index: number;
+  def: RoomDef;
+  sectionIndex: number;
+  /** Ordonnée monde du haut de la salle. */
+  originY: number;
+  shell: RoomShell;
+  entry: Side | undefined;
+  /** Salle la plus basse de sa section : la bille y est perdue en passant sous les flippers. */
+  isBase: boolean;
+}
+
+export interface RuntimeSection {
+  index: number;
+  def: SectionDef;
+  baseRoom: number;
+  topRoom: number;
+}
+
+export interface StaticSeg {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  role: ShellRole | 'element';
+  room: number;
+}
+
+export interface Updraft {
+  zone: Zone;
+  room: number;
+  gate: ExitGate | null;
+}
+
+export const roomOriginY = (index: number): number => -index * ROOM_H;
+
+export function roomIndexAt(y: number, count: number): number {
+  const k = Math.floor((ROOM_H - y) / ROOM_H);
+  return Math.max(0, Math.min(count - 1, k));
+}
+
+export interface RuntimeOptions {
+  /** Sections déjà franchies (reprise au checkpoint) : énigmes résolues, portes ouvertes. */
+  startSection?: number;
+  /** Boulets déjà libérés : leurs cages ne sont pas recréées. */
+  freed?: ReadonlySet<string>;
+}
+
+export class LevelRuntime {
+  readonly world = new PhysicsWorld();
+  readonly rooms: RuntimeRoom[] = [];
+  readonly sections: RuntimeSection[] = [];
+  readonly puzzles = new Map<string, PuzzleState>();
+  readonly entities: AnyEntity[] = [];
+  readonly statics: StaticSeg[] = [];
+  readonly updrafts: Updraft[] = [];
+  readonly flipperRoom = new Map<Flipper, number>();
+  /** Tous les boulets du niveau (cages + boss). */
+  readonly bouletIds: string[] = [];
+
+  constructor(
+    readonly def: LevelDef,
+    opts: RuntimeOptions = {},
+  ) {
+    const freed = opts.freed ?? new Set<string>();
+    const flat: { room: RoomDef; section: number }[] = [];
+    def.sections.forEach((s, si) => s.rooms.forEach((room) => flat.push({ room, section: si })));
+
+    def.sections.forEach((s, si) => {
+      const base = flat.findIndex((f) => f.section === si);
+      this.sections.push({ index: si, def: s, baseRoom: base, topRoom: base + s.rooms.length - 1 });
+      for (const p of s.puzzles ?? []) this.puzzles.set(p.id, new PuzzleState(p));
+    });
+    this.puzzles.set(BOSS_DEFEATED, new PuzzleState({ id: BOSS_DEFEATED, kind: 'all', targets: [BOSS_DEFEATED] }));
+
+    const start = opts.startSection ?? 0;
+    for (const s of this.sections) {
+      if (s.index < start) for (const p of s.def.puzzles ?? []) this.puzzles.get(p.id)?.forceSolve();
+    }
+
+    flat.forEach((f, i) => {
+      const below = flat[i - 1];
+      const above = flat[i + 1];
+      const entry = below?.room.exit?.side;
+      const sameAbove = !!above && above.section === f.section;
+      const exit = f.room.exit;
+      const shell = buildShell({
+        entry,
+        exit: exit?.side,
+        dropHole: sameAbove,
+        exitGated: !!exit && (!!exit.requires || !sameAbove),
+      });
+      const room: RuntimeRoom = {
+        index: i,
+        def: f.room,
+        sectionIndex: f.section,
+        originY: roomOriginY(i),
+        shell,
+        entry,
+        isBase: !below || below.section !== f.section,
+      };
+      this.rooms.push(room);
+      this.buildRoom(room, freed);
+    });
+
+    for (const e of this.entities) for (const c of e.colliders) this.world.colliders.push(c);
+  }
+
+  private addStatic(room: number, ax: number, ay: number, bx: number, by: number, role: StaticSeg['role'], oneWayUp = false): void {
+    this.statics.push({ ax, ay, bx, by, role, room });
+    this.world.colliders.push(
+      segment(ax, ay, bx, by, {
+        thickness: role === 'element' ? 4 : 3,
+        // Trou central : franchissable en tombant, solide par en dessous.
+        oneWayNormal: oneWayUp ? { x: 0, y: 1 } : null,
+      }),
+    );
+  }
+
+  private buildRoom(room: RuntimeRoom, freed: ReadonlySet<string>): void {
+    const oy = room.originY;
+    const i = room.index;
+    let gate: ExitGate | null = null;
+    for (const s of room.shell.segments) {
+      if (s.role === 'sling') this.entities.push(new Sling(i, s.ax, s.ay + oy, s.bx, s.by + oy));
+      else if (s.role === 'exitGate') {
+        gate = new ExitGate(i, s.ax, s.ay + oy, s.bx, s.by + oy, room.def.exit?.requires);
+        this.entities.push(gate);
+      } else this.addStatic(i, s.ax, s.ay + oy, s.bx, s.by + oy, s.role, s.role === 'dropGate');
+    }
+    for (const f of room.shell.flippers) {
+      const fl = makeFlipper(f.side, f.x, f.y + oy);
+      this.world.flippers.push(fl);
+      this.flipperRoom.set(fl, i);
+    }
+    const toWorld = (z: Zone): Zone => ({ ...z, y0: z.y0 + oy, y1: z.y1 + oy });
+    if (room.shell.exitUpdraft) this.updrafts.push({ zone: toWorld(room.shell.exitUpdraft), room: i, gate });
+    if (room.shell.laneUpdraft) this.updrafts.push({ zone: toWorld(room.shell.laneUpdraft), room: i, gate: null });
+    for (const el of room.def.elements) this.buildElement(room, el, freed);
+  }
+
+  private buildElement(room: RuntimeRoom, el: ElementDef, freed: ReadonlySet<string>): void {
+    const i = room.index;
+    const oy = room.originY;
+    switch (el.type) {
+      case 'bumper':
+        this.entities.push(new Bumper(i, el.x, el.y + oy, el.r));
+        break;
+      case 'wall':
+        for (let k = 0; k + 3 < el.points.length; k += 2) {
+          const [ax, ay, bx, by] = el.points.slice(k, k + 4) as [number, number, number, number];
+          this.addStatic(i, ax, ay + oy, bx, by + oy, 'element');
+        }
+        break;
+      case 'target':
+        this.entities.push(new Target(i, el.x, el.y + oy, el.id, el.variant));
+        break;
+      case 'totem':
+        this.entities.push(new Totem(i, el.x, el.y + oy));
+        break;
+      case 'shieldBearer': {
+        const sb = new ShieldBearer(i, el.x, el.y + oy, el.trigger.x, el.trigger.y + oy);
+        this.entities.push(sb, sb.trigger);
+        break;
+      }
+      case 'jammer':
+        this.entities.push(new Jammer(i, el.x, el.y + oy, el.dx, el.dy, el.period));
+        break;
+      case 'cage':
+        this.bouletIds.push(el.bouletId);
+        if (!freed.has(el.bouletId)) this.entities.push(new Cage(i, el.x, el.y + oy, el.bouletId, el.hp));
+        break;
+      case 'crackedWall':
+        this.entities.push(new CrackedWall(i, el.x1, el.y1 + oy, el.x2, el.y2 + oy, el.hp));
+        break;
+      case 'door':
+        this.entities.push(new Door(i, el.puzzle, el.x1, el.y1 + oy, el.x2, el.y2 + oy));
+        break;
+      case 'portal':
+        this.entities.push(new Portal(i, el.x, el.y + oy, el.requires));
+        break;
+      case 'boss':
+        this.bouletIds.push(el.boss.bouletId);
+        if (!freed.has(el.boss.bouletId)) this.entities.push(new BossEntity(i, el.x, el.y + oy, el.boss));
+        else this.puzzles.get(BOSS_DEFEATED)?.forceSolve();
+        break;
+    }
+  }
+
+  get totalBoulets(): number {
+    return this.bouletIds.length;
+  }
+
+  /** Haut du niveau (ordonnée monde). */
+  get topY(): number {
+    return roomOriginY(this.rooms.length - 1);
+  }
+
+  roomAt(y: number): RuntimeRoom {
+    return this.rooms[roomIndexAt(y, this.rooms.length)]!;
+  }
+
+  isSolved(id: string): boolean {
+    return this.puzzles.get(id)?.solved ?? false;
+  }
+
+  /** Point d'apparition de la bille pour une section (monde). */
+  spawnFor(sectionIndex: number): { x: number; y: number } {
+    const s = this.sections[sectionIndex] ?? this.sections[0]!;
+    const room = this.rooms[s.baseRoom]!;
+    const sp = room.def.spawn ?? { x: 200, y: 200 };
+    return { x: sp.x, y: sp.y + room.originY };
+  }
+
+  updraftActive(u: Updraft): boolean {
+    return !u.gate || u.gate.isOpen;
+  }
+}

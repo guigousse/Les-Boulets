@@ -1,0 +1,445 @@
+/**
+ * Entités de jeu : chacune possède ses colliders physiques et réagit aux
+ * contacts via `onHit`. Elles ne connaissent la partie qu'à travers `Hooks`.
+ */
+import { circle, segment } from '../core/physics';
+import type { CircleCollider, Collider, Contact, SegmentCollider } from '../core/physics';
+import type { BossDef, TargetVariant } from '../data/types';
+import type { HitOptions } from './scoring';
+
+export type FxKind = 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame';
+
+export type SfxName =
+  | 'flipper'
+  | 'bumper'
+  | 'sling'
+  | 'wall'
+  | 'target'
+  | 'puzzle'
+  | 'fail'
+  | 'totem'
+  | 'break'
+  | 'crack'
+  | 'clank'
+  | 'shieldDown'
+  | 'jam'
+  | 'free'
+  | 'drain'
+  | 'checkpoint'
+  | 'gate'
+  | 'nudge'
+  | 'boss'
+  | 'bossHit'
+  | 'portal'
+  | 'tick'
+  | 'comboLost'
+  | 'spawn';
+
+export interface Hooks {
+  score(base: number, x: number, y: number, opts?: HitOptions): void;
+  fx(kind: FxKind, x: number, y: number, count?: number): void;
+  shake(amount: number): void;
+  hitstop(seconds: number): void;
+  sfx(name: SfxName, intensity?: number): void;
+  targetHit(targetId: string): void;
+  freeBoulet(bouletId: string, x: number, y: number, knightId?: string): void;
+  jam(x: number, y: number): void;
+  bossDefeated(boss: BossEntity): void;
+  isSolved(puzzleId: string): boolean;
+  /** Multiplicateur de dégâts (Chevalier Brise-Roc). */
+  damage(): number;
+  popup(text: string, x: number, y: number, color?: string): void;
+}
+
+export abstract class Entity {
+  abstract readonly kind: string;
+  alive = true;
+  colliders: Collider[] = [];
+  cooldown = 0;
+  /** Éclair visuel après un coup (secondes). */
+  flash = 0;
+  /** Temps local, pour les animations. */
+  t = 0;
+
+  constructor(
+    public room: number,
+    public x: number,
+    public y: number,
+  ) {}
+
+  protected own<C extends Collider>(c: C): C {
+    c.owner = this;
+    this.colliders.push(c);
+    return c;
+  }
+
+  update(dt: number, _hooks: Hooks): void {
+    this.t += dt;
+    this.cooldown = Math.max(0, this.cooldown - dt);
+    this.flash = Math.max(0, this.flash - dt);
+  }
+
+  onHit(_c: Contact, _hooks: Hooks): void {}
+
+  kill(): void {
+    this.alive = false;
+    for (const c of this.colliders) c.active = false;
+  }
+}
+
+export class Bumper extends Entity {
+  readonly kind = 'bumper';
+  constructor(room: number, x: number, y: number, public r = 22) {
+    super(room, x, y);
+    this.own(circle(x, y, r, { restitution: 0, kick: 760 }));
+  }
+  override onHit(c: Contact, h: Hooks): void {
+    this.flash = 0.18;
+    h.score(100, this.x, this.y - this.r);
+    h.sfx('bumper', Math.min(1, c.impact / 900));
+    h.fx('spark', this.x - c.nx * this.r, this.y - c.ny * this.r, 8);
+    h.shake(2.5);
+    h.hitstop(0.025);
+  }
+}
+
+export class Sling extends Entity {
+  readonly kind = 'sling';
+  readonly seg: SegmentCollider;
+  constructor(room: number, ax: number, ay: number, bx: number, by: number) {
+    super(room, (ax + bx) / 2, (ay + by) / 2);
+    this.seg = this.own(segment(ax, ay, bx, by, { thickness: 4, kick: 620, kickThreshold: 140, restitution: 0.5 }));
+  }
+  override onHit(c: Contact, h: Hooks): void {
+    if (c.impact < 140) return;
+    this.flash = 0.15;
+    h.score(30, this.x, this.y);
+    h.sfx('sling');
+    h.fx('spark', this.x, this.y, 5);
+  }
+}
+
+export class Target extends Entity {
+  readonly kind = 'target';
+  lit = false;
+  constructor(room: number, x: number, y: number, public id: string, public variant: TargetVariant, public r = 15) {
+    super(room, x, y);
+    this.own(circle(x, y, r, { restitution: 0.55, kick: 300, kickThreshold: 60 }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.25;
+    h.targetHit(this.id);
+    h.fx(this.variant === 'flame' ? 'flame' : 'gold', this.x, this.y, 10);
+  }
+}
+
+export class Totem extends Entity {
+  readonly kind = 'totem';
+  constructor(room: number, x: number, y: number) {
+    super(room, x, y);
+    this.own(circle(x, y, 17, { restitution: 0.35, kick: 380 }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.kill();
+    h.score(500, this.x, this.y - 20, { timerBonus: 2, comboGain: 2 });
+    h.popup('+2 s COMBO', this.x, this.y + 6, '#7fffd4');
+    h.sfx('totem');
+    h.fx('stone', this.x, this.y, 16);
+    h.shake(4);
+    h.hitstop(0.05);
+  }
+}
+
+export class ShieldBearer extends Entity {
+  readonly kind = 'shieldBearer';
+  shieldDown = 0;
+  readonly trigger: ShieldTrigger;
+  constructor(room: number, x: number, y: number, tx: number, ty: number) {
+    super(room, x, y);
+    this.own(circle(x, y, 21, { restitution: 0.6, kick: 420 }));
+    this.trigger = new ShieldTrigger(room, tx, ty, this);
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    if (this.shieldDown > 0) this.shieldDown = Math.max(0, this.shieldDown - dt);
+  }
+  dropShield(h: Hooks): void {
+    if (this.shieldDown <= 0) h.sfx('shieldDown');
+    this.shieldDown = 5;
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.2;
+    if (this.shieldDown <= 0) {
+      if (h.damage() > 1) {
+        // Brise-Roc : le bouclier vole en éclats.
+        this.dropShield(h);
+        h.fx('stone', this.x, this.y, 12);
+        return;
+      }
+      h.sfx('clank');
+      h.fx('spark', this.x, this.y, 4);
+      h.popup('BOUCLIER !', this.x, this.y - 30, '#9fb4c8');
+      return;
+    }
+    this.kill();
+    this.trigger.kill();
+    h.score(1500, this.x, this.y - 24, { comboGain: 3 });
+    h.sfx('break');
+    h.fx('stone', this.x, this.y, 22);
+    h.shake(6);
+    h.hitstop(0.07);
+  }
+}
+
+export class ShieldTrigger extends Entity {
+  readonly kind = 'shieldTrigger';
+  constructor(room: number, x: number, y: number, public bearer: ShieldBearer) {
+    super(room, x, y);
+    this.own(circle(x, y, 12, { restitution: 0.5, kick: 280 }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.25;
+    this.bearer.dropShield(h);
+    h.score(150, this.x, this.y - 16);
+    h.fx('gold', this.x, this.y, 6);
+  }
+}
+
+export const JAMMER_CHARGED = 2;
+export const JAMMER_CYCLE = 3.6;
+
+export class Jammer extends Entity {
+  readonly kind = 'jammer';
+  readonly body: CircleCollider;
+  private readonly x0: number;
+  private readonly y0: number;
+  constructor(room: number, x: number, y: number, public dx: number, public dy: number, public period: number) {
+    super(room, x, y);
+    this.x0 = x;
+    this.y0 = y;
+    this.body = this.own(circle(x, y, 15, { restitution: 0.6, kick: 480 }));
+  }
+  get charged(): boolean {
+    return this.t % JAMMER_CYCLE < JAMMER_CHARGED;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const w = (Math.PI * 2) / this.period;
+    const nx = this.x0 + this.dx * Math.sin(this.t * w);
+    const ny = this.y0 + this.dy * Math.sin(this.t * w);
+    this.body.vx = (nx - this.x) / Math.max(dt, 1e-6);
+    this.body.vy = (ny - this.y) / Math.max(dt, 1e-6);
+    this.x = this.body.x = nx;
+    this.y = this.body.y = ny;
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    if (this.charged) {
+      this.flash = 0.3;
+      this.cooldown = 1.2;
+      h.jam(this.x, this.y);
+      return;
+    }
+    this.neutralize(h);
+  }
+  neutralize(h: Hooks): void {
+    this.kill();
+    h.score(800, this.x, this.y - 20, { comboGain: 2 });
+    h.sfx('break');
+    h.fx('jam', this.x, this.y, 18);
+    h.shake(4);
+    h.hitstop(0.05);
+  }
+}
+
+export class Cage extends Entity {
+  readonly kind = 'cage';
+  hp: number;
+  readonly maxHp: number;
+  constructor(room: number, x: number, y: number, public bouletId: string, hp = 3, public knightId?: string) {
+    super(room, x, y);
+    this.hp = this.maxHp = hp;
+    this.own(circle(x, y, 24, { restitution: 0.4, kick: 360 }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.2;
+    this.hp -= h.damage();
+    h.fx('leaf', this.x, this.y, 10);
+    if (this.hp > 0) {
+      h.sfx('crack');
+      h.score(200, this.x, this.y - 30);
+      h.shake(2);
+      return;
+    }
+    this.kill();
+    h.sfx('free');
+    h.fx('free', this.x, this.y, 30);
+    h.shake(7);
+    h.hitstop(0.09);
+    h.freeBoulet(this.bouletId, this.x, this.y, this.knightId);
+  }
+}
+
+export class CrackedWall extends Entity {
+  readonly kind = 'crackedWall';
+  hp: number;
+  readonly maxHp: number;
+  readonly seg: SegmentCollider;
+  constructor(room: number, x1: number, y1: number, x2: number, y2: number, hp = 3) {
+    super(room, (x1 + x2) / 2, (y1 + y2) / 2);
+    this.hp = this.maxHp = hp;
+    this.seg = this.own(segment(x1, y1, x2, y2, { thickness: 7, restitution: 0.4 }));
+  }
+  override onHit(c: Contact, h: Hooks): void {
+    if (c.impact < 160) return;
+    this.flash = 0.2;
+    this.hp -= h.damage();
+    h.fx('stone', this.x, this.y, 10);
+    if (this.hp > 0) {
+      h.sfx('crack');
+      h.shake(3);
+      return;
+    }
+    this.kill();
+    h.score(700, this.x, this.y, { comboGain: 2 });
+    h.sfx('break');
+    h.fx('stone', this.x, this.y, 30);
+    h.shake(7);
+    h.hitstop(0.07);
+  }
+}
+
+export class Door extends Entity {
+  readonly kind = 'door';
+  open = 0;
+  readonly seg: SegmentCollider;
+  constructor(room: number, public puzzle: string, x1: number, y1: number, x2: number, y2: number) {
+    super(room, (x1 + x2) / 2, (y1 + y2) / 2);
+    this.seg = this.own(segment(x1, y1, x2, y2, { thickness: 6, restitution: 0.3 }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    if (h.isSolved(this.puzzle) && this.open < 1) {
+      if (this.open === 0) {
+        h.sfx('gate');
+        h.shake(3);
+      }
+      this.open = Math.min(1, this.open + dt * 2.5);
+      this.seg.active = false;
+    }
+  }
+}
+
+/** Porte du plafond entre deux sections : fermée, puis à sens unique avec rebond (kickback). */
+export class ExitGate extends Entity {
+  readonly kind = 'exitGate';
+  open = 0;
+  readonly seg: SegmentCollider;
+  constructor(room: number, ax: number, ay: number, bx: number, by: number, public requires: string | undefined) {
+    super(room, (ax + bx) / 2, (ay + by) / 2);
+    this.seg = this.own(segment(ax, ay, bx, by, { thickness: 5, restitution: 0.4 }));
+  }
+  get isOpen(): boolean {
+    return this.open > 0;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const shouldOpen = !this.requires || h.isSolved(this.requires);
+    if (shouldOpen && this.open < 1) {
+      if (this.open === 0 && this.requires) {
+        h.sfx('gate');
+        h.shake(4);
+        h.popup('PASSAGE OUVERT !', this.x < 200 ? 110 : 290, this.y + 60, '#ffd45c');
+      }
+      this.open = Math.min(1, this.open + dt * 2);
+      // Traversable vers le haut ; la bille qui retombe dessus est renvoyée.
+      this.seg.oneWayNormal = { x: 0, y: -1 };
+      this.seg.kick = 950;
+      this.seg.restitution = 0;
+    }
+  }
+}
+
+export class Portal extends Entity {
+  readonly kind = 'portal';
+  active = false;
+  readonly sensor: CircleCollider;
+  constructor(room: number, x: number, y: number, public requires: string | undefined) {
+    super(room, x, y);
+    this.sensor = this.own(circle(x, y, 30, { sensor: true }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const was = this.active;
+    this.active = !this.requires || h.isSolved(this.requires);
+    if (this.active && !was && this.requires) {
+      h.sfx('portal');
+      h.popup('LE PORTAIL S’ÉVEILLE !', this.x, this.y + 70, '#ffd45c');
+    }
+    this.sensor.active = this.active;
+  }
+}
+
+export class BossEntity extends Entity {
+  readonly kind = 'boss';
+  hp: number;
+  readonly body: CircleCollider;
+  private readonly x0: number;
+  defeated = false;
+  hurt = 0;
+  constructor(room: number, x: number, y: number, public def: BossDef) {
+    super(room, x, y);
+    this.x0 = x;
+    this.hp = def.hp;
+    this.body = this.own(circle(x, y, 44, { restitution: 0.5, kick: 520 }));
+  }
+  vulnerable(h: Hooks): boolean {
+    return h.isSolved(this.def.vulnerableWhen);
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.hurt = Math.max(0, this.hurt - dt);
+    const rage = 1 + (1 - this.hp / this.def.hp) * 1.2;
+    const nx = this.x0 + Math.sin(this.t * 0.9 * rage) * this.def.sweep;
+    this.body.vx = (nx - this.x) / Math.max(dt, 1e-6);
+    this.x = this.body.x = nx;
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.2;
+    if (!this.vulnerable(h)) {
+      h.sfx('clank');
+      h.fx('spark', this.x, this.y + 30, 6);
+      h.score(50, this.x, this.y + 50);
+      return;
+    }
+    this.cooldown = 0.35;
+    this.hurt = 0.4;
+    this.hp = Math.max(0, this.hp - (h.damage() > 1 ? 2 : 1));
+    h.sfx('bossHit');
+    h.fx('stone', this.x, this.y, 20);
+    h.shake(8);
+    h.hitstop(0.1);
+    h.score(2500, this.x, this.y - 50, { comboGain: 3 });
+    if (this.hp <= 0) {
+      this.defeated = true;
+      this.kill();
+      h.fx('free', this.x, this.y, 50);
+      h.freeBoulet(this.def.bouletId, this.x, this.y, this.def.rewardKnight);
+      h.bossDefeated(this);
+    }
+  }
+}
+
+export type AnyEntity =
+  | Bumper
+  | Sling
+  | Target
+  | Totem
+  | ShieldBearer
+  | ShieldTrigger
+  | Jammer
+  | Cage
+  | CrackedWall
+  | Door
+  | ExitGate
+  | Portal
+  | BossEntity;

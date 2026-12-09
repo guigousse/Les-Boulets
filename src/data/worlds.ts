@@ -1,0 +1,87 @@
+/**
+ * Registre des mondes : des ruines aztèques jusqu'à l'univers futuriste.
+ * Chaque monde compte 5 niveaux ; le 5e est un boss qui libère un chevalier.
+ * Un niveau sans `load` est « en construction » : visible mais non jouable.
+ */
+import { level1 } from './aztec/level1';
+import { level5Boss } from './aztec/level5-boss';
+import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
+
+const stub = (worldId: string, names: string[], loaders: Partial<Record<number, () => LevelDef>> = {}): LevelEntry[] =>
+  names.map((name, i) => {
+    const entry: LevelEntry = { id: `${worldId}-${i + 1}`, number: i + 1, name, isBoss: i === 4 };
+    const load = loaders[i + 1];
+    if (load) entry.load = load;
+    return entry;
+  });
+
+const AZTEC: Theme = {
+  stone: '#7d7461',
+  stoneDark: '#3e382c',
+  accent: '#e0a92e',
+  glow: '#ffd45c',
+  vine: '#3f8a3a',
+  sky: '#1d2b22',
+};
+
+export const WORLDS: WorldDef[] = [
+  {
+    id: 'aztec',
+    number: 1,
+    name: 'Ruines Aztèques',
+    era: 'Âge du Soleil',
+    theme: AZTEC,
+    levels: stub(
+      'aztec',
+      ['Le Temple des Lierres', 'Les Jardins Suspendus', 'La Cascade d’Obsidienne', 'Le Marché des Plumes', 'Le Serpent de Jade'],
+      { 1: level1, 5: level5Boss },
+    ),
+  },
+  {
+    id: 'egypt',
+    number: 2,
+    name: 'Désert des Pharaons',
+    era: 'Âge des Sables',
+    theme: { stone: '#b89a62', stoneDark: '#5e4a2a', accent: '#3fb6c9', glow: '#9ff0ff', vine: '#8a6a2a', sky: '#3a2a16' },
+    levels: stub('egypt', ['La Porte des Dunes', 'Les Greniers du Nil', 'La Chambre des Scarabées', 'L’Obélisque Brisé', 'Le Sphinx Mécanique']),
+  },
+  {
+    id: 'medieval',
+    number: 3,
+    name: 'Citadelle Médiévale',
+    era: 'Âge des Bannières',
+    theme: { stone: '#7a7f88', stoneDark: '#33363c', accent: '#c0392b', glow: '#ff8a6a', vine: '#4f6b3a', sky: '#1a1d26' },
+    levels: stub('medieval', ['Les Remparts', 'La Forge', 'La Bibliothèque Enchaînée', 'Le Donjon', 'Le Dragon d’Airain']),
+  },
+  {
+    id: 'steam',
+    number: 4,
+    name: 'Cité Vapeur',
+    era: 'Âge des Rouages',
+    theme: { stone: '#6b5a4a', stoneDark: '#2e241c', accent: '#d68a2e', glow: '#ffc16b', vine: '#5a6a5a', sky: '#201814' },
+    levels: stub('steam', ['La Gare Fumante', 'Les Tuyauteries', 'L’Usine à Ressorts', 'Le Dirigeable', 'Le Colosse à Vapeur']),
+  },
+  {
+    id: 'future',
+    number: 5,
+    name: 'Néo-Orbite',
+    era: 'Âge des Étoiles',
+    theme: { stone: '#2c3550', stoneDark: '#121726', accent: '#3ef0c8', glow: '#a6fff0', vine: '#6a4cff', sky: '#070a14' },
+    levels: stub('future', ['Le Quai Orbital', 'Les Serres Lunaires', 'Le Cœur Quantique', 'La Ville Néon', 'L’Intelligence Geôlière']),
+  },
+];
+
+export function allLevels(): { world: WorldDef; level: LevelEntry }[] {
+  return WORLDS.flatMap((world) => world.levels.map((level) => ({ world, level })));
+}
+
+export function findLevel(id: string): { world: WorldDef; level: LevelEntry } | undefined {
+  return allLevels().find((e) => e.level.id === id);
+}
+
+/** Ordre de déblocage : seuls les niveaux jouables s'enchaînent (les niveaux en construction sont sautés). */
+export function playableOrder(): string[] {
+  return allLevels()
+    .filter((e) => e.level.load)
+    .map((e) => e.level.id);
+}

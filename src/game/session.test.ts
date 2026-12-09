@@ -1,0 +1,127 @@
+/**
+ * Simulations complètes, déterministes (Math.random remplacé par un PRNG) :
+ * un « bot » qui tape les flippers quand la bille descend vers eux.
+ */
+import { level1 } from '../data/aztec/level1';
+import { level5Boss } from '../data/aztec/level5-boss';
+import { ROOM_W } from '../data/geometry';
+import { Cage } from './entities';
+import { GameSession, STEP } from './session';
+import type { InputState } from './session';
+
+function seeded(seed: number): () => number {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+class Bot {
+  private hold = { l: 0, r: 0 };
+  constructor(private rand: () => number) {}
+  input(s: GameSession): InputState {
+    const b = s.ball;
+    const room = s.runtime.rooms[s.currentRoom]!;
+    const ly = b.y - room.originY;
+    if (ly > 520 && b.vy > -50) {
+      if (b.x < ROOM_W / 2) this.hold.l = 10 + Math.floor(this.rand() * 8);
+      else this.hold.r = 10 + Math.floor(this.rand() * 8);
+    }
+    let left = false;
+    let right = false;
+    if (this.hold.l > 0) left = --this.hold.l < 14;
+    if (this.hold.r > 0) right = --this.hold.r < 14;
+    return { left, right, nudge: this.rand() < 0.002 };
+  }
+}
+
+function play(s: GameSession, seconds: number, rand: () => number): { maxRoom: number; bounds: boolean } {
+  const bot = new Bot(rand);
+  let maxRoom = 0;
+  let bounds = true;
+  for (let i = 0; i < seconds / STEP && s.status === 'playing'; i++) {
+    s.update(STEP, bot.input(s));
+    const b = s.ball;
+    if (!Number.isFinite(b.x) || b.x < 10 || b.x > ROOM_W - 10) bounds = false;
+    maxRoom = Math.max(maxRoom, s.currentRoom);
+  }
+  return { maxRoom, bounds };
+}
+
+describe('simulation de partie', () => {
+  let restore: () => void;
+  beforeEach(() => {
+    const rand = seeded(42);
+    const spy = vi.spyOn(Math, 'random').mockImplementation(rand);
+    restore = () => spy.mockRestore();
+  });
+  afterEach(() => restore());
+
+  test('le niveau 1 se termine : sous-zones gravies, aucune bille ne traverse les murs', () => {
+    let completed = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const s = new GameSession(level1());
+      const { maxRoom, bounds } = play(s, 400, seeded(seed));
+      expect(bounds).toBe(true);
+      expect(s.escapes).toBe(0);
+      expect(maxRoom).toBeGreaterThanOrEqual(3);
+      if (s.status === 'complete') {
+        completed++;
+        expect(s.completion!.total).toBeGreaterThan(s.run.score - 1);
+        expect(s.result().levelId).toBe('aztec-1');
+      }
+    }
+    expect(completed).toBeGreaterThan(0);
+  });
+
+  test('checkpoint : entrer en section 2 enregistre le checkpoint, la reprise garde les boulets', () => {
+    const s = new GameSession(level1());
+    s.runtime.puzzles.get('p-soleils')!.forceSolve();
+    const cage = s.runtime.entities.find((e): e is Cage => e instanceof Cage && e.bouletId === 'b1')!;
+    cage.hp = 1;
+    // Lance la bille sur la cage, puis vers la sortie droite.
+    const b = s.ball;
+    b.frozen = false;
+    s.spawnTimer = 0;
+    b.x = cage.x + 40;
+    b.y = cage.y;
+    b.vx = -600;
+    b.vy = 0;
+    for (let i = 0; i < 30; i++) s.update(STEP, { left: false, right: false, nudge: false });
+    expect(s.run.freed.has('b1')).toBe(true);
+    b.x = 360;
+    b.y = 200;
+    b.vx = 0;
+    b.vy = -1100;
+    for (let i = 0; i < 240 && s.currentSection === 0; i++) s.update(STEP, { left: false, right: false, nudge: false });
+    expect(s.currentSection).toBe(1);
+    expect(s.checkpoint.section).toBe(1);
+
+    // Jauge vide → reprise au checkpoint.
+    s.run.life = 1;
+    s.ball.x = 200;
+    s.ball.y = s.runtime.rooms[1]!.originY + 690;
+    s.ball.frozen = false;
+    s.update(STEP, { left: false, right: false, nudge: false });
+    expect(s.status).toBe('dead');
+    const before = s.checkpoint.run.score;
+    s.continueFromCheckpoint();
+    expect(s.status).toBe('playing');
+    expect(s.currentSection).toBe(1);
+    expect(s.run.score).toBe(Math.round(before * 0.85));
+    expect(s.run.freed.has('b1')).toBe(true);
+    expect(s.runtime.entities.some((e) => e instanceof Cage && e.bouletId === 'b1')).toBe(false);
+    expect(s.runtime.isSolved('p-soleils')).toBe(true);
+  });
+
+  test('le boss vaincu libère un chevalier et ouvre le portail', () => {
+    const s = new GameSession(level5Boss(), undefined, null);
+    const { bounds } = play(s, 600, seeded(7));
+    expect(bounds).toBe(true);
+    expect(s.escapes).toBe(0);
+    expect(s.status).toBe('complete');
+    expect(s.result().knightsFreed).toEqual(['brise-roc']);
+    expect(s.result().boulets).toBe(1);
+  });
+});
