@@ -71,7 +71,13 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 
 **Boulets uniques** : chaque boulet captif a son nom, sa silhouette (ronde, haute, large, petite), son pelage, son regard et une tenue du thème de son monde : coiffe de plumes, capuche de jaguar, couronne solaire ou poncho pour les Aztèques, et plus tard némès, capuche de ménestrel, haut-de-forme ou visière. Le catalogue vit dans `src/data/boulets.ts`. Les niveaux à venir reçoivent une apparence générée, propre à leur monde. Ceux qui n'ont pas encore été libérés apparaissent **en silhouette** dans le menu, la fiche du niveau, le HUD et l'écran de fin.
 
-**Menu** : une seule page qui défile verticalement, tous les mondes l'un sous l'autre. Elle se place d'elle-même sur le prochain niveau à jouer.
+**Menu** : deux écrans.
+- **Les ères** : une carte illustrée par ère (scène peinte en SVG : temple et soleil aztèques, pyramides, citadelle, cité vapeur, ville néon). Une ère verrouillée est en gris et affiche ses conditions d'ouverture, cochées au fur et à mesure.
+- **Le menu d'une ère** : bandeau illustré, jauge des boulets secourus avec le seuil de l'ère suivante, état du boss, puis la liste des niveaux. Il se place de lui-même sur le prochain niveau à jouer ; après une partie, on y revient directement.
+
+Toute l'interface (fonds, boutons, fiches, pause, célébration) prend la palette et la frise de l'ère en cours (`src/ui/eras.ts`, variables CSS).
+
+**Déblocage** : la première ère est ouverte. Chaque ère suivante exige, dans l'ère précédente, **le boss vaincu** et **au moins la moitié de ses boulets secourus** (9 sur 17 pour les Ruines Aztèques). Dans une ère, chaque niveau ouvre le suivant ; le boss exige tous les niveaux de son ère.
 
 **Identité visuelle** : dalles sculptées, pierres du soleil et méandres aztèques peints dans chaque salle, lianes, torches, jungle en parallaxe, une ambiance colorée par section (aube, jungle, crépuscule, brasier, lagune), têtes de Tlaloc en bumpers, flippers de jade, police *Lilita One*.
 
@@ -117,7 +123,7 @@ src/
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or)
 │   └── hud.ts         score, multiplicateur et timer, boulets disponibles, boulets X/Y, chrono, bannières, SECOUSSE / RELANCER
-├── ui/              écrans DOM : sélection des niveaux, fiche (mode et chevalier), pause, plus de boulets, temps écoulé, célébration
+├── ui/              écrans DOM : ères, menu d'une ère, fiche (mode et chevalier), pause, plus de boulets, temps écoulé, célébration ; eras.ts : identité visuelle de chaque ère
 ├── audio/synth.ts   effets sonores synthétisés (Web Audio)
 ├── input/input.ts   tactile multi-pointeurs et clavier
 └── main.ts          machine à états de l’application et boucle d’animation

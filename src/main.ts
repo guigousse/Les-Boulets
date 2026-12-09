@@ -94,22 +94,26 @@ const menuActions = {
     progress.setMuted(!progress.data.muted);
     synth.muted = progress.data.muted;
   },
+  isWorldUnlocked: (id: string) => dev || progress.isWorldUnlocked(id),
   isUnlocked: (id: string) => dev || progress.isUnlocked(id),
   isChronoUnlocked: (id: string) => dev || progress.isChronoUnlocked(id),
 };
 
+/** Menu : l'écran des ères, ou directement l'ère qu'on vient de jouer. */
 function showMenu(): void {
   mode = 'menu';
   session = null;
   input.enabled = false;
   input.clear();
-  screens.levelSelect(menuActions);
+  if (current) screens.era(current.world, menuActions);
+  else screens.home(menuActions);
 }
 
 function start(level: LevelEntry, world: WorldDef, gameMode: GameMode = 'classic'): void {
   if (!level.load) return;
   synth.unlock();
   current = { level, world, mode: gameMode };
+  screens.setEra(world.id);
   renderer.setTheme(world.theme);
   renderer.reset();
   session = new GameSession(level.load(), sink, { knightId: progress.data.activeKnight, mode: gameMode });

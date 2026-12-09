@@ -2,7 +2,20 @@
  * Progression persistante : records par niveau, chevaliers débloqués,
  * chevalier actif, son. Stockage injecté (localStorage en jeu, mémoire en test).
  */
-import { playableOrder } from '../data/worlds';
+import { bossOf, bouletIdsOf, rescueQuota, WORLDS } from '../data/worlds';
+import type { WorldDef } from '../data/types';
+
+/** Avancement d'une ère : boulets secourus, boss vaincu, conditions pour la suivante. */
+export interface WorldStatus {
+  unlocked: boolean;
+  freed: number;
+  total: number;
+  /** Boulets à secourir pour ouvrir l'ère suivante. */
+  quota: number;
+  bossBeaten: boolean;
+  levelsDone: number;
+  levelsPlayable: number;
+}
 
 export interface KVStorage {
   getItem(key: string): string | null;
@@ -231,18 +244,58 @@ export class Progress {
     this.save();
   }
 
-  /** Le premier niveau jouable est ouvert ; chacun ouvre le suivant une fois terminé. */
-  isUnlocked(levelId: string, order: string[] = playableOrder()): boolean {
-    const i = order.indexOf(levelId);
+  /** Avancement d'une ère. */
+  worldStatus(world: WorldDef, worlds: WorldDef[] = WORLDS): WorldStatus {
+    let freed = 0;
+    let total = 0;
+    let levelsDone = 0;
+    let levelsPlayable = 0;
+    for (const l of world.levels) {
+      const ids = bouletIdsOf(l);
+      const got = this.freedBoulets(l.id);
+      total += ids.length;
+      freed += ids.filter((id) => got.has(id)).length;
+      if (l.load) levelsPlayable++;
+      if (this.data.levels[l.id]?.completed) levelsDone++;
+    }
+    const boss = bossOf(world);
+    return {
+      unlocked: this.isWorldUnlocked(world.id, worlds),
+      freed,
+      total,
+      quota: rescueQuota(world),
+      bossBeaten: !!boss && !!this.data.levels[boss.id]?.completed,
+      levelsDone,
+      levelsPlayable,
+    };
+  }
+
+  /**
+   * La première ère est ouverte. Chaque ère suivante exige, dans l'ère
+   * précédente : le boss vaincu et au moins la moitié des boulets secourus.
+   */
+  isWorldUnlocked(worldId: string, worlds: WorldDef[] = WORLDS): boolean {
+    const i = worlds.findIndex((w) => w.id === worldId);
     if (i < 0) return false;
     if (i === 0) return true;
-    const prevId = order[i - 1];
-    if (!prevId || !this.data.levels[prevId]?.completed) return false;
-    // Un boss (5e niveau d'un monde) exige tous les niveaux précédents de son monde.
-    if (levelId.endsWith('-5')) {
-      const world = levelId.split('-')[0];
-      return order.slice(0, i).filter((id) => id.startsWith(`${world}-`)).every((id) => this.data.levels[id]?.completed);
-    }
-    return true;
+    const prev = worlds[i - 1]!;
+    if (!this.isWorldUnlocked(prev.id, worlds)) return false;
+    const st = this.worldStatus(prev, worlds);
+    return st.bossBeaten && st.freed >= st.quota;
+  }
+
+  /**
+   * Dans une ère ouverte, le premier niveau jouable est ouvert ; chacun ouvre
+   * le suivant une fois terminé. Le boss exige tous les niveaux de son ère.
+   */
+  isUnlocked(levelId: string, worlds: WorldDef[] = WORLDS): boolean {
+    const world = worlds.find((w) => w.levels.some((l) => l.id === levelId));
+    if (!world || !this.isWorldUnlocked(world.id, worlds)) return false;
+    const playable = world.levels.filter((l) => l.load);
+    const i = playable.findIndex((l) => l.id === levelId);
+    if (i < 0) return false;
+    if (i === 0) return true;
+    if (playable[i]!.isBoss) return playable.slice(0, i).every((l) => this.data.levels[l.id]?.completed);
+    return !!this.data.levels[playable[i - 1]!.id]?.completed;
   }
 }

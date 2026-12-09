@@ -2,6 +2,7 @@ import { COMBO_PER_LEVEL, RunState, START_BALLS } from './scoring';
 import { PuzzleState } from './puzzles';
 import { emptySave, MemoryStorage, Progress } from './progress';
 import type { LevelResult } from './progress';
+import { WORLDS } from '../data/worlds';
 
 describe('combo et score', () => {
   test('le multiplicateur monte d’un cran tous les COMBO_PER_LEVEL coups', () => {
@@ -144,11 +145,40 @@ describe('progression persistante', () => {
 
   test('déblocage : les niveaux jouables s’enchaînent', () => {
     const p = new Progress(new MemoryStorage());
-    const order = ['aztec-1', 'aztec-5'];
-    expect(p.isUnlocked('aztec-1', order)).toBe(true);
-    expect(p.isUnlocked('aztec-5', order)).toBe(false);
+    expect(p.isUnlocked('aztec-1')).toBe(true);
+    expect(p.isUnlocked('aztec-2')).toBe(false);
     p.submit(result());
-    expect(p.isUnlocked('aztec-5', order)).toBe(true);
+    expect(p.isUnlocked('aztec-2')).toBe(true);
+    expect(p.isUnlocked('egypt-1')).toBe(false);
+  });
+
+  test('ère suivante : boss de l’ère vaincu ET au moins la moitié de ses boulets secourus', () => {
+    const p = new Progress(new MemoryStorage());
+    const aztec = WORLDS[0]!;
+    const st = p.worldStatus(aztec);
+    expect(st.unlocked).toBe(true);
+    expect(st.total).toBe(17);
+    expect(st.quota).toBe(9);
+    expect(p.isWorldUnlocked('egypt')).toBe(false);
+    // Boss vaincu, mais trop peu de boulets.
+    p.submit(result({ levelId: 'aztec-5', freedIds: ['kb1'] }));
+    expect(p.worldStatus(aztec).bossBeaten).toBe(true);
+    expect(p.isWorldUnlocked('egypt')).toBe(false);
+    p.submit(result({ levelId: 'aztec-1', freedIds: ['b1', 'b2', 'b3', 'b4'] }));
+    p.submit(result({ levelId: 'aztec-2', freedIds: ['b1', 'b2', 'b3'] }));
+    expect(p.worldStatus(aztec).freed).toBe(8);
+    expect(p.isWorldUnlocked('egypt')).toBe(false);
+    p.submit(result({ levelId: 'aztec-3', freedIds: ['b1'] }));
+    expect(p.isWorldUnlocked('egypt')).toBe(true);
+    // L'ère d'après dépend à son tour de l'Égypte.
+    expect(p.isWorldUnlocked('medieval')).toBe(false);
+  });
+
+  test('ère suivante : assez de boulets ne suffit pas sans le boss', () => {
+    const p = new Progress(new MemoryStorage());
+    for (const id of ['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4']) p.submit(result({ levelId: id, freedIds: ['b1', 'b2', 'b3', 'b4'] }));
+    expect(p.worldStatus(WORLDS[0]!).freed).toBe(16);
+    expect(p.isWorldUnlocked('egypt')).toBe(false);
   });
 
   test('fusion de sauvegardes : on garde le meilleur des deux appareils', () => {
@@ -180,12 +210,12 @@ describe('progression persistante', () => {
   test('le boss ne s’ouvre qu’après tous les niveaux de son monde', () => {
     const p = new Progress(new MemoryStorage());
     const order = ['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5'];
-    expect(p.isUnlocked('aztec-2', order)).toBe(false);
+    expect(p.isUnlocked('aztec-2')).toBe(false);
     for (const id of order.slice(0, 3)) p.submit(result({ levelId: id }));
-    expect(p.isUnlocked('aztec-4', order)).toBe(true);
-    expect(p.isUnlocked('aztec-5', order)).toBe(false);
+    expect(p.isUnlocked('aztec-4')).toBe(true);
+    expect(p.isUnlocked('aztec-5')).toBe(false);
     p.submit(result({ levelId: 'aztec-4' }));
-    expect(p.isUnlocked('aztec-5', order)).toBe(true);
+    expect(p.isUnlocked('aztec-5')).toBe(true);
   });
 
   test('un chevalier libéré est débloqué pour de bon et devient actif', () => {

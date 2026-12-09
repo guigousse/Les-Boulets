@@ -8,6 +8,7 @@ import { level2 } from './aztec/level2';
 import { level3 } from './aztec/level3';
 import { level4 } from './aztec/level4';
 import { level5Boss } from './aztec/level5-boss';
+import { levelBouletIds } from './boulets';
 import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
 
 interface Playable {
@@ -96,9 +97,34 @@ export function findLevel(id: string): { world: WorldDef; level: LevelEntry } | 
   return allLevels().find((e) => e.level.id === id);
 }
 
-/** Ordre de déblocage : seuls les niveaux jouables s'enchaînent (les niveaux en construction sont sautés). */
+/** Ordre des niveaux jouables (les niveaux en construction sont sautés). */
 export function playableOrder(): string[] {
   return allLevels()
     .filter((e) => e.level.load)
     .map((e) => e.level.id);
+}
+
+const bouletCache = new Map<string, string[]>();
+/** Boulets d'un niveau (vide pour un niveau en construction). */
+export function bouletIdsOf(level: LevelEntry): string[] {
+  let ids = bouletCache.get(level.id);
+  if (!ids) {
+    const def = level.load?.();
+    ids = def ? levelBouletIds(def) : [];
+    bouletCache.set(level.id, ids);
+  }
+  return ids;
+}
+
+/** Part des boulets d'une ère à secourir pour ouvrir la suivante. */
+export const ERA_RESCUE_SHARE = 0.5;
+
+/** Boulets à secourir dans une ère pour ouvrir la suivante (au moins la moitié). */
+export function rescueQuota(world: WorldDef): number {
+  const total = world.levels.reduce((n, l) => n + bouletIdsOf(l).length, 0);
+  return Math.ceil(total * ERA_RESCUE_SHARE);
+}
+
+export function bossOf(world: WorldDef): LevelEntry | undefined {
+  return world.levels.find((l) => l.isBoss);
 }
