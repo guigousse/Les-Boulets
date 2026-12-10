@@ -102,6 +102,11 @@ Toute l'interface (fonds, boutons, fiches, pause, célébration) prend la palett
 - **Modes de jeu** (choisis dans la fiche du niveau) :
   - **Classique** : le niveau à son rythme.
   - **Chrono** (ouvert une fois le niveau terminé) : atteindre le portail avant la fin du temps imparti (le temps « par » du niveau, ou `chronoTime`). Chaque boulet libéré rend 10 s. Meilleur temps enregistré à part. `?mode=chrono` le lance directement avec `?level=`.
+- **Anti-blocage** : le boulet ne doit jamais rester coincé au point que seule la secousse le sauve.
+  - À la sortie du couloir d'entrée, il est dévié vers l'intérieur de la salle : un obstacle plat au-dessus (planche, porte de sable, mur) ne le renvoie plus dans le couloir, qui le relançait en boucle. Si la sortie du plafond est juste au-dessus et ouverte, il file tout droit, sauf s'il est déjà retombé (passage barré).
+  - Un boulet qui fait le yo-yo ou tourne dans un mouchoir de poche pendant 4 s, loin des flippers, reçoit une pichenette « HOP ! » vers le centre.
+  - Le bout aval d'un courant horizontal lâche le boulet au lieu de le plaquer contre le mur ; un miroir désarmé contre lequel le boulet s'immobilise se réarme.
+  - Test `src/game/softlock.test.ts` : dans chaque salle de chaque niveau, le boulet lâché à des dizaines d'endroits finit toujours par redescendre, et le couloir d'entrée ne le relance jamais en boucle.
 - **Fin de niveau** : bonus de temps, bonus boulets et bonus **Perfect** (tous les boulets libérés, aucune bille perdue). Les records sont enregistrés dans `localStorage` : meilleur score, meilleur temps, boulets `X / Y`, badge Perfect.
 - **Chevaliers boulets** : on choisit un compagnon actif avant chaque niveau.
   - Brise-Roc : dégâts ×3 sur les cages, les parois et les boucliers.

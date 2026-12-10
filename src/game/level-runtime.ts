@@ -69,6 +69,8 @@ export interface Updraft {
   zone: Zone;
   room: number;
   gate: ExitGate | null;
+  /** Couloir d'entrée (côté) ; null pour l'aspiration d'une sortie au plafond. */
+  lane: Side | null;
 }
 
 export interface Current {
@@ -211,8 +213,8 @@ export class LevelRuntime {
       this.flipperRoom.set(fl, i);
     }
     const toWorld = (z: Zone): Zone => ({ ...z, y0: z.y0 + oy, y1: z.y1 + oy });
-    if (room.shell.exitUpdraft) this.updrafts.push({ zone: toWorld(room.shell.exitUpdraft), room: i, gate });
-    if (room.shell.laneUpdraft) this.updrafts.push({ zone: toWorld(room.shell.laneUpdraft), room: i, gate: null });
+    if (room.shell.exitUpdraft) this.updrafts.push({ zone: toWorld(room.shell.exitUpdraft), room: i, gate, lane: null });
+    if (room.shell.laneUpdraft) this.updrafts.push({ zone: toWorld(room.shell.laneUpdraft), room: i, gate: null, lane: room.entry ?? null });
     for (const el of room.def.elements) this.buildElement(room, el, freed);
   }
 

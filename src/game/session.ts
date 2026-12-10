@@ -3,7 +3,7 @@
  * sections/checkpoints, vidange, fin de niveau. Indépendante du rendu : les
  * effets passent par `FxSink` (particules, son), no-op en test.
  */
-import { DRAIN_Y, HOLE_X0, HOLE_X1, ROOM_H, ROOM_W } from '../data/geometry';
+import { DRAIN_Y, HOLE_X0, HOLE_X1, LANE_TOP, ROOM_H, ROOM_W } from '../data/geometry';
 import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
@@ -11,6 +11,7 @@ import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
 import { Cage, Jammer, Mirror, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex } from './entities';
 import type { AnyEntity } from './entities';
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
+import type { Updraft } from './level-runtime';
 import { RunState } from './scoring';
 import type { HitOptions, RunSnapshot } from './scoring';
 import type { LevelResult } from './progress';
@@ -44,6 +45,13 @@ export function chronoLimit(def: LevelDef): number {
 const VORTEX_SPIN = 0.6;
 /** Vitesse de rotation de la flèche de visée autour du tourbillon (rad/s). */
 export const VORTEX_AIM_SPEED = 2.6;
+/** Vitesse latérale donnée au boulet qui sort du couloir d'entrée (px/s). */
+const LANE_KICK = 330;
+/** Anti-boucle : fenêtre d'observation et pas d'échantillonnage (s). */
+const LOOP_WINDOW = 4;
+const LOOP_SAMPLE = 0.25;
+/** Longueur du bout aval d'un courant horizontal où il lâche le boulet. */
+const CURRENT_RELEASE = 30;
 
 /** Un rayon de Râ : sa ligne brisée et l'œil qu'il touche éventuellement. */
 export interface Beam {
@@ -125,6 +133,14 @@ export class GameSession {
   /** Rayons de Râ du pas courant (pour le rendu). */
   beams: Beam[] = [];
   private inSand = false;
+  /** Sorties récentes du couloir d'entrée (anti-boucle). */
+  private laneExits: number[] = [];
+  private lastLaneExit = -1;
+  private loopTrail: { x: number; y: number }[] = [];
+  private loopClock = 0;
+  /** Nombre de pichenettes anti-boucle données (tests). */
+  loopKicks = 0;
+  private mirrorRest = 0;
   currentRoom = 0;
   checkpoint: Checkpoint;
   readonly popups: Popup[] = [];
@@ -347,7 +363,7 @@ export class GameSession {
     const w = rt.world;
     const b = w.ball;
     this.mirrorBlur = Math.max(0, this.mirrorBlur - dt);
-    this.rearmMirrors();
+    this.rearmMirrors(dt);
 
     for (const f of w.flippers) {
       const pressed = f.side === 'left' ? input.left : input.right;
@@ -416,6 +432,7 @@ export class GameSession {
     if (this.status !== 'playing') return;
     this.checkDrain();
     this.checkStuck(dt);
+    this.checkLoop(dt);
   }
 
   // ————————————————————————————————————— Égypte
@@ -557,11 +574,16 @@ export class GameSession {
   }
 
   /** Un miroir désarmé se réarme dès que le boulet a quitté son disque. */
-  private rearmMirrors(): void {
+  private rearmMirrors(dt: number): void {
     const b = this.ball;
     const reach = MIRROR_RADIUS + BALL_RADIUS + 2;
+    // Un boulet immobilisé contre un miroir désarmé (fond de niche) finirait
+    // coincé : au bout d'un instant, le miroir se réarme et l'emporte.
+    const slow = !b.frozen && Math.hypot(b.vx, b.vy) < 80;
+    this.mirrorRest = slow ? this.mirrorRest + dt : 0;
     for (const e of this.runtime.entities) {
-      if (e instanceof Mirror && !e.armed && Math.hypot(b.x - e.x, b.y - e.y) > reach) e.armed = true;
+      if (!(e instanceof Mirror) || e.armed) continue;
+      if (Math.hypot(b.x - e.x, b.y - e.y) > reach || this.mirrorRest > 0.6) e.armed = true;
     }
   }
 
@@ -623,6 +645,37 @@ export class GameSession {
     return false;
   }
 
+  /**
+   * Sortie du couloir d'entrée : le boulet est dévié vers l'intérieur de la
+   * salle. Sans cela, un obstacle plat au-dessus du couloir (planche, porte,
+   * mur) le renvoie tout droit dans le couloir, qui le relance : boucle sans fin.
+   * Exception : la sortie du plafond est juste au-dessus et ouverte, le boulet
+   * file alors tout droit (sauf s'il retombe : le passage est barré).
+   */
+  private deflectLaneExit(u: Updraft): void {
+    const rt = this.runtime;
+    const b = rt.world.ball;
+    const room = rt.rooms[u.room]!;
+    const ly = b.y - room.originY;
+    if (ly > LANE_TOP + 14 || b.vy > -100) return;
+    const now = this.run.time;
+    if (now - this.lastLaneExit > 0.4) {
+      this.laneExits = this.laneExits.filter((t) => now - t < 8);
+      this.laneExits.push(now);
+      this.lastLaneExit = now;
+    }
+    // Sortie ouverte juste au-dessus : tout droit, sauf si le boulet est déjà
+    // retombé dans le couloir (quelque chose barre le passage, ex. une porte).
+    const straightUp = rt.updrafts.some(
+      (o) => o.room === u.room && !o.lane && rt.updraftActive(o) && b.x >= o.zone.x0 && b.x <= o.zone.x1,
+    );
+    if (straightUp && this.laneExits.length < 2) return;
+    // Si le boulet revient malgré tout dans le couloir, on le pousse plus fort.
+    const kick = this.laneExits.length >= 3 ? LANE_KICK * 1.8 : LANE_KICK;
+    const inward = u.lane === 'left' ? 1 : -1;
+    if (b.vx * inward < kick) b.vx = inward * kick;
+  }
+
   private applyFields(dt: number): void {
     const rt = this.runtime;
     const b = rt.world.ball;
@@ -633,6 +686,7 @@ export class GameSession {
       if (!rt.updraftActive(u) || b.vy > 60) continue;
       rt.world.extraAy -= 2700;
       rt.world.extraAx += (z.cx - b.x) * 60 - b.vx * 8;
+      if (u.lane) this.deflectLaneExit(u);
     }
     // Courants d'eau : poussée, flottaison et freinage.
     let wet = false;
@@ -640,6 +694,10 @@ export class GameSession {
       if (b.x < c.x0 || b.x > c.x1 || b.y < c.y0 || b.y > c.y1) continue;
       const dir = rt.currentDir(c);
       if (dir === 'off') continue;
+      // Bout aval d'un courant horizontal : il lâche le boulet, qui retombe,
+      // au lieu de le plaquer sans fin contre le mur.
+      if (dir === 'left' && b.x < c.x0 + CURRENT_RELEASE) continue;
+      if (dir === 'right' && b.x > c.x1 - CURRENT_RELEASE) continue;
       wet = true;
       const w = rt.world;
       const horizontal = dir === 'left' || dir === 'right';
@@ -757,6 +815,51 @@ export class GameSession {
     if (escaped || inDrain) this.drain();
   }
 
+  /**
+   * Anti-boucle : un boulet qui fait le yo-yo (rebonds verticaux sans fin sur
+   * un bumper, couloir qui le relance contre un plafond, fontaine qui le tient
+   * en l'air…) ou qui tourne dans un mouchoir de poche pendant LOOP_WINDOW
+   * secondes, loin des flippers, reçoit une pichenette latérale vers le centre.
+   */
+  private checkLoop(dt: number): void {
+    const b = this.ball;
+    const room = this.runtime.rooms[this.currentRoom]!;
+    if (b.frozen || this.spinning || b.y - room.originY > 520) {
+      this.loopTrail = [];
+      this.loopClock = 0;
+      return;
+    }
+    // Une aspiration vers la salle du dessus monte tout droit : c'est voulu.
+    const rt = this.runtime;
+    const lifted = rt.updrafts.some(
+      (u) => rt.updraftActive(u) && b.x >= u.zone.x0 && b.x <= u.zone.x1 && b.y >= u.zone.y0 && b.y <= u.zone.y1,
+    );
+    if (lifted) return;
+    this.loopClock += dt;
+    if (this.loopClock < LOOP_SAMPLE) return;
+    this.loopClock = 0;
+    this.loopTrail.push({ x: b.x, y: b.y });
+    if (this.loopTrail.length < LOOP_WINDOW / LOOP_SAMPLE) return;
+    if (this.loopTrail.length > LOOP_WINDOW / LOOP_SAMPLE) this.loopTrail.shift();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of this.loopTrail) {
+      x0 = Math.min(x0, p.x);
+      x1 = Math.max(x1, p.x);
+      y0 = Math.min(y0, p.y);
+      y1 = Math.max(y1, p.y);
+    }
+    const yoyo = x1 - x0 < 26;
+    const cramped = x1 - x0 < 70 && y1 - y0 < 70;
+    if (!yoyo && !cramped) return;
+    this.loopTrail = [];
+    const dir = b.x < ROOM_W / 2 ? 1 : -1;
+    b.vx = dir * (240 + Math.random() * 120);
+    b.vy = Math.min(b.vy, -150);
+    this.loopKicks++;
+    this.sink.fx('spark', b.x, b.y, 8);
+    this.popup('HOP !', b.x, b.y - 20, '#ffffff');
+  }
+
   private checkStuck(dt: number): void {
     const b = this.ball;
     if (b.frozen) return;
@@ -788,6 +891,7 @@ export class GameSession {
   /** Un nouveau boulet arrive par le canon, en bas à gauche de la salle de base. */
   private loadCannon(): void {
     this.spinning = null;
+    this.laneExits = [];
     const rt = this.runtime;
     const room = rt.rooms[rt.sections[this.currentSection]!.baseRoom]!;
     const b = this.ball;
@@ -808,6 +912,7 @@ export class GameSession {
   respawn(): void {
     this.cannon = null;
     this.spinning = null;
+    this.laneExits = [];
     const sp = this.runtime.spawnFor(this.currentSection);
     const b = this.ball;
     b.x = sp.x;
