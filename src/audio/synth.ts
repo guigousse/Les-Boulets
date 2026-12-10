@@ -201,21 +201,21 @@ export class Synth {
         this.tone(620, 0.08, 'triangle', 0.12, 420);
         this.noise(0.6, 0.14, 3200, 0.05);
         break;
-      case 'winch':
-        this.arp([300, 340, 300, 340, 380], 0.04, 'square', 0.07, 0.05);
-        this.noise(0.3, 0.15, 1400);
-        break;
       case 'forge':
         this.noise(0.5, 0.3, 400);
         this.tone(180, 0.4, 'sawtooth', 0.08, 90);
         break;
-      case 'key':
-        this.arp([1318, 1760, 2093], 0.05, 'triangle', 0.12, 0.15);
+      case 'sword':
+        // Fil de l'épée : sifflement qui monte, puis claquement.
+        this.noise(0.18, 0.2 + i * 0.25, 4200);
+        this.tone(900, 0.12, 'sawtooth', 0.05 * i, 2400);
         break;
-      case 'unlock':
-        this.tone(400, 0.06, 'square', 0.12, 260);
-        this.noise(0.1, 0.25, 2000, 0.05);
-        this.arp([784, 988, 1175, 1568], 0.06, 'triangle', 0.12, 0.2);
+      case 'bolt':
+        this.tone(220, 0.05, 'square', 0.12, 110);
+        this.noise(0.12, 0.22, 2600, 0.02);
+        break;
+      case 'burn':
+        this.noise(0.25, 0.18, 900);
         break;
       case 'armor':
         this.tone(1100, 0.1, 'square', 0.12, 700);

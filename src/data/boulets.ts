@@ -290,23 +290,23 @@ const C: Record<string, Record<string, BouletCharacter>> = {
   },
   'medieval-3': {
     b1: {
-      name: 'Frère Grimoire',
-      bio: 'Moine copiste, il a enluminé dix mille pages et une moustache.',
+      name: 'Frère Héraut',
+      bio: 'Héraut du tournoi, il annonce les chevaliers… et se trompe de nom.',
       look: { ...fur(4), shape: 'round', furStyle: 'soft', eyes: 'tiny', outfit: 'hood', accent: '#5a3e2a' },
     },
     b2: {
       name: 'Mahaut',
-      bio: 'Reine des énigmes, elle cache une clé dans chaque livre.',
+      bio: 'Reine du tournoi, elle remet la couronne de laurier au vainqueur.',
       look: { ...fur(5), shape: 'tall', furStyle: 'curly', eyes: 'round', outfit: 'crown', accent: '#4a8a6a' },
     },
     b3: {
       name: 'Plumeau',
-      bio: 'Bouffon bibliothécaire : il range les livres par couleur de chapeau.',
+      bio: 'Bouffon de la tribune, il fait rire même les chevaliers.',
       look: { ...fur(0), shape: 'small', furStyle: 'shaggy', eyes: 'big', outfit: 'jester', accent: '#3a6ad8' },
     },
     b4: {
-      name: 'Dame Encre',
-      bio: 'Elle écrit l’histoire des boulets, à la plume d’oie.',
+      name: 'Dame Écu',
+      bio: 'Écuyère, elle polit les armures jusqu’à s’y voir.',
       look: { ...fur(3), shape: 'wide', furStyle: 'soft', eyes: 'sleepy', outfit: 'hood', accent: '#2a2a5a' },
     },
   },

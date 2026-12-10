@@ -8,7 +8,7 @@ import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
-import { Cage, Coin, Guard, Jammer, KeyItem, Lock, Mirror, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex } from './entities';
+import { Cage, Coin, Crossbowman, Enemy, Guard, Jammer, Mirror, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -177,10 +177,8 @@ export class GameSession {
   /** Rayons de Râ du pas courant (pour le rendu). */
   beams: Beam[] = [];
   private inSand = false;
-  /** Chaleur de la forge (s restantes) : boulet chauffé à blanc, dégâts ×2. */
+  /** Feu de la forge, d'un brasero ou du dragon (s restantes) : dégâts ×2, ennemis brûlés. */
   heat = 0;
-  /** Clé que porte le boulet. */
-  key: KeyItem | null = null;
   /** Sorties récentes du couloir d'entrée (anti-boucle). */
   private laneExits: number[] = [];
   private lastLaneExit = -1;
@@ -262,7 +260,6 @@ export class GameSession {
     this.runtime = new LevelRuntime(this.def, { startSection: section, freed, taken: this.run.coinIds, lives: this.collected });
     this.currentSection = section;
     this.currentRoom = this.runtime.sections[section]?.baseRoom ?? 0;
-    this.key = null;
     this.heat = 0;
   }
 
@@ -348,24 +345,14 @@ export class GameSession {
       ballPos: () => this.ball,
       damage: () => (this.knightPower === 'breaker' ? 3 : 1) * fireDamage(this.run.multiplier) * (this.heat > 0 ? 2 : 1),
       popup: (text, x, y, color) => this.popup(text, x, y, color),
-      isHot: () => this.heat > 0,
-      heldKey: () => this.key?.id ?? null,
-      takeKey: (k) => {
-        this.key = k;
-        k.kill();
-        this.sink.sfx('key', 1);
-        this.sink.fx('gold', k.x, k.y, 12);
-        this.popup('CLÉ !', k.x, k.y - 26, '#ffd45c');
-        this.hooks.score(300, k.x, k.y - 44);
-      },
-      useKey: (lock) => {
-        this.key = null;
-        this.sink.sfx('unlock', 1);
-        this.sink.fx('gold', lock.x, lock.y, 20);
-        this.shake = Math.min(14, this.shake + 4);
-        this.hitstop = Math.max(this.hitstop, 0.08);
-        this.popup('OUVERT !', lock.x, lock.y - 30, '#7dff8a');
-        this.onTarget(lock.id);
+      isHot: () => this.isHot(),
+      heatBall: () => this.heatBall(),
+      enemyDamage: () => (this.knightPower === 'breaker' ? 2 : 1) * this.run.multiplier * (this.isHot() ? 2 : 1),
+      pushBall: (vx, vy) => {
+        const b = this.ball;
+        if (b.frozen) return;
+        b.vx = vx;
+        b.vy = vy;
       },
     };
   }
@@ -417,7 +404,8 @@ export class GameSession {
       if (!p.owns(id)) continue;
       const ev = p.hit(id);
       const target = this.runtime.entities.find(
-        (e): e is Target | SunGlyph | Lock | Guard => (e instanceof Target || e instanceof SunGlyph || e instanceof Lock || e instanceof Guard) && e.id === id,
+        (e): e is Target | SunGlyph | Guard | Swordsman | Crossbowman =>
+          (e instanceof Target || e instanceof SunGlyph || e instanceof Enemy) && e.id === id,
       );
       const x = target?.x ?? 200;
       const y = target?.y ?? 0;
@@ -566,7 +554,7 @@ export class GameSession {
         this.sink.sfx('tick', 1 - p.remaining / Math.max(0.01, p.window));
       }
     }
-    for (const e of rt.entities) if (e instanceof Target || e instanceof SunGlyph || e instanceof Lock) e.lit = this.targetLit(e.id);
+    for (const e of rt.entities) if (e instanceof Target || e instanceof SunGlyph) e.lit = this.targetLit(e.id);
 
     if (this.run.tick(dt)) this.sink.sfx('comboLost', 1);
 
@@ -872,17 +860,10 @@ export class GameSession {
       w.extraAx -= b.vx * 8;
       w.extraAy -= b.vy * 8;
     }
-    // Forge : le boulet qui la traverse est chauffé à blanc.
+    // Forge : le boulet qui la traverse prend feu.
     for (const f of rt.forges) {
       if (b.x < f.x0 || b.x > f.x1 || b.y < f.y0 || b.y > f.y1) continue;
-      if (this.heat < HEAT_TIME - 0.5) {
-        if (this.heat <= 0) {
-          this.sink.sfx('forge', 1);
-          this.popup('CHAUFFÉ À BLANC !', b.x, b.y - 36, '#ffb050');
-        }
-        this.sink.fx('ember', b.x, b.y, 10);
-      }
-      this.heat = HEAT_TIME;
+      this.heatBall();
     }
     if (sand && !this.inSand) {
       this.sink.sfx('sand', Math.min(1, Math.hypot(b.vx, b.vy) / 1200));
@@ -1092,7 +1073,6 @@ export class GameSession {
   }
 
   private drain(): void {
-    this.dropKey();
     this.heat = 0;
     const dead = this.run.drain();
     this.sink.sfx('drain', 1);
@@ -1177,10 +1157,22 @@ export class GameSession {
   }
 
   /** Boulet perdu avec une clé : elle retourne à sa place. */
-  private dropKey(): void {
-    if (!this.key) return;
-    this.key.restore();
-    this.key = null;
+  /** Le boulet est en feu : forge, brasero, souffle du dragon, ou combo en feu. */
+  isHot(): boolean {
+    return this.heat > 0 || fireLevel(this.run.multiplier) > 0;
+  }
+
+  /** Met le boulet en feu pour HEAT_TIME secondes. */
+  heatBall(): void {
+    const b = this.ball;
+    if (this.heat < HEAT_TIME - 0.5) {
+      if (this.heat <= 0) {
+        this.sink.sfx('forge', 1);
+        this.popup('EN FEU !', b.x, b.y - 36, '#ffb050');
+      }
+      this.sink.fx('ember', b.x, b.y, 10);
+    }
+    this.heat = HEAT_TIME;
   }
 
   respawn(): void {

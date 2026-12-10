@@ -666,14 +666,11 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
       g.closePath();
       g.stroke();
       break;
-    case 'bridge':
-      g.moveTo(-7, 6);
-      g.lineTo(-7, -2);
-      g.lineTo(7, -7);
-      g.moveTo(-7, 6);
-      g.lineTo(7, 6);
-      g.moveTo(-3, -1);
-      g.lineTo(-3, 6);
+    case 'sword':
+      g.moveTo(-6, 7);
+      g.lineTo(6, -7);
+      g.moveTo(-6, 1);
+      g.lineTo(0, 7);
       g.stroke();
       break;
     case 'fire':
@@ -686,12 +683,15 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
       g.closePath();
       g.fill();
       break;
-    case 'key':
-      g.arc(-3.5, -3.5, 3.5, 0, TAU);
-      g.moveTo(-1, -1);
-      g.lineTo(7, 7);
-      g.moveTo(4, 4);
-      g.lineTo(6.5, 1.5);
+    case 'bow':
+      g.arc(-4, 0, 9, -1.2, 1.2);
+      g.moveTo(-0.5, -8.4);
+      g.lineTo(-0.5, 8.4);
+      g.moveTo(-6, 0);
+      g.lineTo(8, 0);
+      g.moveTo(5, -3);
+      g.lineTo(8, 0);
+      g.lineTo(5, 3);
       g.stroke();
       break;
     case 'guard':

@@ -2,16 +2,16 @@ import type { LevelDef } from '../types';
 
 /**
  * Ère 3 — Niveau 1 : « Les Remparts ».
- * Nouvelle mécanique : le TREUIL et le PONT-LEVIS. Un coup de boulet sur le
- * treuil abaisse les ponts-levis qui portent son nom, le temps que la chaîne se
- * déroule. Relevés, ils arrêtent le boulet qui monte mais le laissent toujours
- * retomber : on n'est jamais enfermé.
+ * Nouvelle mécanique : les SOLDATS. Ils ont des points de vie, patrouillent et
+ * renvoient le boulet. Chaque coup retire autant de PV que le multiplicateur
+ * de combo : faire monter le combo sur les bumpers avant d'attaquer, c'est
+ * frapper plus fort. Un soldat renversé compte pour l'énigme.
  *
- *   1   Le Chemin de Ronde    le treuil ouvre la tour du boulet captif
- *   2   La Barbacane           deux treuils, deux tours
- *   3A  Escalier de la tour ┐
- *   3B  Sommet de la tour   ┘  ascension : le pont-levis garde la cloche
- *   4   La Porte du Château    3 cloches en 22 s, dont une dans une tour → portail
+ *   1   Le Chemin de Ronde    un soldat à renverser
+ *   2   La Barbacane          deux soldats, des bumpers pour monter le combo
+ *   3A  La Tour de Guet   ┐
+ *   3B  Le Sommet         ┘   ascension : deux rondes croisées
+ *   4   La Cour d'Honneur     trois soldats dont un capitaine → portail
  */
 export function medieval1(): LevelDef {
   return {
@@ -24,22 +24,19 @@ export function medieval1(): LevelDef {
         name: 'Le Chemin de Ronde',
         kind: 'puzzle',
         ambience: 'rampart',
-        puzzles: [{ id: 'p-ronde', kind: 'all', targets: ['cl-1'] }],
+        puzzles: [{ id: 'p-ronde', kind: 'all', targets: ['soldat-1'] }],
         rooms: [
           {
             id: '1',
             label: '1',
             exit: { side: 'right', requires: 'p-ronde' },
-            spawn: { x: 250, y: 240 },
+            spawn: { x: 200, y: 320 },
             elements: [
-              { type: 'wall', points: [172, 20, 172, 200] },
-              { type: 'drawbridge', id: 'treuil', x: 22, y: 200, len: 148, a: 0, b: 90 },
-              { type: 'cage', bouletId: 'b1', x: 80, y: 120, hp: 2 },
-              { type: 'target', id: 'cl-1', x: 130, y: 60, variant: 'bell' },
-              { type: 'winch', id: 'treuil', x: 280, y: 330, time: 7 },
-              { type: 'bumper', x: 265, y: 160, r: 20 },
-              { type: 'bumper', x: 170, y: 320, r: 18 },
-              { type: 'hint', x: 200, y: 460, text: 'Le treuil abaisse le pont', icon: 'bridge' },
+              { type: 'guard', id: 'soldat-1', x: 200, y: 180, dx: 110, period: 5, hp: 3 },
+              { type: 'cage', bouletId: 'b1', x: 80, y: 80, hp: 2 },
+              { type: 'bumper', x: 110, y: 300, r: 18 },
+              { type: 'bumper', x: 290, y: 300, r: 18 },
+              { type: 'hint', x: 200, y: 460, text: 'Renverse le soldat', icon: 'guard' },
             ],
           },
         ],
@@ -50,25 +47,21 @@ export function medieval1(): LevelDef {
         kind: 'puzzle',
         ambience: 'rampart',
         checkpoint: true,
-        puzzles: [{ id: 'p-barbacane', kind: 'all', targets: ['cl-2'] }],
+        puzzles: [{ id: 'p-barbacane', kind: 'all', targets: ['soldat-2a', 'soldat-2b'] }],
         rooms: [
           {
             id: '2',
             label: '2',
             exit: { side: 'left', requires: 'p-barbacane' },
-            spawn: { x: 200, y: 240 },
+            spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'wall', points: [110, 20, 110, 190] },
-              { type: 'drawbridge', id: 'pont-g', x: 22, y: 190, len: 86, a: 0, b: 90 },
-              { type: 'wall', points: [290, 20, 290, 190] },
-              { type: 'drawbridge', id: 'pont-d', x: 378, y: 190, len: 86, a: 180, b: 90 },
-              { type: 'cage', bouletId: 'b2', x: 64, y: 110, hp: 2 },
-              { type: 'target', id: 'cl-2', x: 336, y: 80, variant: 'bell' },
-              { type: 'winch', id: 'pont-g', x: 290, y: 330, time: 7 },
-              { type: 'winch', id: 'pont-d', x: 110, y: 330, time: 8 },
-              { type: 'bumper', x: 200, y: 140, r: 20 },
-              { type: 'bumper', x: 200, y: 260, r: 16 },
-              { type: 'hint', x: 200, y: 460, text: 'Chaque treuil, son pont', icon: 'bridge' },
+              { type: 'guard', id: 'soldat-2a', x: 200, y: 110, dx: 120, period: 6, hp: 4 },
+              { type: 'guard', id: 'soldat-2b', x: 200, y: 250, dx: 100, period: 4.5, hp: 4 },
+              { type: 'bumper', x: 90, y: 340, r: 18 },
+              { type: 'bumper', x: 310, y: 340, r: 18 },
+              { type: 'bumper', x: 200, y: 400, r: 16 },
+              { type: 'cage', bouletId: 'b2', x: 330, y: 180, hp: 2 },
+              { type: 'hint', x: 200, y: 470, text: 'Le combo frappe plus fort', icon: 'target' },
             ],
           },
         ],
@@ -79,21 +72,19 @@ export function medieval1(): LevelDef {
         kind: 'ascent',
         ambience: 'rampart',
         checkpoint: true,
-        puzzles: [{ id: 'p-guet', kind: 'all', targets: ['cl-3'] }],
+        puzzles: [{ id: 'p-guet', kind: 'all', targets: ['soldat-3a', 'soldat-3b'] }],
         rooms: [
           {
             id: '3A',
             label: '3A',
             exit: { side: 'right', requires: 'p-guet' },
-            spawn: { x: 140, y: 240 },
+            spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'wall', points: [230, 20, 230, 180] },
-              { type: 'drawbridge', id: 'guet', x: 22, y: 180, len: 206, a: 0, b: 90 },
-              { type: 'target', id: 'cl-3', x: 126, y: 80, variant: 'bell' },
-              { type: 'winch', id: 'guet', x: 300, y: 300, time: 7 },
-              { type: 'bumper', x: 130, y: 300, r: 18 },
-              { type: 'totem', x: 220, y: 380 },
-              { type: 'hint', x: 200, y: 460, text: 'La cloche ouvre le passage', icon: 'climb' },
+              { type: 'guard', id: 'soldat-3a', x: 200, y: 130, dx: 120, period: 6, hp: 3 },
+              { type: 'guard', id: 'soldat-3b', x: 200, y: 250, dx: 120, period: 4, hp: 3 },
+              { type: 'totem', x: 90, y: 360 },
+              { type: 'totem', x: 310, y: 360 },
+              { type: 'hint', x: 200, y: 470, text: 'Deux rondes gardent l’escalier', icon: 'climb' },
             ],
           },
           {
@@ -101,38 +92,35 @@ export function medieval1(): LevelDef {
             label: '3B',
             exit: { side: 'left' },
             elements: [
-              { type: 'cage', bouletId: 'b3', x: 290, y: 100, hp: 2 },
-              { type: 'bumper', x: 150, y: 170 },
-              { type: 'bumper', x: 260, y: 210, r: 18 },
-              { type: 'crackedWall', x1: 230, y1: 160, x2: 350, y2: 160, hp: 2 },
-              { type: 'totem', x: 110, y: 340 },
+              { type: 'cage', bouletId: 'b3', x: 300, y: 100, hp: 2 },
+              { type: 'bumper', x: 150, y: 160 },
+              { type: 'bumper', x: 250, y: 240, r: 18 },
+              { type: 'crackedWall', x1: 240, y1: 170, x2: 360, y2: 170, hp: 2 },
+              { type: 'totem', x: 120, y: 340 },
             ],
           },
         ],
       },
       {
         id: 's4',
-        name: 'La Porte du Château',
+        name: 'La Cour d’Honneur',
         kind: 'puzzle',
         ambience: 'rampart',
         checkpoint: true,
-        puzzles: [{ id: 'p-porte', kind: 'timed', targets: ['cl-4', 'cl-l', 'cl-r'], window: 22 }],
+        puzzles: [{ id: 'p-cour', kind: 'all', targets: ['soldat-4a', 'soldat-4b', 'capitaine'] }],
         rooms: [
           {
             id: '4',
             label: '4',
-            spawn: { x: 200, y: 260 },
+            spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'portal', x: 200, y: 80, requires: 'p-porte' },
-              { type: 'wall', points: [120, 20, 120, 200] },
-              { type: 'drawbridge', id: 'herse', x: 22, y: 200, len: 96, a: 0, b: 90 },
-              { type: 'target', id: 'cl-4', x: 70, y: 90, variant: 'bell' },
-              { type: 'winch', id: 'herse', x: 300, y: 330, time: 9 },
-              { type: 'target', id: 'cl-l', x: 200, y: 200, variant: 'bell' },
-              { type: 'target', id: 'cl-r', x: 330, y: 150, variant: 'bell' },
-              { type: 'cage', bouletId: 'b4', x: 300, y: 250, hp: 3 },
-              { type: 'bumper', x: 130, y: 330, r: 18 },
-              { type: 'hint', x: 200, y: 470, text: '3 cloches en 22 s', icon: 'timer' },
+              { type: 'portal', x: 200, y: 70, requires: 'p-cour' },
+              { type: 'guard', id: 'capitaine', x: 200, y: 160, dx: 90, period: 5, hp: 8 },
+              { type: 'guard', id: 'soldat-4a', x: 110, y: 270, dx: 60, period: 3.5, hp: 3 },
+              { type: 'guard', id: 'soldat-4b', x: 290, y: 270, dx: 60, period: 3.5, hp: 3 },
+              { type: 'cage', bouletId: 'b4', x: 330, y: 90, hp: 3 },
+              { type: 'bumper', x: 200, y: 360, r: 18 },
+              { type: 'hint', x: 200, y: 470, text: 'Le capitaine a 8 PV', icon: 'guard' },
             ],
           },
         ],

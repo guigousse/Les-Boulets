@@ -46,11 +46,11 @@ export type SfxName =
   | 'jar'
   | 'shield'
   | 'boost'
-  | 'winch'
   | 'forge'
-  | 'key'
-  | 'unlock'
-  | 'armor';
+  | 'armor'
+  | 'sword'
+  | 'bolt'
+  | 'burn';
 
 export interface Hooks {
   score(base: number, x: number, y: number, opts?: HitOptions): void;
@@ -83,14 +83,14 @@ export interface Hooks {
   coin(c: Coin): void;
   /** Une jarre se brise. */
   jar(j: Jar): void;
-  /** Le boulet sort de la forge, chauffé à blanc. */
+  /** Le boulet est en feu (forge, brasero, souffle du dragon ou combo en feu). */
   isHot(): boolean;
-  /** Clé que porte le boulet (id), ou null. */
-  heldKey(): string | null;
-  /** Le boulet ramasse une clé. */
-  takeKey(k: KeyItem): void;
-  /** Le boulet ouvre une serrure avec la clé qu'il porte. */
-  useKey(lock: Lock): void;
+  /** Met le boulet en feu (forge, brasero allumé, souffle du dragon). */
+  heatBall(): void;
+  /** Dégâts d'un coup sur un ennemi : le multiplicateur de combo, ×2 en feu. */
+  enemyDamage(): number;
+  /** Projette le boulet (coup d'épée, carreau d'arbalète). */
+  pushBall(vx: number, vy: number): void;
 }
 
 /** Rayon du disque d'un miroir d'obsidienne. */
@@ -173,6 +173,22 @@ export class Target extends Entity {
   }
   override onHit(_c: Contact, h: Hooks): void {
     this.flash = 0.25;
+    if (this.variant === 'brazier') {
+      // Brasero : seul un boulet en feu l'allume ; allumé, il rallume le boulet.
+      if (this.lit) {
+        h.heatBall();
+        return;
+      }
+      if (!h.isHot()) {
+        if (this.cooldown <= 0) h.popup('IL FAUT DU FEU', this.x, this.y - 30, '#ffb050');
+        this.cooldown = 0.6;
+        h.sfx('clank', 0.5);
+        return;
+      }
+      h.targetHit(this.id);
+      h.fx('ember', this.x, this.y - 10, 16);
+      return;
+    }
     h.targetHit(this.id);
     h.fx(this.variant === 'flame' ? 'flame' : 'gold', this.x, this.y, 10);
   }
@@ -752,222 +768,328 @@ export class BossEntity extends Entity {
     h.shake(8);
     h.hitstop(0.1);
     h.score(2500, this.x, this.y - 50, { comboGain: 3 });
-    if (this.hp <= 0) {
-      this.defeated = true;
-      this.kill();
-      h.fx('free', this.x, this.y, 50);
-      h.freeBoulet(this.def.bouletId, this.x, this.y, this.def.rewardKnight);
-      h.bossDefeated(this);
-    }
+    if (this.hp <= 0) this.defeat(h);
+  }
+  protected defeat(h: Hooks): void {
+    this.defeated = true;
+    this.kill();
+    h.fx('free', this.x, this.y, 50);
+    h.freeBoulet(this.def.bouletId, this.x, this.y, this.def.rewardKnight);
+    h.bossDefeated(this);
   }
 }
 
 // ————————————————————————————————————— Médiéval
 
-/** Treuil : un coup abaisse les ponts-levis reliés, le temps qu'il se déroule. */
-export class Winch extends Entity {
-  readonly kind = 'winch';
-  /** Rotation visuelle de la manivelle. */
-  spin = 0;
-  constructor(room: number, x: number, y: number, public id: string, public time: number) {
-    super(room, x, y);
-    this.own(circle(x, y, 16, { restitution: 0.5, kick: 340, kickThreshold: 40 }));
-  }
-  override update(dt: number, h: Hooks): void {
-    super.update(dt, h);
-    if (h.hourglass(this.id) > 0) this.spin += dt * 3;
-  }
-  override onHit(_c: Contact, h: Hooks): void {
-    this.flash = 0.3;
-    this.cooldown = 0.5;
-    h.flipHourglass(this.id, this.time);
-    h.score(200, this.x, this.y - 24);
-    h.sfx('winch');
-    h.fx('spark', this.x, this.y, 8);
-    h.shake(2);
-  }
-}
+/** Durée de la brûlure d'un ennemi frappé par un boulet en feu. */
+export const BURN_TIME = 3;
 
-/** Pont-levis : relevé il barre le passage ; abaissé (treuil) il le libère. */
-export class Drawbridge extends Entity {
-  readonly kind = 'drawbridge';
-  /** 0 = relevé (fermé), 1 = abaissé. */
-  open = 0;
-  readonly seg: SegmentCollider;
-  constructor(room: number, x: number, y: number, public id: string, public len: number, public a: number, public b: number) {
-    super(room, x, y);
-    // Couché, il est à sens unique : il arrête le boulet qui monte mais le
-    // laisse toujours retomber (on n'est jamais enfermé).
-    const flat = Math.abs(Math.sin(a)) < 0.5;
-    this.seg = this.own(
-      segment(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, {
-        thickness: 7,
-        restitution: 0.35,
-        oneWayNormal: flat ? { x: 0, y: 1 } : null,
-      }),
-    );
-  }
-  get angle(): number {
-    return this.a + (this.b - this.a) * this.open;
-  }
-  override update(dt: number, h: Hooks): void {
-    super.update(dt, h);
-    if (h.hourglass(this.id) > 0) {
-      if (this.open === 0) h.sfx('gate', 0.7);
-      this.open = Math.min(1, this.open + dt * 3);
-      this.seg.active = false;
-      return;
-    }
-    if (this.open <= 0) return;
-    // Il ne se relève pas sur le boulet : il attend qu'il soit passé.
-    const b = h.ballPos();
-    const ex = this.x + Math.cos(this.a) * this.len;
-    const ey = this.y + Math.sin(this.a) * this.len;
-    const dx = ex - this.x;
-    const dy = ey - this.y;
-    const t = Math.max(0, Math.min(1, ((b.x - this.x) * dx + (b.y - this.y) * dy) / (dx * dx + dy * dy)));
-    if (Math.hypot(b.x - (this.x + dx * t), b.y - (this.y + dy * t)) < b.r + 14) return;
-    this.open = Math.max(0, this.open - dt * 2.5);
-    if (this.open === 0) {
-      this.seg.active = true;
-      h.sfx('clank', 0.7);
-      h.shake(2);
-    }
-  }
-}
-
-/** Grille de fer : rien ne la fait plier, sauf un boulet chauffé à la forge. */
-export class IronGate extends Entity {
-  readonly kind = 'ironGate';
+/**
+ * Ennemi à points de vie. Chaque coup retire autant de PV que le
+ * multiplicateur de combo (doublé si le boulet est en feu) ; un boulet en feu
+ * l'enflamme aussi : il brûle encore quelques secondes. Renversé, il compte
+ * pour l'énigme qui porte son id.
+ */
+export abstract class Enemy extends Entity {
   hp: number;
   readonly maxHp: number;
-  readonly seg: SegmentCollider;
-  constructor(room: number, x1: number, y1: number, x2: number, y2: number, hp = 2) {
-    super(room, (x1 + x2) / 2, (y1 + y2) / 2);
-    this.hp = this.maxHp = hp;
-    // Couchée, elle est à sens unique comme les dalles : jamais on n'est
-    // enfermé dessus.
-    const flat = Math.abs(y2 - y1) < Math.abs(x2 - x1);
-    this.seg = this.own(segment(x1, y1, x2, y2, { thickness: 6, restitution: 0.4, oneWayNormal: flat ? { x: 0, y: 1 } : null }));
-  }
-  override onHit(c: Contact, h: Hooks): void {
-    if (c.impact < 120) return;
-    this.flash = 0.2;
-    if (!h.isHot()) {
-      h.sfx('clank', 0.8);
-      h.fx('spark', this.x, this.y, 6);
-      if (this.cooldown <= 0) h.popup('TROP FROID !', this.x, this.y - 26, '#9fd4ff');
-      this.cooldown = 0.6;
-      return;
-    }
-    this.hp -= 1;
-    h.fx('ember', this.x, this.y, 14);
-    if (this.hp > 0) {
-      h.sfx('crack');
-      h.shake(3);
-      return;
-    }
-    this.kill();
-    h.score(900, this.x, this.y, { comboGain: 2 });
-    h.sfx('break');
-    h.fx('ember', this.x, this.y, 30);
-    h.shake(7);
-    h.hitstop(0.07);
-  }
-}
-
-/** Clé : ramassée au passage, elle suit le boulet jusqu'à sa serrure. */
-export class KeyItem extends Entity {
-  readonly kind = 'key';
-  readonly sensor: CircleCollider;
-  constructor(room: number, x: number, y: number, public id: string) {
-    super(room, x, y);
-    this.sensor = this.own(circle(x, y, 16, { sensor: true }));
-  }
-  override onHit(_c: Contact, h: Hooks): void {
-    if (h.heldKey()) return;
-    h.takeKey(this);
-  }
-  /** La clé revient à sa place (boulet perdu avant d'ouvrir la serrure). */
-  restore(): void {
-    this.alive = true;
-    this.sensor.active = true;
-  }
-}
-
-/** Serrure : frappée avec la bonne clé, elle s'ouvre (cible d'énigme). */
-export class Lock extends Entity {
-  readonly kind = 'lock';
-  lit = false;
-  constructor(room: number, x: number, y: number, public id: string, public key: string) {
-    super(room, x, y);
-    this.own(circle(x, y, 17, { restitution: 0.5, kick: 320, kickThreshold: 40 }));
-  }
-  override onHit(_c: Contact, h: Hooks): void {
-    this.flash = 0.25;
-    if (this.lit) return;
-    if (h.heldKey() === this.key) {
-      h.useKey(this);
-      return;
-    }
-    this.cooldown = 0.6;
-    h.sfx('clank', 0.6);
-    h.popup('IL FAUT LA CLÉ', this.x, this.y - 28, '#ffd45c');
-  }
-}
-
-/** Garde en armure : patrouille ; il faut plusieurs coups pour le renverser. */
-export class Guard extends Entity {
-  readonly kind = 'guard';
-  hp: number;
-  readonly maxHp: number;
-  readonly body: CircleCollider;
-  private readonly x0: number;
   hurt = 0;
-  /** Sens de marche (pour le rendu). */
-  dir = 1;
-  constructor(room: number, x: number, y: number, public id: string, public dx: number, public period: number, hp: number) {
+  /** Secondes de brûlure restantes. */
+  burn = 0;
+  private burnTick = 0;
+  readonly body: CircleCollider;
+  constructor(room: number, x: number, y: number, public id: string, hp: number, r: number, kick: number) {
     super(room, x, y);
-    this.x0 = x;
     this.hp = this.maxHp = hp;
-    this.body = this.own(circle(x, y, 19, { restitution: 0.5, kick: 460 }));
+    this.body = this.own(circle(x, y, r, { restitution: 0.5, kick }));
   }
+  /** Points rapportés au renversement. */
+  protected abstract readonly bounty: number;
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
     this.hurt = Math.max(0, this.hurt - dt);
+    if (this.burn > 0) {
+      this.burn = Math.max(0, this.burn - dt);
+      this.burnTick += dt;
+      if (this.burnTick >= 1) {
+        this.burnTick -= 1;
+        this.wound(1, h, true);
+      }
+      if (Math.random() < dt * 12) h.fx('ember', this.x + (Math.random() - 0.5) * 20, this.y - 10, 1);
+    }
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.2;
+    this.cooldown = 0.25;
+    const hot = h.isHot();
+    if (hot && this.burn <= 0) h.popup('EN FEU !', this.x, this.y - 48, '#ff8a2a');
+    if (hot) this.burn = BURN_TIME;
+    this.wound(h.enemyDamage(), h, false);
+  }
+  protected wound(d: number, h: Hooks, fromBurn: boolean): void {
+    if (!this.alive) return;
+    this.hp = Math.max(0, this.hp - d);
+    this.hurt = 0.3;
+    h.popup(`-${d}`, this.x + (Math.random() - 0.5) * 16, this.y - 30, fromBurn ? '#ff8a2a' : d >= 5 ? '#ff5a5a' : '#fff2b0');
+    if (!fromBurn) {
+      h.sfx('armor', Math.min(1, 0.5 + d / 10));
+      h.fx('spark', this.x, this.y, 6 + d * 2);
+      h.shake(2 + Math.min(6, d));
+    } else h.sfx('burn', 0.5);
+    if (this.hp > 0) {
+      if (!fromBurn) h.score(150 * d, this.x, this.y - 50);
+      return;
+    }
+    this.kill();
+    h.score(this.bounty, this.x, this.y - 30, { comboGain: 3 });
+    h.fx('stone', this.x, this.y, 20);
+    h.fx('spark', this.x, this.y, 20);
+    h.shake(7);
+    h.hitstop(0.08);
+    h.sfx('break', 1);
+    h.targetHit(this.id);
+  }
+}
+
+/** Soldat : il patrouille d'un mur à l'autre et renvoie le boulet. */
+export class Guard extends Enemy {
+  readonly kind = 'guard';
+  protected readonly bounty = 1500;
+  private readonly x0: number;
+  /** Sens de marche (pour le rendu). */
+  dir = 1;
+  constructor(room: number, x: number, y: number, id: string, public dx: number, public period: number, hp: number) {
+    super(room, x, y, id, hp, 19, 460);
+    this.x0 = x;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
     const nx = this.x0 + Math.sin((this.t / this.period) * Math.PI * 2) * this.dx;
     this.body.vx = (nx - this.x) / Math.max(dt, 1e-6);
     if (Math.abs(nx - this.x) > 1e-4) this.dir = nx > this.x ? 1 : -1;
     this.x = this.body.x = nx;
   }
-  override onHit(_c: Contact, h: Hooks): void {
-    this.flash = 0.2;
-    this.cooldown = 0.3;
-    this.hurt = 0.3;
-    this.hp -= h.damage();
-    h.sfx('armor');
-    h.fx('spark', this.x, this.y, 10);
-    if (this.hp > 0) {
-      h.score(250, this.x, this.y - 30);
-      h.shake(3);
+}
+
+/** Portée du coup d'épée (centre du chevalier → centre du boulet). */
+export const SWORD_REACH = 88;
+export const SWORD_WINDUP = 0.5;
+
+/**
+ * Chevalier à l'épée : il patrouille, et quand le boulet passe à portée il
+ * lève l'épée (on a le temps de le voir venir) puis frappe : le boulet part
+ * n'importe où, très vite.
+ */
+export class Swordsman extends Enemy {
+  readonly kind = 'swordsman';
+  protected readonly bounty = 3000;
+  private readonly x0: number;
+  private walk = 0;
+  dir = 1;
+  /** 'walk' → 'windup' (épée levée) → 'swing' → 'rest'. */
+  state: 'walk' | 'windup' | 'swing' | 'rest' = 'walk';
+  stateT = 0;
+  /** Angle du coup (pour le rendu de la trainée). */
+  swingDir = 1;
+  private struck = false;
+  constructor(room: number, x: number, y: number, id: string, public dx: number, hp: number) {
+    super(room, x, y, id, hp, 21, 320);
+    this.x0 = x;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const b = h.ballPos();
+    const d = Math.hypot(b.x - this.x, b.y - this.y);
+    this.stateT += dt;
+    if (this.state === 'walk') {
+      this.walk += dt;
+      const nx = this.x0 + Math.sin(this.walk * 0.9) * this.dx;
+      this.body.vx = (nx - this.x) / Math.max(dt, 1e-6);
+      if (Math.abs(nx - this.x) > 1e-4) this.dir = nx > this.x ? 1 : -1;
+      this.x = this.body.x = nx;
+      if (d < SWORD_REACH + 30 && this.stateT > 0.3) {
+        this.state = 'windup';
+        this.stateT = 0;
+        this.dir = b.x >= this.x ? 1 : -1;
+        h.sfx('sword', 0.4);
+      }
       return;
     }
-    this.kill();
-    h.score(1500, this.x, this.y - 30, { comboGain: 3 });
-    h.fx('stone', this.x, this.y, 20);
-    h.shake(7);
-    h.hitstop(0.08);
-    h.targetHit(this.id);
+    this.body.vx = 0;
+    if (this.state === 'windup') {
+      this.dir = b.x >= this.x ? 1 : -1;
+      if (this.stateT >= SWORD_WINDUP) {
+        this.state = 'swing';
+        this.stateT = 0;
+        this.struck = false;
+        this.swingDir = this.dir;
+        h.sfx('sword', 1);
+      }
+      return;
+    }
+    if (this.state === 'swing') {
+      if (!this.struck && d < SWORD_REACH) {
+        this.struck = true;
+        // Coup anarchique : n'importe quelle direction vers le haut ou le côté.
+        const a = -Math.PI * (0.05 + Math.random() * 0.9);
+        const v = 1000 + Math.random() * 500;
+        h.pushBall(Math.cos(a) * v, Math.sin(a) * v);
+        h.popup('TCHAC !', b.x, b.y - 30, '#e8eef8');
+        h.fx('spark', b.x, b.y, 14);
+        h.shake(6);
+        h.hitstop(0.06);
+      }
+      if (this.stateT >= 0.2) {
+        this.state = 'rest';
+        this.stateT = 0;
+      }
+      return;
+    }
+    if (this.stateT >= 1.2) {
+      this.state = 'walk';
+      this.stateT = 0;
+    }
+  }
+}
+
+export interface Bolt {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  t: number;
+}
+
+export const BOLT_SPEED = 480;
+
+/**
+ * Arbalétrier : posté en hauteur, il vise le boulet puis tire un carreau.
+ * Le carreau qui touche le boulet le dévie violemment dans sa direction.
+ */
+export class Crossbowman extends Enemy {
+  readonly kind = 'crossbow';
+  protected readonly bounty = 1200;
+  bolts: Bolt[] = [];
+  /** Visée en cours (0..1), pour le rendu de la ligne de mire. */
+  aim = 0;
+  aimX = 0;
+  aimY = 0;
+  private clock: number;
+  constructor(room: number, x: number, y: number, id: string, public period: number, hp: number) {
+    super(room, x, y, id, hp, 17, 300);
+    this.clock = period * 0.5;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const b = h.ballPos();
+    this.clock += dt;
+    const aimStart = this.period - 0.7;
+    this.aim = this.clock > aimStart ? (this.clock - aimStart) / 0.7 : 0;
+    if (this.aim > 0) {
+      this.aimX = b.x;
+      this.aimY = b.y;
+    }
+    if (this.clock >= this.period) {
+      this.clock = 0;
+      const dx = b.x - this.x;
+      const dy = b.y - this.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 30 && d < 520) {
+        this.bolts.push({ x: this.x, y: this.y, vx: (dx / d) * BOLT_SPEED, vy: (dy / d) * BOLT_SPEED, t: 0 });
+        h.sfx('bolt', 0.8);
+      }
+    }
+    for (const q of this.bolts) {
+      q.t += dt;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      if (Math.hypot(q.x - b.x, q.y - b.y) < b.r + 5) {
+        q.t = 99;
+        h.pushBall(q.vx * 1.6 + (Math.random() - 0.5) * 200, q.vy * 1.6);
+        h.popup('AÏE !', b.x, b.y - 30, '#ff9a8a');
+        h.fx('spark', b.x, b.y, 10);
+        h.shake(3);
+        h.sfx('clank', 0.8);
+      }
+    }
+    this.bolts = this.bolts.filter((q) => q.t < 1.4 && q.x > 20 && q.x < 380);
+  }
+  override kill(): void {
+    super.kill();
+    this.bolts = [];
+  }
+}
+
+/** Souffle du dragon : cycle, attente, durée et portée. */
+export const BREATH_CYCLE = 5;
+export const BREATH_WINDUP = 0.8;
+export const BREATH_TIME = 1.6;
+export const BREATH_LEN = 300;
+export const BREATH_HALF_ANGLE = 0.42;
+
+/**
+ * Le Dragon d'Airain : ses écailles de bronze ne craignent que le feu. Il
+ * souffle régulièrement un cône de flammes vers le bas ; le boulet qui le
+ * traverse ressort en feu, prêt à frapper. Ses PV fondent avec le combo.
+ */
+export class DragonBoss extends BossEntity {
+  /** Phase du souffle : 0 au repos, >0 pendant la préparation et le jet. */
+  breathT = 0;
+  private cycle = 0;
+  get breathing(): boolean {
+    return this.breathT > BREATH_WINDUP;
+  }
+  override vulnerable(h: Hooks): boolean {
+    return h.isHot();
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.cycle += dt;
+    if (this.cycle >= BREATH_CYCLE) {
+      this.cycle = 0;
+      this.breathT = 0.0001;
+      h.sfx('forge', 0.6);
+    }
+    if (this.breathT > 0) {
+      this.breathT += dt;
+      if (this.breathT > BREATH_WINDUP + BREATH_TIME) this.breathT = 0;
+    }
+    if (!this.breathing) return;
+    if (Math.random() < dt * 30) h.fx('ember', this.x + (Math.random() - 0.5) * 60, this.y + 60 + Math.random() * 180, 1);
+    const b = h.ballPos();
+    const dx = b.x - this.x;
+    const dy = b.y - (this.y + 30);
+    const d = Math.hypot(dx, dy);
+    if (d < BREATH_LEN && dy > 0 && Math.abs(Math.atan2(dx, dy)) < BREATH_HALF_ANGLE) h.heatBall();
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.2;
+    if (!this.vulnerable(h)) {
+      h.sfx('clank');
+      h.fx('spark', this.x, this.y + 30, 6);
+      h.score(50, this.x, this.y + 50);
+      if (this.cooldown <= 0) h.popup('IL FAUT LE FEU !', this.x, this.y + 70, '#ffb050');
+      this.cooldown = 0.6;
+      return;
+    }
+    this.cooldown = 0.3;
+    this.hurt = 0.4;
+    const d = h.enemyDamage();
+    this.hp = Math.max(0, this.hp - d);
+    h.popup(`-${d}`, this.x + (Math.random() - 0.5) * 30, this.y - 50, d >= 5 ? '#ff5a5a' : '#fff2b0');
+    h.sfx('bossHit');
+    h.fx('ember', this.x, this.y, 20);
+    h.shake(8);
+    h.hitstop(0.1);
+    h.score(400 * d, this.x, this.y - 50, { comboGain: 2 });
+    if (this.hp <= 0) this.defeat(h);
   }
 }
 
 export type AnyEntity =
-  | Winch
-  | Drawbridge
-  | IronGate
-  | KeyItem
-  | Lock
   | Guard
+  | Swordsman
+  | Crossbowman
   | Coin
   | Jar
   | Vortex

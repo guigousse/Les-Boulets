@@ -1,6 +1,7 @@
 /**
- * Mécaniques de l'ère médiévale : treuils et ponts-levis, forge et grilles,
- * clés et serrures, gardes ; et parties complètes jouées par un bot.
+ * Mécaniques de l'ère médiévale : ennemis à points de vie (soldats, chevaliers
+ * à l'épée, arbalétriers), feu et braseros, Dragon d'Airain ; et parties
+ * complètes jouées par un bot.
  */
 import { medieval1 } from '../data/medieval/level1';
 import { medieval2 } from '../data/medieval/level2';
@@ -9,7 +10,8 @@ import { medieval4 } from '../data/medieval/level4';
 import { medieval5Boss } from '../data/medieval/level5-boss';
 import { ROOM_W } from '../data/geometry';
 import type { LevelDef } from '../data/types';
-import { Drawbridge, Guard, IronGate, KeyItem, Lock, Winch } from './entities';
+import { BREATH_CYCLE, BREATH_WINDUP, BURN_TIME, Crossbowman, DragonBoss, Guard, Swordsman, Target } from './entities';
+import { COMBO_PER_LEVEL } from './scoring';
 import { GameSession, HEAT_TIME, STEP } from './session';
 import type { InputState } from './session';
 
@@ -47,6 +49,7 @@ function play(s: GameSession, seconds: number, rand: () => number): boolean {
 
 function throwBall(s: GameSession, x: number, y: number, vx: number, vy: number): void {
   s.spawnTimer = 0;
+  s.cannon = null;
   const b = s.ball;
   b.frozen = false;
   b.x = x;
@@ -60,50 +63,49 @@ function steps(s: GameSession, seconds: number): void {
 }
 
 describe('mécaniques médiévales', () => {
-  test('le treuil abaisse le pont-levis, qui se relève ensuite', () => {
-    const s = new GameSession(medieval1());
-    const winch = s.runtime.entities.find((e): e is Winch => e instanceof Winch)!;
-    const bridge = s.runtime.entities.find((e): e is Drawbridge => e instanceof Drawbridge)!;
-    expect(bridge.seg.active).toBe(true);
-    throwBall(s, winch.x, winch.y + 40, 0, -500);
-    steps(s, 0.4);
-    expect(bridge.seg.active).toBe(false);
-    expect(bridge.open).toBeGreaterThan(0.5);
-    s.ball.frozen = true;
-    s.ball.x = 300;
-    s.ball.y = winch.y + 150;
-    steps(s, 9);
-    expect(bridge.seg.active).toBe(true);
-    expect(bridge.open).toBe(0);
-  });
+  const first = <T,>(s: GameSession, k: abstract new (...a: never[]) => T): T => s.runtime.entities.find((e): e is T & typeof e => e instanceof k)!;
 
-  test('pont-levis relevé : on ne monte pas, mais on retombe toujours', () => {
+  test('un soldat perd autant de PV que le multiplicateur de combo, et compte pour l’énigme', () => {
     const s = new GameSession(medieval1());
-    const bridge = s.runtime.entities.find((e): e is Drawbridge => e instanceof Drawbridge)!;
-    // Par dessous : il rebondit.
-    throwBall(s, 100, bridge.y + 60, 0, -700);
-    steps(s, 0.25);
-    expect(s.ball.y).toBeGreaterThan(bridge.y);
-    // Par dessus : il traverse.
-    throwBall(s, 100, bridge.y - 40, 0, 300);
+    const g = first(s, Guard);
+    expect(g.hp).toBe(3);
+    throwBall(s, g.x, g.y + 60, 0, -700);
     steps(s, 0.3);
-    expect(s.ball.y).toBeGreaterThan(bridge.y);
+    expect(g.hp).toBe(2);
+    // Combo ×2 : 2 PV d'un coup.
+    s.run.combo = COMBO_PER_LEVEL;
+    expect(s.run.multiplier).toBe(2);
+    steps(s, 0.3);
+    throwBall(s, g.x, g.y + 60, 0, -700);
+    steps(s, 0.3);
+    expect(g.alive).toBe(false);
+    expect(s.runtime.isSolved('p-ronde')).toBe(true);
   });
 
-  test('la grille de fer résiste au boulet froid et cède au boulet chauffé', () => {
+  test('en feu : dégâts doublés, et l’ennemi brûle encore quelques secondes', () => {
     const s = new GameSession(medieval2());
-    const gate = s.runtime.entities.find((e): e is IronGate => e instanceof IronGate)!;
-    throwBall(s, gate.x, gate.y + 60, 0, -700);
-    steps(s, 0.3);
-    expect(gate.hp).toBe(gate.maxHp);
-    steps(s, 0.5);
+    const g = first(s, Guard);
+    expect(g.hp).toBe(6);
     s.heat = HEAT_TIME;
-    throwBall(s, gate.x, gate.y + 60, 0, -700);
+    throwBall(s, g.x, g.y + 60, 0, -700);
     steps(s, 0.3);
-    expect(gate.hp).toBe(gate.maxHp - 1);
+    expect(g.hp).toBe(4);
+    expect(g.burn).toBeGreaterThan(0);
+    s.ball.frozen = true;
+    s.ball.x = 330;
+    s.ball.y = g.y + 250;
+    steps(s, BURN_TIME + 0.2);
+    expect(g.hp).toBe(1);
   });
 
-  test('traverser la forge chauffe le boulet ; la chaleur retombe', () => {
+  test('le combo en feu (×5) enflamme aussi le boulet', () => {
+    const s = new GameSession(medieval2());
+    expect(s.isHot()).toBe(false);
+    s.run.combo = COMBO_PER_LEVEL * 4;
+    expect(s.isHot()).toBe(true);
+  });
+
+  test('traverser la forge met le boulet en feu ; le feu retombe', () => {
     const s = new GameSession(medieval2());
     const f = s.runtime.forges[0]!;
     throwBall(s, (f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, 0, 0);
@@ -116,47 +118,88 @@ describe('mécaniques médiévales', () => {
     expect(s.heat).toBe(0);
   });
 
-  test('la clé suit le boulet, ouvre sa serrure, et revient si le boulet est perdu', () => {
-    const s = new GameSession(medieval3());
-    const key = s.runtime.entities.find((e): e is KeyItem => e instanceof KeyItem)!;
-    const lock = s.runtime.entities.find((e): e is Lock => e instanceof Lock)!;
-    throwBall(s, lock.x, lock.y + 50, 0, -500);
+  test('le brasero ne s’allume qu’au feu, puis rallume le boulet', () => {
+    const s = new GameSession(medieval2());
+    const br = s.runtime.entities.find((e): e is Target => e instanceof Target && e.variant === 'brazier')!;
+    throwBall(s, br.x, br.y + 60, 0, -600);
     steps(s, 0.3);
-    expect(lock.lit).toBe(false);
-    throwBall(s, key.x, key.y, 0, 0);
-    s.update(STEP, idle);
-    expect(s.key).toBe(key);
-    expect(key.alive).toBe(false);
-    // Perdu : la clé retourne à sa place.
-    throwBall(s, 200, s.runtime.rooms[0]!.originY + 690, 0, 400);
+    expect(br.lit).toBe(false);
     steps(s, 0.5);
-    expect(s.key).toBeNull();
-    expect(key.alive).toBe(true);
-    // Ramassée de nouveau et portée à la serrure.
-    s.cannon = null;
-    steps(s, 0.5);
-    throwBall(s, key.x, key.y, 0, 0);
-    s.update(STEP, idle);
-    throwBall(s, lock.x, lock.y + 50, 0, -500);
+    s.heat = HEAT_TIME;
+    throwBall(s, br.x, br.y + 60, 0, -600);
     steps(s, 0.3);
-    expect(lock.lit).toBe(true);
-    expect(s.key).toBeNull();
+    expect(br.lit).toBe(true);
+    s.heat = 0;
+    throwBall(s, br.x, br.y + 60, 0, -600);
+    steps(s, 0.3);
+    expect(s.heat).toBeGreaterThan(0);
   });
 
-  test('le garde encaisse trois coups, deux suffisent au boulet chauffé', () => {
+  test('le chevalier lève l’épée puis projette le boulet à portée', () => {
+    const s = new GameSession(medieval3());
+    const k = first(s, Swordsman);
+    s.spawnTimer = 0;
+    s.cannon = null;
+    const b = s.ball;
+    b.frozen = false;
+    let launched = false;
+    let sawWindup = false;
+    for (let i = 0; i < 2 / STEP && !launched; i++) {
+      // Le boulet flotte à portée, immobile.
+      b.x = k.x + 50;
+      b.y = k.y - 20;
+      b.vx = 0;
+      b.vy = 0;
+      s.update(STEP, idle);
+      if (k.state === 'windup') sawWindup = true;
+      if (Math.hypot(b.vx, b.vy) > 800) launched = true;
+    }
+    expect(sawWindup).toBe(true);
+    expect(launched).toBe(true);
+  });
+
+  test('l’arbalétrier tire un carreau qui dévie le boulet', () => {
     const s = new GameSession(medieval4());
-    const g = s.runtime.entities.find((e): e is Guard => e instanceof Guard)!;
-    expect(g.hp).toBe(3);
-    const hit = (): void => {
-      throwBall(s, g.x, g.y + 50, 0, -600);
-      steps(s, 0.35);
-    };
-    hit();
-    expect(g.hp).toBe(2);
+    const c = first(s, Crossbowman);
+    s.spawnTimer = 0;
+    s.cannon = null;
+    const b = s.ball;
+    b.frozen = false;
+    let hit = false;
+    for (let i = 0; i < 6 / STEP && !hit; i++) {
+      b.x = c.x + 40;
+      b.y = c.y + 200;
+      b.vx = 0;
+      b.vy = 0;
+      s.update(STEP, idle);
+      if (Math.hypot(b.vx, b.vy) > 500) hit = true;
+    }
+    expect(hit).toBe(true);
+  });
+
+  test('le dragon ne craint que le feu ; son souffle enflamme le boulet', () => {
+    const s = new GameSession(medieval5Boss());
+    const d = first(s, DragonBoss);
+    const hp = d.hp;
+    throwBall(s, d.x, d.y + 90, 0, -700);
+    steps(s, 0.3);
+    expect(d.hp).toBe(hp);
+    steps(s, 0.5);
     s.heat = HEAT_TIME;
-    hit();
-    expect(g.hp).toBeLessThanOrEqual(0);
-    expect(g.alive).toBe(false);
+    throwBall(s, d.x, d.y + 90, 0, -700);
+    steps(s, 0.3);
+    expect(d.hp).toBe(hp - 2);
+    // Souffle : un boulet sous sa gueule prend feu.
+    s.heat = 0;
+    let hot = false;
+    for (let i = 0; i < (BREATH_CYCLE + BREATH_WINDUP + 0.5) / STEP && !hot; i++) {
+      s.ball.frozen = true;
+      s.ball.x = d.x;
+      s.ball.y = d.y + 160;
+      s.update(STEP, idle);
+      hot = s.heat > 0;
+    }
+    expect(hot).toBe(true);
   });
 });
 
@@ -169,10 +212,10 @@ describe('parties complètes au Moyen Âge', () => {
   afterEach(() => restore());
 
   const cases: [string, () => LevelDef][] = [
-    ['niveau 1 (ponts-levis)', medieval1],
-    ['niveau 2 (forge)', medieval2],
-    ['niveau 3 (clés)', medieval3],
-    ['niveau 4 (gardes)', medieval4],
+    ['niveau 1 (soldats)', medieval1],
+    ['niveau 2 (feu et braseros)', medieval2],
+    ['niveau 3 (chevaliers à l’épée)', medieval3],
+    ['niveau 4 (arbalétriers)', medieval4],
     ['boss (Dragon d’Airain)', medieval5Boss],
   ];
   for (const [name, make] of cases) {

@@ -28,7 +28,9 @@ function validate(def: LevelDef): void {
   puzzles.add(BOSS_DEFEATED);
   const targets = new Set(
     elements(def).flatMap((e) =>
-      e.type === 'target' || e.type === 'sunGlyph' || e.type === 'lock' || e.type === 'guard' ? [e.id] : [],
+      e.type === 'target' || e.type === 'sunGlyph' || e.type === 'guard' || e.type === 'swordsman' || e.type === 'crossbow'
+        ? [e.id]
+        : [],
     ),
   );
   for (const s of def.sections) {
@@ -69,13 +71,9 @@ function validate(def: LevelDef): void {
     // Aiguillages et leviers vont par paires.
     const levers = new Set(els.flatMap((e) => (e.type === 'lever' ? [e.id] : [])));
     for (const e of els) if (e.type === 'diverter') expect(levers, `aiguillage ${e.id}`).toContain(e.id);
-    // Ponts-levis et treuils, serrures et clés vont par paires.
-    const winches = new Set(els.flatMap((e) => (e.type === 'winch' ? [e.id] : [])));
-    for (const e of els) if (e.type === 'drawbridge') expect(winches, `pont-levis ${e.id}`).toContain(e.id);
-    const keys = new Set(els.flatMap((e) => (e.type === 'key' ? [e.id] : [])));
-    for (const e of els) if (e.type === 'lock') expect(keys, `serrure ${e.id}`).toContain(e.key);
-    // Une grille de fer ne se brise qu'avec une forge dans la section.
-    if (els.some((e) => e.type === 'ironGate')) expect(els.some((e) => e.type === 'forge'), `forge (${sec.id})`).toBe(true);
+    // Un brasero ne s'allume qu'au feu : une source de feu dans la section (forge ou dragon).
+    if (els.some((e) => e.type === 'target' && e.variant === 'brazier'))
+      expect(els.some((e) => e.type === 'forge' || (e.type === 'boss' && e.boss.id === 'dragon')), `feu (${sec.id})`).toBe(true);
   }
   const last = rooms[rooms.length - 1]!;
   expect(last.exit).toBeUndefined();
@@ -246,22 +244,25 @@ describe('Ère 3 — Citadelle Médiévale', () => {
 
   test('chaque niveau présente sa mécanique, le boss libère le Chevalier Aimant', () => {
     const has = (def: LevelDef, t: ElementDef['type']) => elements(def).some((e) => e.type === t);
-    expect(has(defs[0]!, 'winch') && has(defs[0]!, 'drawbridge')).toBe(true);
-    expect(has(defs[1]!, 'forge') && has(defs[1]!, 'ironGate')).toBe(true);
-    expect(has(defs[2]!, 'key') && has(defs[2]!, 'lock')).toBe(true);
-    expect(has(defs[3]!, 'guard')).toBe(true);
-    // Une mécanique à la fois : pas de forge avant le 2, pas de clé avant le 3, pas de garde avant le 4.
-    expect(has(defs[0]!, 'forge') || has(defs[0]!, 'key') || has(defs[0]!, 'guard')).toBe(false);
-    expect(has(defs[1]!, 'key') || has(defs[1]!, 'guard')).toBe(false);
-    expect(has(defs[2]!, 'guard')).toBe(false);
+    const braziers = (def: LevelDef) => elements(def).some((e) => e.type === 'target' && e.variant === 'brazier');
+    expect(has(defs[0]!, 'guard')).toBe(true);
+    expect(has(defs[1]!, 'forge') && braziers(defs[1]!)).toBe(true);
+    expect(has(defs[2]!, 'swordsman')).toBe(true);
+    expect(has(defs[3]!, 'crossbow')).toBe(true);
+    // Une mécanique à la fois : pas de feu avant le 2, pas d'épée avant le 3, pas d'arbalète avant le 4.
+    expect(has(defs[0]!, 'forge') || has(defs[0]!, 'swordsman') || has(defs[0]!, 'crossbow')).toBe(false);
+    expect(has(defs[1]!, 'swordsman') || has(defs[1]!, 'crossbow')).toBe(false);
+    expect(has(defs[2]!, 'crossbow')).toBe(false);
     const boss = elements(defs[4]!).find((e) => e.type === 'boss');
     expect(boss?.type === 'boss' && boss.boss.rewardKnight).toBe('aimant');
     expect(KNIGHTS.find((k) => k.id === 'aimant')?.fromBoss).toBe('medieval-5');
   });
 
-  test('aucune serrure ni aucun garde dans une énigme chronométrée (rien ne se réarme)', () => {
+  test('aucun ennemi dans une énigme chronométrée (un ennemi renversé ne revient pas)', () => {
     for (const def of defs) {
-      const once = new Set(elements(def).flatMap((e) => (e.type === 'lock' || e.type === 'guard' ? [e.id] : [])));
+      const once = new Set(
+        elements(def).flatMap((e) => (e.type === 'guard' || e.type === 'swordsman' || e.type === 'crossbow' ? [e.id] : [])),
+      );
       for (const s of def.sections)
         for (const p of s.puzzles ?? []) if (p.kind === 'timed') for (const t of p.targets) expect(once.has(t), `${p.id} → ${t}`).toBe(false);
     }
