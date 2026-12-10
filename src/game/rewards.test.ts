@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { allLevels, bouletIdsOf, findLevel, WORLDS } from '../data/worlds';
-import { PRIZE, SPECIAL_SKINS, TALENTS, TREASURE_COINS } from '../data/rewards';
+import { PLANNED_STARS, PRIZE, SPECIAL_SKINS, TALENTS, TREASURE_COINS } from '../data/rewards';
 import { MemoryStorage, Progress } from './progress';
 import type { LevelResult } from './progress';
 import { chronoLimit, GameSession, STEP } from './session';
@@ -25,13 +25,30 @@ function all(id: string, over: Partial<LevelResult> = {}): LevelResult {
 }
 
 describe('étoiles et primes', () => {
-  test('4 étoiles par niveau jouable', () => {
+  test('5 étoiles par niveau ; talents étalés sur les 125 étoiles du jeu complet', () => {
     const p = new Progress(new MemoryStorage());
     const n = allLevels().filter((e) => e.level.load).length;
-    expect(p.maxStars()).toBe(n * 4);
+    expect(p.maxStars()).toBe(n * 5);
+    expect(allLevels().length * 5).toBe(PLANNED_STARS);
     expect(p.totalStars()).toBe(0);
-    // Le dernier talent reste atteignable.
-    expect(Math.max(...TALENTS.map((t) => t.stars))).toBeLessThanOrEqual(p.maxStars());
+    const steps = TALENTS.map((t) => t.stars);
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
+    expect(steps[0]).toBeLessThanOrEqual(6);
+    expect(steps[steps.length - 1]).toBeGreaterThan(PLANNED_STARS * 0.8);
+    expect(steps[steps.length - 1]).toBeLessThan(PLANNED_STARS);
+    // Chaque niveau jouable a un score à battre.
+    for (const e of allLevels()) if (e.level.load) expect(e.level.scoreGoal).toBeGreaterThan(0);
+  });
+
+  test('étoile Score : le record doit atteindre le score à battre', () => {
+    const p = new Progress(new MemoryStorage());
+    const goal = entry('aztec-1').scoreGoal!;
+    const f = p.submit(result('aztec-1', { score: goal - 1 }));
+    expect(p.stars('aztec-1').score).toBe(false);
+    expect(f.rewards.some((r) => r.key === 'aztec-1:score')).toBe(false);
+    const g = p.submit(result('aztec-1', { score: goal }));
+    expect(p.stars('aztec-1').score).toBe(true);
+    expect(g.rewards.map((r) => r.key)).toEqual(['aztec-1:score']);
   });
 
   test('terminer, tout libérer, Perfect, Chrono : chaque exploit payé une fois', () => {
@@ -50,9 +67,10 @@ describe('étoiles et primes', () => {
     // Perfect puis chrono.
     const f3 = p.submit(all('aztec-1'));
     expect(f3.rewards.map((r) => r.key)).toEqual(['aztec-1:perfect']);
+    p.submit(all('aztec-1', { score: 10 ** 7 }));
     const f4 = p.submit(all('aztec-1', { mode: 'chrono' }));
     expect(f4.rewards.map((r) => r.key)).toEqual(['aztec-1:chrono']);
-    expect(p.starCount('aztec-1')).toBe(4);
+    expect(p.starCount('aztec-1')).toBe(5);
     // Rien de plus la fois suivante.
     expect(p.submit(all('aztec-1', { mode: 'chrono' })).rewards).toEqual([]);
   });
@@ -103,10 +121,26 @@ describe('étoiles et primes', () => {
 });
 
 describe('talents', () => {
+  test('Ristourne et Second souffle', () => {
+    const p = new Progress(new MemoryStorage());
+    expect(p.price('shield')).toBe(100);
+    for (const e of allLevels()) if (e.level.load) p.submit(all(e.level.id, { score: 10 ** 7 }));
+    for (const e of allLevels()) if (e.level.load) p.submit(all(e.level.id, { mode: 'chrono' }));
+    expect(p.totalStars()).toBe(p.maxStars());
+    // 50 étoiles aujourd'hui : la Ristourne (78) n'est pas encore là.
+    expect(p.hasTalent('discount')).toBe(false);
+    expect(p.hasTalent('discount', 78)).toBe(true);
+    const s = new GameSession(load('aztec-1'), undefined, { perks: { secondWind: true } });
+    s.run.score = 1000;
+    s.checkpoint.run.score = 1000;
+    s.continueFromCheckpoint();
+    expect(s.run.score).toBe(1000);
+  });
+
   test('les talents s’ouvrent avec les étoiles, Trésor de fin paie à chaque niveau', () => {
     const p = new Progress(new MemoryStorage());
     const levels = allLevels().filter((e) => e.level.load).map((e) => e.level.id);
-    p.submit(all(levels[0]!));
+    p.submit(all(levels[0]!, { score: 10 ** 7 }));
     expect(p.hasTalent('treasure')).toBe(false);
     const f = p.submit(all(levels[0]!, { mode: 'chrono' }));
     expect(f.newTalents.map((t) => t.id)).toEqual(['treasure']);
@@ -124,6 +158,10 @@ describe('talents', () => {
     expect(new GameSession(def).run.balls).toBe(START_BALLS);
     expect(new GameSession(def, undefined, { perks: { extraBall: true } }).run.balls).toBe(START_BALLS + 1);
     expect(new GameSession(def, undefined, { mode: 'chrono', perks: { chronoTime: true } }).timeLeft).toBe(chronoLimit(def) + 10);
+    expect(new GameSession(def, undefined, { perks: { fanfare: true } }).shieldTime).toBe(10);
+    const combo = new GameSession(def, undefined, { perks: { longCombo: true } });
+    combo.run.hit(10);
+    expect(combo.run.comboTimer).toBe(4);
     const slow = new GameSession(def);
     const fast = new GameSession(def, undefined, { perks: { quickNudge: true } });
     for (const s of [slow, fast]) {

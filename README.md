@@ -100,20 +100,27 @@ Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ai
 | Sablier du temps | 80 | 10 s au ralenti |
 | Reprise gratuite | 60 | sur l'écran « Plus de boulets » : reprendre au checkpoint sans perdre de score |
 
-**Étoiles, primes et talents** (`src/data/rewards.ts`) : chaque niveau porte **4 étoiles** — le terminer, libérer **tous** ses boulets (cumulés entre les parties), réussir un **Perfect**, réussir le mode **Chrono**. Chaque exploit est payé **une fois** en pièces : niveau +20, tous les boulets +25, Perfect +40, Chrono +30, chaque boulet libéré pour la première fois +10, toute une ère libérée +100 (les exploits d'avant les primes sont payés au lancement). Les étoiles ouvrent des **talents permanents** :
+**Étoiles, primes et talents** (`src/data/rewards.ts`) : chaque niveau porte **5 étoiles** — le terminer, libérer **tous** ses boulets (cumulés entre les parties), battre son **score à battre** (`scoreGoal` dans `worlds.ts`, calibré par simulation), réussir un **Perfect**, réussir le mode **Chrono**. Le jeu complet en comptera 125 (5 ères × 5 niveaux × 5). Chaque exploit est payé **une fois** en pièces : niveau +20, tous les boulets +25, score +30, Perfect +40, Chrono +30, chaque boulet libéré pour la première fois +10, toute une ère libérée +100 (les exploits d'avant les primes sont payés au lancement). Les étoiles ouvrent des **talents permanents**, étalés sur les 125 étoiles :
 
 | Étoiles | Talent | Effet |
 |---|---|---|
-| 4 | Trésor de fin | +15 pièces à chaque niveau terminé |
-| 8 | Boulet de rab | une bille de plus au départ (classique) |
-| 12 | Secousse vive | secousse rechargée 30 % plus vite |
-| 18 | Flair doré | les pièces proches viennent seules |
-| 24 | Ange gardien | la première chute de chaque niveau est rattrapée |
-| 30 | Sablier béni | +10 s au départ du Chrono |
+| 5 | Trésor de fin | +15 pièces à chaque niveau terminé |
+| 12 | Boulet de rab | une bille de plus au départ (classique) |
+| 20 | Secousse vive | secousse rechargée 30 % plus vite |
+| 30 | Flair doré | les pièces proches viennent seules |
+| 40 | Combo tenace | le combo tient 1 s de plus |
+| 52 | Ange gardien | la première chute de chaque niveau est rattrapée |
+| 64 | Sablier béni | +10 s au départ du Chrono |
+| 78 | Ristourne | boutique −20 % |
+| 92 | Second souffle | reprise au checkpoint sans perte de score |
+| 108 | Départ en fanfare | 10 s de bouclier au départ de chaque niveau |
+| 125 | Boulet étoilé | l'apparence ultime |
 
-**Apparences** : chaque boulet libéré devient une apparence pour la bille (menu « Apparences ») ; une ère entièrement libérée offre une apparence dorée (Boulet de jade, Boulet d'or) et toutes les étoiles le Boulet étoilé. La célébration affiche les étoiles du niveau, les primes, les talents et les apparences débloqués.
+**Apparences** : chaque boulet libéré devient une apparence pour la bille (Vestiaire) ; une ère entièrement libérée offre une apparence dorée (Boulet de jade, Boulet d'or) et toutes les étoiles le Boulet étoilé. La célébration affiche les étoiles du niveau, les primes, les talents et les apparences débloqués.
 
-**Menu** : deux écrans.
+**Menu** :
+- **Menu principal** : le boulet du joueur (avec son apparence), ses étoiles, ses boulets libérés et ses chevaliers ; un grand bouton **JOUER** (qui rappelle le prochain niveau) ; trois tuiles : **Boutique**, **Vestiaire** (apparence du boulet et chevalier compagnon, en onglets) et **Talents** ; porte-monnaie, aide « ? » et son en haut.
+- **Fiche d'un niveau** : ses boulets, ses 5 étoiles (objectif et prime de chacune), le mode (Classique / Chrono), l'équipement (compagnon et boosts en stock, qui ouvrent le Vestiaire ou la Boutique) et JOUER.
 - **Les ères** : une carte illustrée par ère (scène peinte en SVG : temple et soleil aztèques, pyramides, citadelle, cité vapeur, ville néon). Une ère verrouillée est en gris et affiche ses conditions d'ouverture, cochées au fur et à mesure.
 - **Le menu d'une ère** : bandeau illustré, jauge des boulets secourus avec le seuil de l'ère suivante, état du boss, puis la liste des niveaux. Il se place de lui-même sur le prochain niveau à jouer ; après une partie, on y revient directement.
 

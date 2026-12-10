@@ -41,6 +41,8 @@ export class RunState {
   coins = 0;
   /** Pièces et jarres déjà prises : elles ne reviennent pas après une reprise au checkpoint. */
   coinIds = new Set<string>();
+  /** Secondes de combo en plus (talent Combo tenace). */
+  comboBonus = 0;
 
   get multiplier(): number {
     return Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.combo / COMBO_PER_LEVEL));
@@ -52,8 +54,8 @@ export class RunState {
     this.score += gained;
     this.combo += opts.comboGain ?? 1;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
-    const window = Math.max(this.comboTimer, COMBO_WINDOW) + (opts.timerBonus ?? 0);
-    this.comboTimer = Math.min(COMBO_WINDOW_MAX, window);
+    const window = Math.max(this.comboTimer, COMBO_WINDOW + this.comboBonus) + (opts.timerBonus ?? 0);
+    this.comboTimer = Math.min(COMBO_WINDOW_MAX + this.comboBonus, window);
     return gained;
   }
 

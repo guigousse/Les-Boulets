@@ -8,7 +8,7 @@ import { ALL_COINS_BONUS } from '../data/coins';
 import { boostById } from '../data/shop';
 import type { BoostId } from '../data/shop';
 import { characterFor } from '../data/boulets';
-import { PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS, TREASURE_COINS } from '../data/rewards';
+import { DISCOUNT, PLANNED_STARS, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS, TREASURE_COINS } from '../data/rewards';
 import type { Perks, SkinDef, StarKind, TalentDef } from '../data/rewards';
 
 /** Une prime versée une fois (exploit, boulet, ère). */
@@ -305,7 +305,7 @@ export class Progress {
   }
 
   // ————————————————————————————————————— Étoiles, primes, talents, apparences
-  /** Les 4 étoiles d'un niveau. */
+  /** Les 5 étoiles d'un niveau. */
   stars(levelId: string): Record<StarKind, boolean> {
     const rec = this.data.levels[levelId];
     const entry = WORLDS.flatMap((w) => w.levels).find((l) => l.id === levelId);
@@ -313,6 +313,7 @@ export class Progress {
     const got = this.freedBoulets(levelId);
     return {
       clear: !!rec?.completed,
+      score: !!rec?.completed && !!entry?.scoreGoal && rec.bestScore >= entry.scoreGoal,
       boulets: !!rec?.completed && ids.every((id) => got.has(id)),
       perfect: !!rec?.perfect,
       chrono: this.data.chrono[levelId] !== undefined,
@@ -332,6 +333,11 @@ export class Progress {
 
   maxStars(worlds: WorldDef[] = WORLDS): number {
     return worlds.reduce((n, w) => n + w.levels.filter((l) => l.load).length * STAR_KINDS.length, 0);
+  }
+
+  /** Étoiles du jeu complet (ères en construction comprises). */
+  plannedStars(): number {
+    return PLANNED_STARS;
   }
 
   hasTalent(id: TalentDef['id'], stars = this.totalStars()): boolean {
@@ -383,7 +389,7 @@ export class Progress {
   /** Toutes les apparences : boulets des ères jouables, puis spéciales. */
   skins(): { skin: SkinDef; owned: boolean; era: string }[] {
     const list: { skin: SkinDef; owned: boolean; era: string }[] = [];
-    const allStars = this.totalStars() >= this.maxStars();
+    const allStars = this.totalStars() >= PLANNED_STARS;
     for (const w of WORLDS) {
       let total = 0;
       let freed = 0;
@@ -456,9 +462,15 @@ export class Progress {
     return Math.max(0, (this.data.boostsBought[id] ?? 0) - (this.data.boostsUsed[id] ?? 0));
   }
 
+  /** Prix d'un boost (Ristourne comprise). */
+  price(id: BoostId): number {
+    const base = boostById(id).price;
+    return this.hasTalent('discount') ? Math.round(base * DISCOUNT) : base;
+  }
+
   /** Achète un boost : renvoie false si le solde ne suffit pas. */
   buy(id: BoostId): boolean {
-    const price = boostById(id).price;
+    const price = this.price(id);
     if (this.coins < price) return false;
     this.data.coinsSpent += price;
     this.data.boostsBought[id] = (this.data.boostsBought[id] ?? 0) + 1;

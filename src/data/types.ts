@@ -175,6 +175,8 @@ export interface LevelEntry {
   isBoss?: boolean;
   /** Mécanique présentée pour la première fois dans ce niveau. */
   introduces?: string;
+  /** Score à atteindre pour l'étoile « Score ». */
+  scoreGoal?: number;
 }
 
 export interface WorldDef {

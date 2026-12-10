@@ -1,7 +1,7 @@
 /**
- * Écrans DOM : choix de l'ère, menu d'une ère (niveaux), fiche de niveau avec choix
- * du mode et du chevalier, chevaliers, pause, plus de boulets, temps écoulé,
- * célébration de fin de niveau.
+ * Écrans DOM : menu principal (JOUER, Boutique, Vestiaire, Talents), choix de
+ * l'ère, menu d'une ère (niveaux), fiche de niveau (étoiles, mode, équipement),
+ * pause, plus de boulets, temps écoulé, célébration de fin de niveau.
  */
 import { KNIGHTS, knightById } from '../data/knights';
 import type { LevelEntry, WorldDef } from '../data/types';
@@ -13,6 +13,7 @@ import type { CompletionBreakdown, GameMode } from '../game/session';
 import { characterFor } from '../data/boulets';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
 import { PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
+import type { StarKind } from '../data/rewards';
 import { drawBoostIcon, formatTime } from '../render/hud';
 import { BOOSTS } from '../data/shop';
 import type { BoostId } from '../data/shop';
@@ -91,37 +92,119 @@ export class Screens {
     applyEra(this.root, worldId);
   }
 
-  // ————————————————————————————————————— Écran des ères
-  /** Accueil : une carte illustrée par ère, grisée tant qu'elle est verrouillée. */
+  // ————————————————————————————————————— Menu principal
+  /**
+   * Menu principal : le boulet du joueur, ses étoiles, un grand bouton JOUER
+   * (choix de l'ère), et trois tuiles : Boutique, Vestiaire, Talents.
+   */
   home(actions: MenuActions): void {
+    this.clear();
+    applyEra(this.root, null);
+    this.root.className = 'screen menu main-menu';
+
+    const top = el('header', 'main-top');
+    top.append(this.walletButton(actions));
+    top.append(button('?', 'icon round', () => this.help()));
+    top.append(this.muteButton(actions));
+    this.root.append(top);
+
+    const skin = this.progress.activeSkin();
+    const hero = el('div', 'main-hero');
+    hero.innerHTML = `
+      <img class="main-boulet" src="${skin ? bouletPortrait(120, skin.look, { mood: 'happy' }) : bouletIcon(120, 'happy')}" alt="">
+      <h1>LES BOULETS</h1>
+      <p class="tag">Libérez-les à travers les âges !</p>`;
+    this.root.append(hero);
+
+    let freed = 0;
+    let total = 0;
+    for (const w of WORLDS) {
+      const st = this.progress.worldStatus(w);
+      freed += st.freed;
+      total += st.total;
+    }
+    const stars = this.progress.totalStars();
+    this.root.append(
+      el(
+        'div',
+        'main-stats',
+        `<span><i class="star">★</i> <b>${stars}</b> / ${this.progress.plannedStars()}</span>
+         <span><img src="${bouletIcon(18)}" alt=""> <b>${freed}</b> / ${total}</span>
+         <span>🛡️ <b>${this.progress.data.knights.length}</b> / ${KNIGHTS.length}</span>`,
+      ),
+    );
+
+    const next = this.nextLevel(actions);
+    const play = button(
+      `<span class="pl">JOUER</span>${next ? `<small>${next.level.name}</small>` : ''}`,
+      'primary play-btn',
+      () => this.eras(actions),
+    );
+    this.root.append(play);
+
+    const talent = TALENTS.find((t) => t.stars > stars);
+    const tiles = el('div', 'main-tiles');
+    tiles.append(
+      button(
+        `<span class="ti-ic"><i class="coin big"></i></span><b>Boutique</b><small class="wallet"><b>${fmt(this.progress.coins)}</b> pièces</small>`,
+        'tile',
+        () => this.shop(),
+      ),
+      button(
+        `<span class="ti-ic"><img src="${skin ? bouletPortrait(44, skin.look, { mood: 'happy' }) : bouletIcon(44, 'happy')}" alt=""></span><b>Vestiaire</b><small>${this.progress.skins().filter((k) => k.owned).length + 1} apparences</small>`,
+        'tile',
+        () => this.wardrobe(actions),
+      ),
+      button(
+        `<span class="ti-ic star">★</span><b>Talents</b><small>${talent ? `${stars} / ${talent.stars} ★` : 'Tous !'}</small>`,
+        'tile',
+        () => this.talents(),
+      ),
+    );
+    this.root.append(tiles);
+
+    const cloud = { on: '☁️ Progression sauvegardée sur votre compte', syncing: '☁️ Synchronisation de la progression…', off: '💾 Progression sauvegardée sur cet appareil' }[this.progress.cloud];
+    this.root.append(el('p', `save-state ${this.progress.cloud}`, cloud));
+  }
+
+  /** Prochain niveau à jouer (le premier ouvert et pas encore terminé). */
+  private nextLevel(actions: MenuActions): { world: WorldDef; level: LevelEntry } | undefined {
+    for (const world of WORLDS)
+      for (const level of world.levels)
+        if (level.load && actions.isUnlocked(level.id) && !this.progress.record(level.id)?.completed) return { world, level };
+    return undefined;
+  }
+
+  /** Comment jouer. */
+  help(): void {
+    const modal = this.modal();
+    const card = modal.querySelector('.card')!;
+    card.innerHTML = `<h2>Comment jouer</h2>
+      <div class="help-list">
+        <p><b>Flippers</b> : touchez la moitié gauche ou droite de l’écran (clavier ← / →, ou A / L).</p>
+        <p><b>SECOUSSE</b> : le bouton du bas (Espace) bouscule la table quand le boulet est coincé.</p>
+        <p><b>But</b> : grimper de salle en salle jusqu’au portail en libérant les boulets en cage. Chaque boulet libéré vous donne une bille de plus.</p>
+        <p><b>Étoiles</b> : 5 par niveau (terminé, tous les boulets, score, Perfect, Chrono). Elles débloquent des <b>talents</b> et rapportent des pièces.</p>
+        <p><b>Pièces</b> : ramassez-les (et brisez les jarres) pour acheter des boosts à la boutique.</p>
+        <p><b>Vestiaire</b> : chaque boulet libéré devient une apparence ; les chevaliers vaincus deviennent des compagnons.</p>
+      </div>`;
+    const act = el('div', 'actions');
+    act.append(button('Compris', 'primary', () => modal.remove()));
+    card.append(act);
+  }
+
+  // ————————————————————————————————————— Choix de l'ère
+  /** Une carte illustrée par ère, grisée tant qu'elle est verrouillée. */
+  eras(actions: MenuActions): void {
     this.clear();
     applyEra(this.root, null);
     this.root.className = 'screen menu home';
 
-    const head = el('header', 'menu-head');
-    head.innerHTML = `
-      <img class="logo-boulet" src="${bouletIcon(40, 'happy')}" alt="">
-      <div><h1>LES BOULETS</h1><p class="tag">Libérez-les à travers les âges !</p></div>`;
-    head.append(this.muteButton(actions));
-    this.root.append(head);
-
-    let freedTotal = 0;
-    let bouletTotal = 0;
-    for (const w of WORLDS) {
-      const st = this.progress.worldStatus(w);
-      freedTotal += st.freed;
-      bouletTotal += st.total;
-    }
-    const stats = el(
-      'div',
-      'stats',
-      `<span class="big"><img src="${bouletIcon(16)}" alt=""> <b>${freedTotal}</b> / ${bouletTotal} boulets libérés</span>
-       <span>🛡️ ${this.progress.data.knights.length} / ${KNIGHTS.length} chevaliers</span>
-       <span class="star-count">★ <b>${this.progress.totalStars()}</b> / ${this.progress.maxStars()}</span>`,
-    );
-    stats.append(this.walletButton(actions));
-    this.root.append(stats);
-    this.root.append(el('p', 'section-title', 'Choisissez une ère'));
+    const top = el('header', 'era-top');
+    top.append(button('‹ Menu', 'small back', () => this.home(actions)));
+    top.append(el('span', 'era-top-title', 'Les ères'));
+    top.append(this.walletButton(actions));
+    this.root.append(top);
 
     const list = el('div', 'eras');
     let focus: HTMLElement | null = null;
@@ -138,10 +221,12 @@ export class Screens {
       let body: string;
       if (open && st.levelsPlayable) {
         const pct = st.total ? Math.round((st.freed / st.total) * 100) : 0;
+        const ws = this.worldStars(world);
         body = `
           <div class="era-progress"><i style="width:${pct}%"></i></div>
           <div class="era-meta">
             <span><img src="${bouletIcon(14)}" alt=""> ${st.freed} / ${st.total}</span>
+            <span><i class="star">★</i> ${ws.got} / ${ws.max}</span>
             <span>${st.levelsDone} / ${st.levelsPlayable} niveaux</span>
             <span>${st.bossBeaten ? '☠ Boss vaincu' : '☠ Boss à vaincre'}</span>
           </div>`;
@@ -178,9 +263,19 @@ export class Screens {
       list.append(card);
     });
     this.root.append(list);
-    this.root.append(this.footer(actions));
     const target = focus as HTMLElement | null;
     if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest' }));
+  }
+
+  private worldStars(world: WorldDef): { got: number; max: number } {
+    let got = 0;
+    let max = 0;
+    for (const l of world.levels) {
+      if (!l.load) continue;
+      got += this.progress.starCount(l.id);
+      max += STAR_KINDS.length;
+    }
+    return { got, max };
   }
 
   // ————————————————————————————————————— Menu d'une ère
@@ -193,10 +288,10 @@ export class Screens {
     const next = WORLDS[WORLDS.indexOf(world) + 1];
 
     const top = el('header', 'era-top');
-    top.append(button('‹ Ères', 'small back', () => this.home(actions)));
-    top.append(el('span', 'era-top-title', `Ère ${world.number}`));
+    top.append(button('‹ Ères', 'small back', () => this.eras(actions)));
+    const ws = this.worldStars(world);
+    top.append(el('span', 'era-top-title', `Ère ${world.number} · <i class="star">★</i> ${ws.got} / ${ws.max}`));
     top.append(this.walletButton(actions));
-    top.append(this.muteButton(actions));
     this.root.append(top);
 
     const hero = el('div', 'era-hero');
@@ -206,7 +301,6 @@ export class Screens {
     this.root.append(hero);
 
     if (!st.levelsPlayable) this.root.append(el('p', 'era-soon', '🚧 Cette ère est en construction : ses niveaux arrivent bientôt.'));
-    // Avancement vers l'ère suivante : jauge de boulets avec le seuil, et le boss.
     if (st.levelsPlayable) {
       const pct = st.total ? (st.freed / st.total) * 100 : 0;
       const mark = st.total ? (st.quota / st.total) * 100 : 50;
@@ -215,14 +309,14 @@ export class Screens {
         <div class="goal-row"><span><img src="${bouletIcon(16)}" alt=""> <b>${st.freed}</b> / ${st.total} boulets secourus</span>
         <span class="${st.bossBeaten ? 'ok' : ''}">${st.bossBeaten ? '✓ Boss vaincu' : '☠ Boss à vaincre'}</span></div>
         <div class="goal-bar"><i style="width:${pct}%"></i><em style="left:${mark}%"></em></div>
-        ${this.eraPrizeLine(world, st.freed, st.total)}
         <p class="goal-hint">${
           !next
             ? 'Dernière ère : libérez-les tous !'
             : st.bossBeaten && st.freed >= st.quota
               ? `✓ Ère suivante ouverte : <b>${next.name}</b>`
               : `Pour ouvrir <b>${next.name}</b> : vaincre le boss et secourir <b>${st.quota}</b> boulets.`
-        }</p>`;
+        }</p>
+        ${this.eraPrizeLine(world, st.freed, st.total)}`;
       this.root.append(goal);
     }
 
@@ -230,25 +324,24 @@ export class Screens {
     let focus: HTMLElement | null = null;
     for (const lvl of world.levels) {
       const rec = this.progress.record(lvl.id);
-      const chrono = this.progress.chronoBest(lvl.id);
       const unlocked = !!lvl.load && actions.isUnlocked(lvl.id);
       const node = el('button', `node ${unlocked ? '' : 'locked'} ${lvl.isBoss ? 'boss' : ''} ${rec?.completed ? 'done' : ''}`);
       const status = !lvl.load
         ? 'En construction'
         : unlocked
           ? rec?.completed
-            ? 'Terminé'
+            ? `Record ${fmt(rec.bestScore)}`
             : 'À jouer'
           : lvl.isBoss
-            ? '🔒 Terminez les 4 niveaux pour l’affronter'
+            ? '🔒 Terminez les 4 niveaux'
             : '🔒 Terminez le niveau précédent';
       node.innerHTML = `
         <div class="num">${lvl.isBoss ? '☠' : lvl.number}</div>
         <div class="info">
           <div class="name">${lvl.name}</div>
-          <div class="sub">${lvl.load && unlocked ? `${this.starsMini(lvl.id)} ` : ''}${status}${rec ? ` · ${fmt(rec.bestScore)} pts` : ''}${chrono !== undefined ? ` <span class="chrono-mini">⏱ ${formatTime(chrono)}</span>` : ''}</div>
+          <div class="sub">${lvl.load && unlocked ? `${this.starsMini(lvl.id)} ` : ''}${status}</div>
           ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
-          ${this.portraitRow(lvl, 30)}
+          ${unlocked ? this.portraitRow(lvl, 30) : ''}
         </div>
         ${unlocked ? '<span class="go">▶</span>' : ''}`;
       if (unlocked) node.addEventListener('click', () => this.levelDetail(lvl, world, actions));
@@ -256,24 +349,14 @@ export class Screens {
       path.append(node);
     }
     this.root.append(path);
-    this.root.append(this.footer(actions));
     const target = focus as HTMLElement | null;
     if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
   }
 
-  /** Les 4 étoiles d'un niveau, en petit. */
+  /** Les 5 étoiles d'un niveau, en petit. */
   private starsMini(levelId: string): string {
     const st = this.progress.stars(levelId);
     return `<span class="stars-mini" title="${STAR_KINDS.map((k) => `${st[k] ? '★' : '☆'} ${STAR_LABEL[k]}`).join(' · ')}">${STAR_KINDS.map((k) => `<i class="${st[k] ? 'on' : ''}">★</i>`).join('')}</span>`;
-  }
-
-  /** Les 4 objectifs étoilés d'un niveau, avec leur prime. */
-  private starGoals(levelId: string): string {
-    const st = this.progress.stars(levelId);
-    const next = TALENTS.find((t) => t.stars > this.progress.totalStars());
-    return `<p class="kicker">Étoiles</p><div class="star-goals">${STAR_KINDS.map(
-      (k) => `<div class="sg ${st[k] ? 'on' : ''}"><i>★</i><span>${STAR_LABEL[k]}</span><em>${st[k] ? '✓' : `<i class="coin"></i>+${PRIZE[k]}`}</em></div>`,
-    ).join('')}</div>${next ? `<p class="hint small">★ ${this.progress.totalStars()} / ${next.stars} pour le talent <b>${next.name}</b> : ${next.description}</p>` : ''}`;
   }
 
   /** Récompense d'une ère entièrement libérée. */
@@ -281,24 +364,35 @@ export class Screens {
     const skin = SPECIAL_SKINS.find((k) => k.era === world.id);
     if (!skin || !total) return '';
     const done = freed >= total;
-    return `<p class="goal-prize ${done ? 'ok' : ''}"><img src="${bouletPortrait(26, skin.look, { silhouette: !done, mood: 'happy' })}" alt=""> ${
-      done ? `✓ Collection complète : <b>${skin.name}</b> débloqué !` : `Libérez-les <b>tous</b> : apparence <b>${skin.name}</b> + <i class="coin"></i>${PRIZE.era}`
-    }</p>`;
+    return `<p class="goal-prize ${done ? 'ok' : ''}"><img src="${bouletPortrait(26, skin.look, { silhouette: !done, mood: 'happy' })}" alt=""><span>${
+      done ? `✓ Collection complète : <b>${skin.name}</b> débloqué !` : `Libérez-les <b>tous</b> : apparence <b>${skin.name}</b> + <i class="coin"></i> ${PRIZE.era}`
+    }</span></p>`;
   }
 
-  // ————————————————————————————————————— Talents et apparences
+  // ————————————————————————————————————— Talents
   talents(): void {
     const modal = this.modal();
     const card = modal.querySelector('.card')!;
     const stars = this.progress.totalStars();
+    const next = TALENTS.find((t) => t.stars > stars);
+    const prev = [...TALENTS].reverse().find((t) => t.stars <= stars)?.stars ?? 0;
+    const pct = next ? ((stars - prev) / (next.stars - prev)) * 100 : 100;
     card.innerHTML = `<h2>Talents</h2>
-      <p class="shop-wallet">★ <b>${stars}</b> / ${this.progress.maxStars()} étoiles</p>
-      <p class="hint">Chaque niveau a 4 étoiles : le terminer, libérer <b>tous</b> ses boulets, réussir un <b>Perfect</b> et le mode <b>Chrono</b>. Les étoiles débloquent des talents permanents, et chaque exploit rapporte des pièces une fois.</p>`;
+      <p class="shop-wallet"><i class="star">★</i> <b>${stars}</b> / ${this.progress.plannedStars()}</p>
+      ${next ? `<div class="goal-bar talent-bar"><i style="width:${pct}%"></i></div><p class="hint small">Encore <b>${next.stars - stars} ★</b> pour <b>${next.name}</b>.</p>` : ''}
+      <p class="hint small">5 étoiles par niveau : le terminer, libérer <b>tous</b> ses boulets, battre son <b>score</b>, réussir un <b>Perfect</b> et le <b>Chrono</b>. Chaque étoile rapporte aussi des pièces, une fois.</p>`;
     const list = el('div', 'talent-list');
     for (const t of TALENTS) {
       const on = stars >= t.stars;
       const item = el('div', `talent ${on ? 'on' : 'locked'}`);
       item.innerHTML = `<span class="ti">${on ? t.icon : '🔒'}</span><div><b>${t.name}</b><p>${t.description}</p></div><span class="tstars">★ ${t.stars}</span>`;
+      list.append(item);
+    }
+    const star = SPECIAL_SKINS.find((k) => k.allStars);
+    if (star) {
+      const on = stars >= this.progress.plannedStars();
+      const item = el('div', `talent ${on ? 'on' : 'locked'}`);
+      item.innerHTML = `<span class="ti"><img src="${bouletPortrait(32, star.look, { silhouette: !on, mood: 'happy' })}" alt=""></span><div><b>${star.name}</b><p>L’apparence ultime.</p></div><span class="tstars">★ ${this.progress.plannedStars()}</span>`;
       list.append(item);
     }
     card.append(list);
@@ -307,47 +401,110 @@ export class Screens {
     card.append(act);
   }
 
-  skins(): void {
-    const modal = this.modal('skins');
+  // ————————————————————————————————————— Vestiaire
+  /** Vestiaire : l'apparence du boulet et le chevalier compagnon. */
+  wardrobe(actions: MenuActions, tab: 'skin' | 'knight' = 'skin', onClose?: () => void): void {
+    const modal = this.modal('wardrobe');
     const card = modal.querySelector('.card')!;
-    const render = () => {
-      const all = this.progress.skins();
-      const active = this.progress.activeSkin()?.id ?? null;
-      const owned = all.filter((k) => k.owned).length;
-      card.innerHTML = `<h2>Apparences</h2>
-        <p class="hint">Chaque boulet libéré peut devenir <b>votre</b> boulet. Libérez toute une ère pour son apparence dorée. (${owned} / ${all.length})</p>`;
-      const grid = el('div', 'skin-grid');
-      const classic = button(
-        `<img src="${bouletIcon(44, 'happy')}" alt=""><span>Classique</span>`,
-        `skin ${active === null ? 'on' : ''}`,
-        () => {
-          this.progress.setSkin(null);
-          render();
-        },
+    const close = () => {
+      modal.remove();
+      if (onClose) onClose();
+      else if (this.root.classList.contains('main-menu')) this.home(actions);
+    };
+    const render = (t: 'skin' | 'knight') => {
+      card.innerHTML = '<h2>Vestiaire</h2>';
+      const tabs = el('div', 'seg');
+      tabs.append(
+        button('🎨 Apparence', t === 'skin' ? 'on' : '', () => render('skin')),
+        button('🛡️ Chevalier', t === 'knight' ? 'on' : '', () => render('knight')),
       );
-      grid.append(classic);
-      for (const k of all) {
-        const special = SPECIAL_SKINS.some((s) => s.id === k.skin.id);
-        const b = button(
-          `<img src="${bouletPortrait(44, k.skin.look, { silhouette: !k.owned, mood: k.owned ? 'happy' : 'idle' })}" alt=""><span>${k.owned ? k.skin.name : '???'}</span>`,
-          `skin ${active === k.skin.id ? 'on' : ''} ${k.owned ? '' : 'locked'} ${special ? 'special' : ''}`,
-          () => {
-            if (!k.owned) {
-              b.querySelector('span')!.textContent = k.skin.how;
-              return;
-            }
-            this.progress.setSkin(k.skin.id);
-            render();
-          },
-        );
-        grid.append(b);
-      }
-      card.append(grid);
+      card.append(tabs);
+      if (t === 'skin') card.append(this.skinPicker(() => render('skin')));
+      else card.append(this.knightPicker(() => render('knight')));
       const act = el('div', 'actions');
-      act.append(button('Fermer', 'ghost', () => modal.remove()));
+      act.append(button('Fermer', 'ghost', close));
       card.append(act);
     };
-    render();
+    render(tab);
+  }
+
+  private skinPicker(refresh: () => void): HTMLElement {
+    const wrap = el('div', 'skin-wrap');
+    const all = this.progress.skins();
+    const active = this.progress.activeSkin()?.id ?? null;
+    wrap.append(el('p', 'hint small', 'Chaque boulet libéré peut devenir <b>votre</b> boulet. Libérez toute une ère pour son apparence dorée.'));
+    const groups: { title: string; items: typeof all }[] = [];
+    for (const w of WORLDS) {
+      const items = all.filter((k) => k.era === w.id);
+      if (items.length) groups.push({ title: w.name, items });
+    }
+    const special = all.filter((k) => k.era === 'stars');
+    const first = el('div', 'skin-grid');
+    first.append(
+      button(`<img src="${bouletIcon(44, 'happy')}" alt=""><span>Classique</span>`, `skin ${active === null ? 'on' : ''}`, () => {
+        this.progress.setSkin(null);
+        refresh();
+      }),
+    );
+    for (const k of special) first.append(this.skinButton(k, active, refresh));
+    wrap.append(first);
+    for (const g of groups) {
+      const owned = g.items.filter((k) => k.owned).length;
+      wrap.append(el('p', 'kicker skin-head', `${g.title} · ${owned} / ${g.items.length}`));
+      const grid = el('div', 'skin-grid');
+      for (const k of g.items) grid.append(this.skinButton(k, active, refresh));
+      wrap.append(grid);
+    }
+    return wrap;
+  }
+
+  private skinButton(k: ReturnType<Progress['skins']>[number], active: string | null, refresh: () => void): HTMLButtonElement {
+    const special = SPECIAL_SKINS.some((s) => s.id === k.skin.id);
+    const b = button(
+      `<img src="${bouletPortrait(44, k.skin.look, { silhouette: !k.owned, mood: k.owned ? 'happy' : 'idle' })}" alt=""><span>${k.owned ? k.skin.name : '???'}</span>`,
+      `skin ${active === k.skin.id ? 'on' : ''} ${k.owned ? '' : 'locked'} ${special ? 'special' : ''}`,
+      () => {
+        if (!k.owned) {
+          b.querySelector('span')!.textContent = k.skin.how;
+          return;
+        }
+        this.progress.setSkin(k.skin.id);
+        refresh();
+      },
+    );
+    return b;
+  }
+
+  private knightPicker(refresh: () => void): HTMLElement {
+    const wrap = el('div', 'knight-list');
+    wrap.append(el('p', 'hint small', 'Libérés après chaque boss, ils vous accompagnent dans tous les niveaux avec leur pouvoir.'));
+    const none = el('div', `knight ${this.progress.data.activeKnight === null ? 'on' : ''}`);
+    none.innerHTML = '<span class="none-k">∅</span><div><b>Aucun compagnon</b><p>Le boulet joue seul.</p></div>';
+    if (this.progress.data.activeKnight !== null)
+      none.append(
+        button('Choisir', 'small', () => {
+          this.progress.setActiveKnight(null);
+          refresh();
+        }),
+      );
+    wrap.append(none);
+    for (const k of KNIGHTS) {
+      const owned = this.progress.data.knights.includes(k.id);
+      const on = this.progress.data.activeKnight === k.id;
+      const item = el('div', `knight ${owned ? '' : 'locked'} ${on ? 'on' : ''}`);
+      item.innerHTML = `
+        <img src="${bouletIcon(34, owned ? 'happy' : 'idle', k.color, !owned)}" alt="">
+        <div><b>${owned ? k.name : '???'}</b><p>${owned ? k.description : 'Prisonnier d’un boss d’un âge lointain.'}</p></div>`;
+      if (owned)
+        item.append(
+          button(on ? 'Actif' : 'Choisir', on ? 'primary small' : 'small', () => {
+            this.progress.setActiveKnight(k.id);
+            refresh();
+          }),
+        );
+      wrap.append(item);
+    }
+    return wrap;
   }
 
   /** Porte-monnaie (ouvre la boutique). */
@@ -364,21 +521,23 @@ export class Screens {
   shop(onClose?: () => void): void {
     const modal = this.modal('shop');
     const card = modal.querySelector('.card')!;
+    const discount = this.progress.hasTalent('discount');
     const render = () => {
       card.innerHTML = `
         <h2>Boutique</h2>
         <p class="shop-wallet"><i class="coin big"></i><b>${fmt(this.progress.coins)}</b> pièces</p>
-        <p class="hint">Ramassez les pièces des niveaux (et brisez les jarres !). Chaque boost s’utilise <b>une fois par niveau</b> au plus, avec les boutons à droite de l’écran.</p>`;
+        <p class="hint small">Ramassez les pièces des niveaux (et brisez les jarres !). Chaque boost sert <b>une fois par niveau</b> au plus, avec les boutons à droite de l’écran.${discount ? ' <b>Ristourne : −20 %</b>.' : ''}</p>`;
       const list = el('div', 'shop-list');
       for (const b of BOOSTS) {
         const n = this.progress.boostCount(b.id);
-        const can = this.progress.coins >= b.price;
+        const price = this.progress.price(b.id);
+        const can = this.progress.coins >= price;
         const item = el('div', 'shop-item');
         item.innerHTML = `
           <img src="${boostIcon(b.id, 44)}" alt="">
           <div class="si-text"><b>${b.name}</b><p>${b.description}</p>
           <span class="stock ${n ? 'some' : ''}">En stock : ${n}</span>${b.inGame ? '' : ' <span class="stock">· proposé quand on a perdu tous ses boulets</span>'}</div>`;
-        const buy = button(`<i class="coin"></i>${b.price}`, `buy ${can ? 'primary' : 'locked'}`, () => {
+        const buy = button(`<i class="coin"></i>${price}`, `buy ${can ? 'primary' : 'locked'}`, () => {
           if (!this.progress.buy(b.id)) {
             buy.classList.add('shake');
             window.setTimeout(() => buy.classList.remove('shake'), 400);
@@ -404,25 +563,11 @@ export class Screens {
   }
 
   private muteButton(actions: MenuActions): HTMLButtonElement {
-    const mute = button(this.progress.data.muted ? '🔇' : '🔊', 'icon', () => {
+    const mute = button(this.progress.data.muted ? '🔇' : '🔊', 'icon round', () => {
       actions.toggleMute();
       mute.innerHTML = this.progress.data.muted ? '🔇' : '🔊';
     });
     return mute;
-  }
-
-  private footer(actions: MenuActions): HTMLElement {
-    const foot = el('footer', 'menu-foot');
-    const row = el('div', 'foot-row');
-    row.append(button('★ Talents', 'talent-btn', () => this.talents()));
-    row.append(button('🎨 Apparences', '', () => this.skins()));
-    row.append(button('🛡️ Chevaliers', '', () => this.knights(actions)));
-    row.append(button('<i class="coin"></i> Boutique', 'shop-btn', () => this.shop()));
-    foot.append(row);
-    const cloud = { on: '☁️ Progression sauvegardée sur votre compte', syncing: '☁️ Synchronisation de la progression…', off: '💾 Progression sauvegardée sur cet appareil' }[this.progress.cloud];
-    foot.append(el('p', `save-state ${this.progress.cloud}`, cloud));
-    foot.append(el('p', 'help', 'Mobile : touche à gauche / à droite · bouton SECOUSSE<br>Clavier : ← / → (ou A / L), Espace = secousse ou relancer, Échap = pause'));
-    return foot;
   }
 
   /** Rangée des boulets d'un niveau : en couleur si libérés, en silhouette sinon. */
@@ -439,19 +584,11 @@ export class Screens {
       .join('')}</div>`;
   }
 
-  private bouletGallery(lvl: LevelEntry): string {
-    const ids = bouletIdsOf(lvl);
-    if (!ids.length) return '';
-    const got = this.progress.freedBoulets(lvl.id);
-    return `<p class="kicker">Boulets à libérer</p><div class="gallery">${ids
-      .map((id) => {
-        const c = characterFor(lvl.id, id);
-        const ok = got.has(id);
-        return `<figure class="${ok ? 'got' : 'miss'}"><img src="${bouletPortrait(44, c.look, { silhouette: !ok, mood: ok ? 'happy' : 'idle' })}" alt=""><figcaption>${ok ? c.name : '???'}</figcaption></figure>`;
-      })
-      .join('')}</div>`;
-  }
-
+  // ————————————————————————————————————— Fiche d'un niveau
+  /**
+   * Fiche d'un niveau : ses 5 étoiles (objectif et prime), ses boulets, le
+   * mode de jeu, l'équipement (compagnon et boosts en stock), et JOUER.
+   */
   private levelDetail(lvl: LevelEntry, world: WorldDef, actions: MenuActions, gameMode: GameMode = 'classic'): void {
     const rec = this.progress.record(lvl.id);
     const chronoOpen = actions.isChronoUnlocked(lvl.id);
@@ -459,112 +596,73 @@ export class Screens {
     const def = lvl.load?.();
     const limit = def ? chronoLimit(def) : 0;
     const best = this.progress.chronoBest(lvl.id);
-    const modal = this.modal();
+    const st = this.progress.stars(lvl.id);
+    const ids = bouletIdsOf(lvl);
+    const got = this.progress.freedBoulets(lvl.id);
+    const freed = ids.filter((id) => got.has(id)).length;
+    const reopen = (m: GameMode = gameMode) => this.levelDetail(lvl, world, actions, m);
+    const modal = this.modal('sheet');
     const card = modal.querySelector('.card')!;
+    const goals: Record<StarKind, string> = {
+      clear: 'Atteindre le portail',
+      boulets: `Libérer tous les boulets (${freed} / ${ids.length})`,
+      score: `Score de ${fmt(lvl.scoreGoal ?? 0)}${rec ? ` <small>· record ${fmt(rec.bestScore)}</small>` : ''}`,
+      perfect: 'Tous les boulets sans perdre de bille',
+      chrono: `Chrono en moins de ${formatTime(limit)}${best !== undefined ? ` <small>· ${formatTime(best)}</small>` : ''}`,
+    };
     card.innerHTML = `
       <p class="kicker">Ère ${world.number} · Niveau ${lvl.number}${lvl.isBoss ? ' · BOSS' : ''}</p>
       <h2>${lvl.name}</h2>
-      ${lvl.introduces ? `<p class="hint">Au programme : <b>${lvl.introduces}</b></p>` : ''}
-      <div class="records">
-        <div><span>Meilleur score</span><b>${rec ? fmt(rec.bestScore) : '—'}</b></div>
-        <div><span>Meilleur temps</span><b>${rec?.bestTime != null ? formatTime(rec.bestTime) : '—'}</b></div>
-        <div><span>Boulets</span><b>${rec ? `${rec.bestBoulets} / ${rec.totalBoulets}` : '?'}</b></div>
-        <div><span>Perfect</span><b>${rec?.perfect ? '★' : '☆'}</b></div>
-        <div><span>Pièces</span><b><i class="coin"></i> ${this.progress.coinBest(lvl.id)} / ${def ? levelCoinTotal(def) : '?'}</b></div>
-      </div>
-      ${this.starGoals(lvl.id)}
-      ${this.bouletGallery(lvl)}`;
-    // Boosts emportés (tous ceux en stock), et accès à la boutique.
-    const owned = BOOSTS.filter((b) => this.progress.boostCount(b.id) > 0);
-    const bag = el('div', 'boost-bag');
-    bag.innerHTML = `<p class="kicker">Boosts emportés</p><div class="bag-row">${
-      owned.length
-        ? owned.map((b) => `<span class="bag-item" title="${b.name}"><img src="${boostIcon(b.id, 30)}" alt=""><em>${this.progress.boostCount(b.id)}</em></span>`).join('')
-        : '<span class="bag-empty">Aucun boost en stock.</span>'
-    }</div>`;
-    bag.append(
-      button(`<i class="coin"></i> Boutique (${fmt(this.progress.coins)})`, 'small shop-btn', () =>
-        this.shop(() => this.levelDetail(lvl, world, actions, gameMode)),
-      ),
-    );
-    card.append(bag);
-    // Choix du mode.
-    const modes = el('div', 'mode-pick');
-    modes.innerHTML = '<p class="kicker">Mode de jeu</p>';
-    const mrow = el('div', 'mode-row');
+      ${lvl.introduces ? `<p class="intro">${lvl.introduces}</p>` : ''}
+      ${this.portraitRow(lvl, 40)}
+      <ul class="goals">${STAR_KINDS.map(
+        (k) => `<li class="${st[k] ? 'on' : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${st[k] ? '✓' : `<i class="coin"></i>${PRIZE[k]}`}</em></li>`,
+      ).join('')}</ul>
+      <p class="sheet-line">${rec?.bestTime != null ? `⏱ ${formatTime(rec.bestTime)} · ` : ''}<i class="coin"></i> ${this.progress.coinBest(lvl.id)} / ${def ? levelCoinTotal(def) : '?'} pièces</p>`;
+
+    const seg = el('div', 'seg');
     for (const m of MODES) {
       const locked = m.id === 'chrono' && !chronoOpen;
-      const b = button(
-        `<span class="mi">${locked ? '🔒' : m.icon}</span><span>${m.name}</span>`,
-        `mode-opt ${gameMode === m.id ? 'on' : ''} ${locked ? 'locked' : ''}`,
-        () => {
-          if (!locked) this.levelDetail(lvl, world, actions, m.id);
-        },
+      seg.append(
+        button(`${locked ? '🔒' : m.icon} ${m.name}`, `${gameMode === m.id ? 'on' : ''} ${locked ? 'locked' : ''}`, () => {
+          if (!locked) reopen(m.id);
+        }),
       );
-      mrow.append(b);
     }
-    modes.append(mrow);
-    const desc =
-      gameMode === 'chrono'
-        ? `Atteignez le portail en moins de <b>${formatTime(limit)}</b>. Chaque boulet libéré rend <b>${CHRONO_FREE_BONUS} s</b>. Record : <b>${best !== undefined ? formatTime(best) : '—'}</b>`
-        : chronoOpen
-          ? 'Le niveau à votre rythme : 3 boulets, et un de plus par boulet libéré.'
-          : 'Le niveau à votre rythme. Terminez-le pour débloquer le <b>mode Chrono</b>.';
-    modes.append(el('p', 'hint', desc));
-    card.append(modes);
-    const knights = this.progress.data.knights;
-    const pick = el('div', 'knight-pick');
-    pick.innerHTML = '<p class="kicker">Chevalier compagnon</p>';
-    const row = el('div', 'knight-row');
-    const options: (string | null)[] = [null, ...knights];
-    for (const id of options) {
-      const k = knightById(id);
-      const on = this.progress.data.activeKnight === id;
-      const b = button(
-        k ? `<img src="${bouletIcon(26, 'happy', k.color)}" alt=""><span>${k.name.replace('Chevalier ', '')}</span>` : '<span class="none">∅</span><span>Aucun</span>',
-        `knight-opt ${on ? 'on' : ''}`,
-        () => {
-          this.progress.setActiveKnight(id);
-          this.levelDetail(lvl, world, actions, gameMode);
-        },
-      );
-      row.append(b);
-    }
-    pick.append(row);
-    if (!knights.length) pick.append(el('p', 'hint', 'Battez un boss pour libérer votre premier chevalier boulet.'));
-    card.append(pick);
+    card.append(seg);
+    card.append(
+      el(
+        'p',
+        'hint small mode-desc',
+        gameMode === 'chrono'
+          ? `Portail avant <b>${formatTime(limit)}</b> · chaque boulet libéré rend <b>${CHRONO_FREE_BONUS} s</b>.`
+          : chronoOpen
+            ? 'À votre rythme : 3 billes, +1 par boulet libéré.'
+            : 'Terminez le niveau pour ouvrir le <b>mode Chrono</b>.',
+      ),
+    );
+
+    // Équipement : compagnon et boosts en stock (tout se change ailleurs).
+    const knight = knightById(this.progress.data.activeKnight);
+    const owned = BOOSTS.filter((b) => this.progress.boostCount(b.id) > 0);
+    const equip = el('div', 'equip');
+    const kb = button(
+      knight ? `<img src="${bouletIcon(30, 'happy', knight.color)}" alt=""><span><small>Compagnon</small>${knight.name.replace('Chevalier ', '')}</span>` : '<span class="none-k">∅</span><span><small>Compagnon</small>Aucun</span>',
+      'equip-btn',
+      () => this.wardrobe(actions, 'knight', () => reopen()),
+    );
+    if (!this.progress.data.knights.length) kb.disabled = true;
+    const bb = button(
+      `<span class="bag">${owned.length ? owned.map((b) => `<span><img src="${boostIcon(b.id, 26)}" alt=""><em>${this.progress.boostCount(b.id)}</em></span>`).join('') : '<i class="coin big"></i>'}</span><span><small>Boosts</small>${owned.length ? 'En stock' : 'Boutique'}</span>`,
+      'equip-btn',
+      () => this.shop(() => reopen()),
+    );
+    equip.append(kb, bb);
+    card.append(equip);
+
     const act = el('div', 'actions');
     act.append(button('Retour', 'ghost', () => modal.remove()));
-    act.append(button(gameMode === 'chrono' ? 'JOUER ⏱' : 'JOUER', 'primary', () => actions.play(lvl, world, gameMode)));
-    card.append(act);
-  }
-
-  knights(actions: MenuActions): void {
-    const modal = this.modal();
-    const card = modal.querySelector('.card')!;
-    card.innerHTML = '<h2>Chevaliers boulets</h2><p class="hint">Libérés après chaque boss, ils vous accompagnent pour de bon.</p>';
-    const list = el('div', 'knight-list');
-    for (const k of KNIGHTS) {
-      const owned = this.progress.data.knights.includes(k.id);
-      const item = el('div', `knight ${owned ? '' : 'locked'}`);
-      item.innerHTML = `
-        <img src="${bouletIcon(34, owned ? 'happy' : 'idle', k.color, !owned)}" alt="">
-        <div><b>${owned ? k.name : '???'}</b><p>${owned ? k.description : 'Prisonnier d’un boss d’un âge lointain.'}</p></div>`;
-      if (owned) {
-        const on = this.progress.data.activeKnight === k.id;
-        item.append(
-          button(on ? 'Actif' : 'Choisir', on ? 'primary small' : 'small', () => {
-            this.progress.setActiveKnight(on ? null : k.id);
-            modal.remove();
-            this.knights(actions);
-          }),
-        );
-      }
-      list.append(item);
-    }
-    card.append(list);
-    const act = el('div', 'actions');
-    act.append(button('Fermer', 'ghost', () => modal.remove()));
+    act.append(button(gameMode === 'chrono' ? 'JOUER ⏱' : 'JOUER', 'primary big-play', () => actions.play(lvl, world, gameMode)));
     card.append(act);
   }
 
@@ -599,7 +697,7 @@ export class Screens {
       <img class="sad" src="${bouletIcon(48, 'scared')}" alt="">
       <h2>Plus de boulets !</h2>
       ${extra.coins ? `<p class="coins-kept"><i class="coin"></i> ${extra.coins} pièces ramassées : elles sont à vous.</p>` : ''}
-      <p class="hint">Reprendre au <b>${checkpointLabel}</b> coûte <b>15 % du score</b> et remet le <b>combo à zéro</b>.</p>`;
+      <p class="hint">${this.progress.hasTalent('secondWind') ? `Reprendre au <b>${checkpointLabel}</b> : score intact (Second souffle), combo remis à zéro.` : `Reprendre au <b>${checkpointLabel}</b> coûte <b>15 % du score</b> et remet le <b>combo à zéro</b>.`}</p>`;
     const act = el('div', 'actions column');
     if (extra.extraBall) {
       const o = extra.extraBall;
@@ -743,14 +841,14 @@ export class Screens {
       ...(f.treasure ? [`<li><span>Trésor de fin</span><b><i class="coin"></i>+${f.treasure}</b></li>`] : []),
     ];
     return `<div class="reward-block">
-      <p class="stars-big">${this.starsMini(levelId)} <small>★ ${this.progress.totalStars()} / ${this.progress.maxStars()}</small></p>
+      <p class="stars-big">${this.starsMini(levelId)} <small>★ ${this.progress.totalStars()} / ${this.progress.plannedStars()}</small></p>
       ${lines.length ? `<ul class="prizes">${lines.join('')}</ul><p class="prize-total">Primes : <b><i class="coin"></i>+${prizes}</b></p>` : ''}
       ${f.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join('')}
       ${
         f.newSkins.length
           ? `<div class="skin-unlock"><b>Nouvelles apparences :</b> ${f.newSkins
               .map((k) => `<img title="${k.name}" src="${bouletPortrait(34, k.look, { mood: 'happy' })}" alt="">`)
-              .join('')}<p>À choisir dans « Apparences ».</p></div>`
+              .join('')}<p>À choisir dans le Vestiaire.</p></div>`
           : ''
       }
     </div>`;

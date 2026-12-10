@@ -2,28 +2,33 @@
  * Ce que rapporte la collection : étoiles, primes en pièces, talents
  * permanents et apparences de la bille.
  *
- * Chaque niveau porte 4 étoiles :
+ * Chaque niveau porte 5 étoiles :
  *  ★ niveau terminé · ★ tous ses boulets libérés (cumul entre parties)
- *  ★ Perfect · ★ mode Chrono réussi.
+ *  ★ score à battre · ★ Perfect · ★ mode Chrono réussi.
  * Les étoiles ouvrent des talents permanents ; chaque exploit est payé une
  * fois en pièces ; chaque boulet libéré devient une apparence pour la bille,
  * et une ère entièrement libérée offre une apparence dorée.
  */
 import type { CharacterLook } from './boulets';
 
-export type StarKind = 'clear' | 'boulets' | 'perfect' | 'chrono';
-export const STAR_KINDS: StarKind[] = ['clear', 'boulets', 'perfect', 'chrono'];
+export type StarKind = 'clear' | 'boulets' | 'perfect' | 'chrono' | 'score';
+export const STAR_KINDS: StarKind[] = ['clear', 'boulets', 'score', 'perfect', 'chrono'];
 export const STAR_LABEL: Record<StarKind, string> = {
   clear: 'Niveau terminé',
   boulets: 'Tous les boulets',
+  score: 'Score à battre',
   perfect: 'Perfect',
   chrono: 'Chrono réussi',
 };
+
+/** Étoiles prévues pour le jeu complet : 5 ères × 5 niveaux × 5 étoiles. */
+export const PLANNED_STARS = 125;
 
 /** Primes versées une seule fois. */
 export const PRIZE = {
   clear: 20,
   boulets: 25,
+  score: 30,
   perfect: 40,
   chrono: 30,
   /** Chaque boulet libéré pour la première fois. */
@@ -32,7 +37,17 @@ export const PRIZE = {
   era: 100,
 } as const;
 
-export type TalentId = 'treasure' | 'extraBall' | 'quickNudge' | 'coinMagnet' | 'guardian' | 'chronoTime';
+export type TalentId =
+  | 'treasure'
+  | 'extraBall'
+  | 'quickNudge'
+  | 'coinMagnet'
+  | 'longCombo'
+  | 'guardian'
+  | 'chronoTime'
+  | 'discount'
+  | 'secondWind'
+  | 'fanfare';
 
 export interface TalentDef {
   id: TalentId;
@@ -42,13 +57,18 @@ export interface TalentDef {
   icon: string;
 }
 
+/** Talents étalés sur les 125 étoiles du jeu complet. */
 export const TALENTS: TalentDef[] = [
-  { id: 'treasure', stars: 4, name: 'Trésor de fin', description: '+15 pièces à chaque niveau terminé.', icon: '💰' },
-  { id: 'extraBall', stars: 8, name: 'Boulet de rab', description: 'Une bille de plus au départ (mode classique).', icon: '➕' },
-  { id: 'quickNudge', stars: 12, name: 'Secousse vive', description: 'La secousse se recharge 30 % plus vite.', icon: '💥' },
-  { id: 'coinMagnet', stars: 18, name: 'Flair doré', description: 'Les pièces proches viennent toutes seules.', icon: '🧲' },
-  { id: 'guardian', stars: 24, name: 'Ange gardien', description: 'La première chute de chaque niveau est rattrapée.', icon: '😇' },
-  { id: 'chronoTime', stars: 30, name: 'Sablier béni', description: '+10 s au départ du mode Chrono.', icon: '⏳' },
+  { id: 'treasure', stars: 5, name: 'Trésor de fin', description: '+15 pièces à chaque niveau terminé.', icon: '💰' },
+  { id: 'extraBall', stars: 12, name: 'Boulet de rab', description: 'Une bille de plus au départ (mode classique).', icon: '➕' },
+  { id: 'quickNudge', stars: 20, name: 'Secousse vive', description: 'La secousse se recharge 30 % plus vite.', icon: '💥' },
+  { id: 'coinMagnet', stars: 30, name: 'Flair doré', description: 'Les pièces proches viennent toutes seules.', icon: '🧲' },
+  { id: 'longCombo', stars: 40, name: 'Combo tenace', description: 'Le combo tient 1 s de plus.', icon: '🔥' },
+  { id: 'guardian', stars: 52, name: 'Ange gardien', description: 'La première chute de chaque niveau est rattrapée.', icon: '😇' },
+  { id: 'chronoTime', stars: 64, name: 'Sablier béni', description: '+10 s au départ du mode Chrono.', icon: '⏳' },
+  { id: 'discount', stars: 78, name: 'Ristourne', description: 'Tout est 20 % moins cher à la boutique.', icon: '🏷️' },
+  { id: 'secondWind', stars: 92, name: 'Second souffle', description: 'Reprendre au checkpoint ne coûte plus de score.', icon: '🌬️' },
+  { id: 'fanfare', stars: 108, name: 'Départ en fanfare', description: 'Chaque niveau commence avec 10 s de bouclier.', icon: '🎺' },
 ];
 
 /** Pièces du talent Trésor de fin. */
@@ -58,6 +78,9 @@ export const COIN_SENSE_RADIUS = 60;
 /** Recharge de la secousse avec Secousse vive. */
 export const QUICK_NUDGE_FACTOR = 1 / 0.7;
 export const CHRONO_TALENT_TIME = 10;
+export const LONG_COMBO_TIME = 1;
+export const DISCOUNT = 0.8;
+export const FANFARE_SHIELD = 10;
 
 /** Talents effectivement actifs en partie. */
 export type Perks = Partial<Record<TalentId, boolean>>;
@@ -90,7 +113,7 @@ export const SPECIAL_SKINS: (SkinDef & { era?: string; allStars?: boolean })[] =
     id: 'star',
     allStars: true,
     name: 'Boulet étoilé',
-    how: 'Obtenez toutes les étoiles.',
+    how: 'Obtenez les 125 étoiles.',
     look: { fur: '#3a2a8a', furLight: '#8a7aff', furDark: '#1a1048', shape: 'round', furStyle: 'curly', eyes: 'big', outfit: 'sun-crown', accent: '#ffe27a' },
   },
 ];

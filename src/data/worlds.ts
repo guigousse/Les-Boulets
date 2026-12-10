@@ -20,6 +20,7 @@ import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
 interface Playable {
   load: () => LevelDef;
   introduces?: string;
+  scoreGoal?: number;
 }
 
 const stub = (worldId: string, names: string[], playable: Partial<Record<number, Playable>> = {}): LevelEntry[] =>
@@ -29,6 +30,7 @@ const stub = (worldId: string, names: string[], playable: Partial<Record<number,
     if (p) {
       entry.load = p.load;
       if (p.introduces) entry.introduces = p.introduces;
+      if (p.scoreGoal) entry.scoreGoal = p.scoreGoal;
     }
     return entry;
   });
@@ -53,11 +55,11 @@ export const WORLDS: WorldDef[] = [
       'aztec',
       ['Le Temple des Lierres', 'Les Jardins Suspendus', 'La Cascade d’Obsidienne', 'Le Marché des Plumes', 'Le Serpent de Jade'],
       {
-        1: { load: withCoins(level1), introduces: 'Flippers, glyphes et ascension' },
-        2: { load: withCoins(level2), introduces: 'Courants d’eau et vannes' },
-        3: { load: withCoins(level3), introduces: 'Miroirs d’obsidienne (téléportation)' },
-        4: { load: withCoins(level4), introduces: 'Aiguillages et leviers à plume' },
-        5: { load: withCoins(level5Boss), introduces: 'Premier boss' },
+        1: { load: withCoins(level1), scoreGoal: 75000, introduces: 'Flippers, glyphes et ascension' },
+        2: { load: withCoins(level2), scoreGoal: 120000, introduces: 'Courants d’eau et vannes' },
+        3: { load: withCoins(level3), scoreGoal: 180000, introduces: 'Miroirs d’obsidienne (téléportation)' },
+        4: { load: withCoins(level4), scoreGoal: 140000, introduces: 'Aiguillages et leviers à plume' },
+        5: { load: withCoins(level5Boss), scoreGoal: 200000, introduces: 'Premier boss' },
       },
     ),
   },
@@ -71,11 +73,11 @@ export const WORLDS: WorldDef[] = [
       'egypt',
       ['La Porte des Dunes', 'Les Greniers du Nil', 'La Chambre des Scarabées', 'L’Obélisque Brisé', 'Le Sphinx Mécanique'],
       {
-        1: { load: withCoins(egypt1), introduces: 'Sables mouvants' },
-        2: { load: withCoins(egypt2), introduces: 'Tourbillons de sable (lanceurs)' },
-        3: { load: withCoins(egypt3), introduces: 'Rayon de Râ et scarabées-miroirs' },
-        4: { load: withCoins(egypt4), introduces: 'Sabliers et portes de sable' },
-        5: { load: withCoins(egypt5Boss), introduces: 'Deuxième boss' },
+        1: { load: withCoins(egypt1), scoreGoal: 80000, introduces: 'Sables mouvants' },
+        2: { load: withCoins(egypt2), scoreGoal: 220000, introduces: 'Tourbillons de sable (lanceurs)' },
+        3: { load: withCoins(egypt3), scoreGoal: 130000, introduces: 'Rayon de Râ et scarabées-miroirs' },
+        4: { load: withCoins(egypt4), scoreGoal: 130000, introduces: 'Sabliers et portes de sable' },
+        5: { load: withCoins(egypt5Boss), scoreGoal: 90000, introduces: 'Deuxième boss' },
       },
     ),
   },

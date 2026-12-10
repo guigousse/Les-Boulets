@@ -13,7 +13,7 @@ import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS, MAGNET_TIME, SHIELD_TIME, SLOWMO_TIME } from '../data/shop';
 import type { BoostId } from '../data/shop';
-import { CHRONO_TALENT_TIME, COIN_SENSE_RADIUS, QUICK_NUDGE_FACTOR } from '../data/rewards';
+import { CHRONO_TALENT_TIME, COIN_SENSE_RADIUS, FANFARE_SHIELD, LONG_COMBO_TIME, QUICK_NUDGE_FACTOR } from '../data/rewards';
 import type { Perks } from '../data/rewards';
 import type { CharacterLook } from '../data/boulets';
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
@@ -208,6 +208,8 @@ export class GameSession {
     if (this.mode === 'chrono') this.timeLeft = chronoLimit(def) + (this.perks.chronoTime ? CHRONO_TALENT_TIME : 0);
     else if (this.perks.extraBall) this.run.balls += 1;
     if (this.perks.guardian) this.guardianLeft = 1;
+    if (this.perks.longCombo) this.run.comboBonus = LONG_COMBO_TIME;
+    if (this.perks.fanfare) this.shieldTime = FANFARE_SHIELD;
     const knight = knightById(opts.knightId ?? null);
     this.knightPower = knight?.power ?? null;
     this.knightColor = knight?.color ?? null;
@@ -1025,6 +1027,7 @@ export class GameSession {
 
   /** Reprise au dernier checkpoint quand il ne reste plus de boulets (pénalité de score, combo perdu). */
   continueFromCheckpoint(free = false): void {
+    if (this.perks.secondWind) free = true;
     this.run.restore(this.checkpoint.run, free ? 0 : undefined);
     this.build(this.checkpoint.section, this.run.freed);
     this.knightsFreed.length = 0;
