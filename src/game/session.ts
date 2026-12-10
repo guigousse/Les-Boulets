@@ -8,8 +8,11 @@ import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
-import { Cage, Jammer, Mirror, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex } from './entities';
+import { Cage, Coin, Jammer, Mirror, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex } from './entities';
 import type { AnyEntity } from './entities';
+import { levelCoinTotal } from '../data/coins';
+import { MAGNET_RADIUS, MAGNET_TIME, SHIELD_TIME, SLOWMO_TIME } from '../data/shop';
+import type { BoostId } from '../data/shop';
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
 import type { Updraft } from './level-runtime';
 import { RunState } from './scoring';
@@ -27,6 +30,11 @@ const WARP_BLUR = 1.5;
 
 /** Canon de relance : bouche du fût (coordonnées locales de la salle de base) et tir. */
 export const CANNON = { x: 70, y: 392, vx: 380, vy: -1250 };
+/** Coup de canon (boost) : vitesse du tir et balayage de la flèche autour de la verticale. */
+export const AIM_CANNON_SPEED = 1400;
+export const AIM_CANNON_SWEEP = 1.25;
+/** Bouclier du Soleil : hauteur de la barrière qui ferme le trou (salle de base). */
+export const SHIELD_Y = 648;
 /** Durée de l'entrée en scène du canon (s). */
 export const CANNON_INTRO = 0.55;
 
@@ -120,7 +128,14 @@ export class GameSession {
   /** Miroirs troublés (inactifs) pendant encore ce temps. */
   mirrorBlur = 0;
   /** Canon de relance : présent après un boulet perdu, jusqu'au tir. */
-  cannon: { t: number; fired: number; x: number; y: number } | null = null;
+  /** Canon : de relance (tir fixe) ou coup de canon (boost, `aim` = angle de la flèche). */
+  cannon: { t: number; fired: number; x: number; y: number; aim?: number } | null = null;
+  /** Boosts utilisés pendant ce niveau (chacun une fois au plus). */
+  readonly boostsUsed = new Set<BoostId>();
+  /** Temps restant des boosts à durée (s). */
+  shieldTime = 0;
+  magnetTime = 0;
+  slowTime = 0;
   readonly mode: GameMode;
   /** Mode chrono : temps restant (s), null en mode classique. */
   timeLeft: number | null = null;
@@ -160,6 +175,12 @@ export class GameSession {
   /** Billes sorties du terrain (ne devrait jamais arriver : anti-tunneling). */
   escapes = 0;
   private accumulator = 0;
+  private coinChain = 0;
+  private lastCoin = -9;
+  /** Pulsation du compteur de pièces dans le HUD. */
+  coinPulse = 0;
+  /** Nombre total de pièces du niveau. */
+  readonly coinTotal: number;
   private stuckTimer = 0;
   private inWater = false;
   private prevNudge = false;
@@ -176,6 +197,7 @@ export class GameSession {
     this.knightPower = knight?.power ?? null;
     this.knightColor = knight?.color ?? null;
     this.hooks = this.makeHooks();
+    this.coinTotal = levelCoinTotal(def);
     this.build(0, new Set());
     this.checkpoint = { section: 0, run: this.run.snapshot() };
     this.banner(def.sections[0]?.name ?? def.name, `Section 1 / ${def.sections.length}`, 'section');
@@ -183,7 +205,7 @@ export class GameSession {
   }
 
   private build(section: number, freed: ReadonlySet<string>): void {
-    this.runtime = new LevelRuntime(this.def, { startSection: section, freed });
+    this.runtime = new LevelRuntime(this.def, { startSection: section, freed, taken: this.run.coinIds });
     this.currentSection = section;
     this.currentRoom = this.runtime.sections[section]?.baseRoom ?? 0;
   }
@@ -233,6 +255,25 @@ export class GameSession {
         hg.time = time;
         hg.left = time;
         this.popup('LE SABLE COULE !', this.ball.x, this.ball.y - 40, '#ffe29a');
+      },
+      coin: (c) => {
+        this.run.coins++;
+        this.run.coinIds.add(c.id);
+        this.run.score += 10;
+        // Les pièces enchaînées montent dans les aigus.
+        this.coinChain = this.run.time - this.lastCoin < 0.7 ? Math.min(this.coinChain + 1, 12) : 0;
+        this.lastCoin = this.run.time;
+        this.sink.sfx('coin', this.coinChain / 12);
+        this.sink.fx('coin', c.x, c.y, 5);
+        this.coinPulse = 0.25;
+      },
+      jar: (j) => {
+        this.run.coins += j.coins;
+        this.run.coinIds.add(j.id);
+        this.run.score += 10 * j.coins;
+        this.popup(`+${j.coins} PIÈCES`, j.x, j.y - 26, '#ffd45c');
+        this.sink.sfx('coin', 1);
+        this.coinPulse = 0.4;
       },
       hourglass: (id) => {
         const hg = this.runtime.hourglasses.get(id);
@@ -339,13 +380,17 @@ export class GameSession {
   update(dt: number, input: InputState): void {
     this.shake = Math.max(0, this.shake - dt * 30);
     this.jamFlash = Math.max(0, this.jamFlash - dt);
+    this.coinPulse = Math.max(0, this.coinPulse - dt);
     for (const p of this.popups) p.t += dt;
     while (this.popups.length && this.popups[0]!.t > 1.1) this.popups.shift();
     for (const b of this.banners) b.t += dt;
     while (this.banners.length && this.banners[0]!.t > 2.2) this.banners.shift();
     if (this.status !== 'playing') return;
 
-    this.accumulator = Math.min(this.accumulator + dt, 0.1);
+    // Sablier du temps : la partie tourne au ralenti (le décompte du boost, lui, est réel).
+    const scale = this.slowTime > 0 ? 0.5 : 1;
+    this.slowTime = Math.max(0, this.slowTime - dt);
+    this.accumulator = Math.min(this.accumulator + dt * scale, 0.1);
     while (this.accumulator >= STEP) {
       this.accumulator -= STEP;
       if (this.hitstop > 0) {
@@ -363,6 +408,9 @@ export class GameSession {
     const w = rt.world;
     const b = w.ball;
     this.mirrorBlur = Math.max(0, this.mirrorBlur - dt);
+    this.shieldTime = Math.max(0, this.shieldTime - dt);
+    this.magnetTime = Math.max(0, this.magnetTime - dt);
+    if (this.magnetTime > 0) this.pullCoins(dt);
     this.rearmMirrors(dt);
 
     for (const f of w.flippers) {
@@ -604,6 +652,13 @@ export class GameSession {
     const c = this.cannon!;
     c.t += dt;
     const b = this.ball;
+    // Coup de canon : la flèche balaie le haut, le boulet attend dans la gueule.
+    if (c.aim !== undefined && c.fired < 0) {
+      c.aim = -Math.PI / 2 + Math.sin(c.t * 1.7) * AIM_CANNON_SWEEP;
+      b.x = c.x;
+      b.y = c.y;
+      return;
+    }
     // Le boulet attend dans la gueule du canon, qui glisse depuis le bord gauche.
     if (c.fired < 0) {
       const k = Math.min(1, c.t / CANNON_INTRO);
@@ -622,8 +677,13 @@ export class GameSession {
     const b = this.ball;
     b.x = c.x;
     b.y = c.y;
-    b.vx = CANNON.vx;
-    b.vy = CANNON.vy;
+    if (c.aim !== undefined) {
+      b.vx = Math.cos(c.aim) * AIM_CANNON_SPEED;
+      b.vy = Math.sin(c.aim) * AIM_CANNON_SPEED;
+    } else {
+      b.vx = CANNON.vx;
+      b.vy = CANNON.vy;
+    }
     b.frozen = false;
     c.fired = c.t;
     this.stuckTimer = 0;
@@ -811,7 +871,18 @@ export class GameSession {
     const escaped =
       !Number.isFinite(b.x) || !Number.isFinite(b.y) || b.x < -20 || b.x > ROOM_W + 20 || b.y > ROOM_H + 40 || b.y < rt.topY - 60;
     if (escaped) this.escapes++;
-    const inDrain = room.isBase && local > DRAIN_Y && b.x > HOLE_X0 - 60 && b.x < HOLE_X1 + 60;
+    const overHole = room.isBase && b.x > HOLE_X0 - 60 && b.x < HOLE_X1 + 60;
+    // Bouclier du Soleil : la barrière renvoie le boulet vers les flippers.
+    if (this.shieldTime > 0 && overHole && local > SHIELD_Y && b.vy > 0) {
+      b.y = room.originY + SHIELD_Y;
+      b.vy = -Math.min(1200, Math.max(900, b.vy * 0.9));
+      b.vx = (b.x < ROOM_W / 2 ? 1 : -1) * (60 + Math.random() * 120);
+      this.sink.sfx('shield', 1);
+      this.sink.fx('gold', b.x, b.y, 12);
+      this.shake = Math.min(14, this.shake + 3);
+      return;
+    }
+    const inDrain = overHole && local > DRAIN_Y;
     if (escaped || inDrain) this.drain();
   }
 
@@ -926,13 +997,87 @@ export class GameSession {
   }
 
   /** Reprise au dernier checkpoint quand il ne reste plus de boulets (pénalité de score, combo perdu). */
-  continueFromCheckpoint(): void {
-    this.run.restore(this.checkpoint.run);
+  continueFromCheckpoint(free = false): void {
+    this.run.restore(this.checkpoint.run, free ? 0 : undefined);
     this.build(this.checkpoint.section, this.run.freed);
     this.knightsFreed.length = 0;
     this.status = 'playing';
-    this.banner('REPRISE AU CHECKPOINT', `−15 % de score · combo perdu`, 'warning');
+    this.banner('REPRISE AU CHECKPOINT', free ? 'Reprise gratuite : score intact' : `−15 % de score · combo perdu`, 'warning');
     this.respawn();
+  }
+
+  // ————————————————————————————————————— Boosts
+  /** Le boost peut-il servir maintenant ? (une fois par niveau, et selon la situation) */
+  canUseBoost(id: BoostId): boolean {
+    if (this.boostsUsed.has(id)) return false;
+    switch (id) {
+      case 'extraBall':
+        return this.status === 'playing' || this.status === 'dead';
+      case 'freeCheckpoint':
+        return this.status === 'dead';
+      case 'cannon':
+        return this.status === 'playing' && !this.ball.frozen && !this.cannon && !this.spinning && this.spawnTimer <= 0;
+      default:
+        return this.status === 'playing';
+    }
+  }
+
+  /** Déclenche un boost (le stock est géré par la progression). */
+  useBoost(id: BoostId): boolean {
+    if (!this.canUseBoost(id)) return false;
+    this.boostsUsed.add(id);
+    const b = this.ball;
+    this.sink.sfx('boost', 1);
+    switch (id) {
+      case 'extraBall':
+        if (this.status === 'dead') {
+          this.status = 'playing';
+          this.run.balls = 1;
+          this.loadCannon();
+          this.banner('BOULET DE RENFORT !', 'La partie continue', 'section');
+        } else {
+          this.run.balls++;
+          this.popup('+1 BOULET', b.x, b.y - 30, '#7dff8a');
+        }
+        break;
+      case 'freeCheckpoint':
+        this.continueFromCheckpoint(true);
+        break;
+      case 'shield':
+        this.shieldTime = SHIELD_TIME;
+        this.popup('BOUCLIER DU SOLEIL !', b.x, b.y - 30, '#ffd45c');
+        break;
+      case 'magnet':
+        this.magnetTime = MAGNET_TIME;
+        this.popup('AIMANT À PIÈCES !', b.x, b.y - 30, '#ffd45c');
+        break;
+      case 'slowmo':
+        this.slowTime = SLOWMO_TIME;
+        this.popup('RALENTI !', b.x, b.y - 30, '#a6f0ff');
+        break;
+      case 'cannon':
+        b.frozen = true;
+        b.vx = b.vy = 0;
+        this.cannon = { t: CANNON_INTRO, fired: -1, x: b.x, y: b.y, aim: -Math.PI / 2 };
+        this.currentRoom = this.runtime.roomAt(b.y).index;
+        this.sink.sfx('spawn', 1);
+        break;
+    }
+    return true;
+  }
+
+  /** Aimant : les pièces proches filent vers le boulet. */
+  private pullCoins(dt: number): void {
+    const b = this.ball;
+    for (const e of this.runtime.entities) {
+      if (!(e instanceof Coin) || !e.alive) continue;
+      const dx = b.x - e.x;
+      const dy = b.y - e.y;
+      const d = Math.hypot(dx, dy);
+      if (d > MAGNET_RADIUS || d < 1) continue;
+      const step = Math.min(d, (250 + (MAGNET_RADIUS - d) * 6) * dt);
+      e.moveTo(e.x + (dx / d) * step, e.y + (dy / d) * step);
+    }
   }
 
   private complete(): void {
@@ -960,6 +1105,8 @@ export class GameSession {
       drains: this.run.drains,
       knightsFreed: [...this.knightsFreed],
       mode: this.mode,
+      coins: this.run.coins,
+      coinsTotal: this.coinTotal,
     };
   }
 

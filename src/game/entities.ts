@@ -7,7 +7,7 @@ import type { CircleCollider, Collider, Contact, SegmentCollider } from '../core
 import type { BossDef, TargetVariant } from '../data/types';
 import type { HitOptions } from './scoring';
 
-export type FxKind = 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather' | 'sand';
+export type FxKind = 'coin' | 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather' | 'sand';
 
 export type SfxName =
   | 'warp'
@@ -41,7 +41,11 @@ export type SfxName =
   | 'sand'
   | 'vortex'
   | 'beam'
-  | 'hourglass';
+  | 'hourglass'
+  | 'coin'
+  | 'jar'
+  | 'shield'
+  | 'boost';
 
 export interface Hooks {
   score(base: number, x: number, y: number, opts?: HitOptions): void;
@@ -70,6 +74,10 @@ export interface Hooks {
   /** Multiplicateur de dégâts (Chevalier Brise-Roc). */
   damage(): number;
   popup(text: string, x: number, y: number, color?: string): void;
+  /** Une pièce est ramassée. */
+  coin(c: Coin): void;
+  /** Une jarre se brise. */
+  jar(j: Jar): void;
 }
 
 /** Rayon du disque d'un miroir d'obsidienne. */
@@ -520,6 +528,47 @@ export class Jammer extends Entity {
   }
 }
 
+/** Rayon de ramassage d'une pièce. */
+export const COIN_RADIUS = 10;
+
+/** Pièce : traversée par le boulet, elle est ramassée. */
+export class Coin extends Entity {
+  readonly kind = 'coin';
+  readonly sensor: CircleCollider;
+  constructor(room: number, x: number, y: number, public id: string) {
+    super(room, x, y);
+    this.sensor = this.own(circle(x, y, COIN_RADIUS, { sensor: true }));
+  }
+  /** Déplace la pièce (aimant). */
+  moveTo(x: number, y: number): void {
+    this.x = this.sensor.x = x;
+    this.y = this.sensor.y = y;
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    if (!this.alive) return;
+    this.kill();
+    h.coin(this);
+  }
+}
+
+/** Jarre : se brise au premier coup franc et libère ses pièces. */
+export class Jar extends Entity {
+  readonly kind = 'jar';
+  constructor(room: number, x: number, y: number, public id: string, public coins: number) {
+    super(room, x, y);
+    this.own(circle(x, y, 15, { restitution: 0.45, kick: 220, kickThreshold: 40 }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    if (!this.alive) return;
+    this.kill();
+    h.sfx('jar');
+    h.fx('stone', this.x, this.y, 12);
+    h.fx('coin', this.x, this.y, Math.min(14, this.coins + 4));
+    h.shake(3);
+    h.jar(this);
+  }
+}
+
 export class Cage extends Entity {
   readonly kind = 'cage';
   hp: number;
@@ -699,6 +748,8 @@ export class BossEntity extends Entity {
 }
 
 export type AnyEntity =
+  | Coin
+  | Jar
   | Vortex
   | SunSource
   | Scarab

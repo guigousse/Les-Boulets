@@ -27,6 +27,7 @@ const PALETTES: Record<FxKind, string[]> = {
   water: ['#bff8ff', '#5fe0e8', '#ffffff', '#36b8c8'],
   warp: ['#c79bff', '#ffffff', '#6a3ad8', '#ff8af0'],
   feather: ['#2fbf5a', '#ffc23a', '#d8402a', '#2fb5a3'],
+  coin: ['#ffe27a', '#fff6c8', '#ffc23a'],
   sand: ['#f2d08a', '#e0b060', '#c8944a', '#fff0c0'],
 };
 

@@ -12,7 +12,34 @@ import { CHRONO_FREE_BONUS, chronoLimit } from '../game/session';
 import type { CompletionBreakdown, GameMode } from '../game/session';
 import { characterFor } from '../data/boulets';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
-import { formatTime } from '../render/hud';
+import { drawBoostIcon, formatTime } from '../render/hud';
+import { BOOSTS } from '../data/shop';
+import type { BoostId } from '../data/shop';
+import { levelCoinTotal } from '../data/coins';
+import type { CoinReport } from '../game/progress';
+
+const iconCache = new Map<string, string>();
+/** Pictogramme d'un boost en image (boutique, fiches). */
+function boostIcon(id: BoostId, size = 40): string {
+  const key = `${id}/${size}`;
+  const hit = iconCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement('canvas');
+  c.width = c.height = size * 2;
+  const g = c.getContext('2d');
+  if (!g) return '';
+  g.scale(2, 2);
+  drawBoostIcon(g, id, size / 2, size / 2, size * 0.42);
+  const url = c.toDataURL();
+  iconCache.set(key, url);
+  return url;
+}
+
+/** Une boost proposé sur l'écran de défaite. */
+export interface BoostOffer {
+  count: number;
+  use: () => void;
+}
 
 export interface MenuActions {
   play(level: LevelEntry, world: WorldDef, mode: GameMode): void;
@@ -84,14 +111,14 @@ export class Screens {
       freedTotal += st.freed;
       bouletTotal += st.total;
     }
-    this.root.append(
-      el(
-        'div',
-        'stats',
-        `<span class="big"><img src="${bouletIcon(16)}" alt=""> <b>${freedTotal}</b> / ${bouletTotal} boulets libérés</span>
-         <span>🛡️ ${this.progress.data.knights.length} / ${KNIGHTS.length} chevaliers</span>`,
-      ),
+    const stats = el(
+      'div',
+      'stats',
+      `<span class="big"><img src="${bouletIcon(16)}" alt=""> <b>${freedTotal}</b> / ${bouletTotal} boulets libérés</span>
+       <span>🛡️ ${this.progress.data.knights.length} / ${KNIGHTS.length} chevaliers</span>`,
     );
+    stats.append(this.walletButton(actions));
+    this.root.append(stats);
     this.root.append(el('p', 'section-title', 'Choisissez une ère'));
 
     const list = el('div', 'eras');
@@ -166,6 +193,7 @@ export class Screens {
     const top = el('header', 'era-top');
     top.append(button('‹ Ères', 'small back', () => this.home(actions)));
     top.append(el('span', 'era-top-title', `Ère ${world.number}`));
+    top.append(this.walletButton(actions));
     top.append(this.muteButton(actions));
     this.root.append(top);
 
@@ -230,6 +258,59 @@ export class Screens {
     if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
   }
 
+  /** Porte-monnaie (ouvre la boutique). */
+  private walletButton(_actions: MenuActions): HTMLButtonElement {
+    return button(`<i class="coin"></i><b>${fmt(this.progress.coins)}</b>`, 'wallet', () => this.shop());
+  }
+
+  private refreshWallets(): void {
+    for (const b of this.root.querySelectorAll('.wallet b')) b.textContent = fmt(this.progress.coins);
+  }
+
+  // ————————————————————————————————————— Boutique
+  /** Boutique : les boosts s'achètent avec les pièces ramassées dans les niveaux. */
+  shop(onClose?: () => void): void {
+    const modal = this.modal('shop');
+    const card = modal.querySelector('.card')!;
+    const render = () => {
+      card.innerHTML = `
+        <h2>Boutique</h2>
+        <p class="shop-wallet"><i class="coin big"></i><b>${fmt(this.progress.coins)}</b> pièces</p>
+        <p class="hint">Ramassez les pièces des niveaux (et brisez les jarres !). Chaque boost s’utilise <b>une fois par niveau</b> au plus, avec les boutons à droite de l’écran.</p>`;
+      const list = el('div', 'shop-list');
+      for (const b of BOOSTS) {
+        const n = this.progress.boostCount(b.id);
+        const can = this.progress.coins >= b.price;
+        const item = el('div', 'shop-item');
+        item.innerHTML = `
+          <img src="${boostIcon(b.id, 44)}" alt="">
+          <div class="si-text"><b>${b.name}</b><p>${b.description}</p>
+          <span class="stock ${n ? 'some' : ''}">En stock : ${n}</span>${b.inGame ? '' : ' <span class="stock">· proposé quand on a perdu tous ses boulets</span>'}</div>`;
+        const buy = button(`<i class="coin"></i>${b.price}`, `buy ${can ? 'primary' : 'locked'}`, () => {
+          if (!this.progress.buy(b.id)) {
+            buy.classList.add('shake');
+            window.setTimeout(() => buy.classList.remove('shake'), 400);
+            return;
+          }
+          render();
+          this.refreshWallets();
+        });
+        item.append(buy);
+        list.append(item);
+      }
+      card.append(list);
+      const act = el('div', 'actions');
+      act.append(
+        button('Fermer', 'ghost', () => {
+          modal.remove();
+          onClose?.();
+        }),
+      );
+      card.append(act);
+    };
+    render();
+  }
+
   private muteButton(actions: MenuActions): HTMLButtonElement {
     const mute = button(this.progress.data.muted ? '🔇' : '🔊', 'icon', () => {
       actions.toggleMute();
@@ -240,7 +321,10 @@ export class Screens {
 
   private footer(actions: MenuActions): HTMLElement {
     const foot = el('footer', 'menu-foot');
-    foot.append(button('🛡️ Chevaliers', '', () => this.knights(actions)));
+    const row = el('div', 'foot-row');
+    row.append(button('🛡️ Chevaliers', '', () => this.knights(actions)));
+    row.append(button('<i class="coin"></i> Boutique', 'shop-btn', () => this.shop()));
+    foot.append(row);
     const cloud = { on: '☁️ Progression sauvegardée sur votre compte', syncing: '☁️ Synchronisation de la progression…', off: '💾 Progression sauvegardée sur cet appareil' }[this.progress.cloud];
     foot.append(el('p', `save-state ${this.progress.cloud}`, cloud));
     foot.append(el('p', 'help', 'Mobile : touche à gauche / à droite · bouton SECOUSSE<br>Clavier : ← / → (ou A / L), Espace = secousse ou relancer, Échap = pause'));
@@ -292,8 +376,23 @@ export class Screens {
         <div><span>Meilleur temps</span><b>${rec?.bestTime != null ? formatTime(rec.bestTime) : '—'}</b></div>
         <div><span>Boulets</span><b>${rec ? `${rec.bestBoulets} / ${rec.totalBoulets}` : '?'}</b></div>
         <div><span>Perfect</span><b>${rec?.perfect ? '★' : '☆'}</b></div>
+        <div><span>Pièces</span><b><i class="coin"></i> ${this.progress.coinBest(lvl.id)} / ${def ? levelCoinTotal(def) : '?'}</b></div>
       </div>
       ${this.bouletGallery(lvl)}`;
+    // Boosts emportés (tous ceux en stock), et accès à la boutique.
+    const owned = BOOSTS.filter((b) => this.progress.boostCount(b.id) > 0);
+    const bag = el('div', 'boost-bag');
+    bag.innerHTML = `<p class="kicker">Boosts emportés</p><div class="bag-row">${
+      owned.length
+        ? owned.map((b) => `<span class="bag-item" title="${b.name}"><img src="${boostIcon(b.id, 30)}" alt=""><em>${this.progress.boostCount(b.id)}</em></span>`).join('')
+        : '<span class="bag-empty">Aucun boost en stock.</span>'
+    }</div>`;
+    bag.append(
+      button(`<i class="coin"></i> Boutique (${fmt(this.progress.coins)})`, 'small shop-btn', () =>
+        this.shop(() => this.levelDetail(lvl, world, actions, gameMode)),
+      ),
+    );
+    card.append(bag);
     // Choix du mode.
     const modes = el('div', 'mode-pick');
     modes.innerHTML = '<p class="kicker">Mode de jeu</p>';
@@ -387,15 +486,36 @@ export class Screens {
     card.append(act);
   }
 
-  gameOver(checkpointLabel: string, onCheckpoint: () => void, onRestart: () => void, onQuit: () => void): void {
+  gameOver(
+    checkpointLabel: string,
+    onCheckpoint: () => void,
+    onRestart: () => void,
+    onQuit: () => void,
+    extra: { extraBall: BoostOffer | null; freeCheckpoint: BoostOffer | null; coins: number } = {
+      extraBall: null,
+      freeCheckpoint: null,
+      coins: 0,
+    },
+  ): void {
     this.clear();
     const modal = this.modal('dim danger');
     const card = modal.querySelector('.card')!;
     card.innerHTML = `
       <img class="sad" src="${bouletIcon(48, 'scared')}" alt="">
       <h2>Plus de boulets !</h2>
+      ${extra.coins ? `<p class="coins-kept"><i class="coin"></i> ${extra.coins} pièces ramassées : elles sont à vous.</p>` : ''}
       <p class="hint">Reprendre au <b>${checkpointLabel}</b> coûte <b>15 % du score</b> et remet le <b>combo à zéro</b>.</p>`;
     const act = el('div', 'actions column');
+    if (extra.extraBall) {
+      const o = extra.extraBall;
+      act.append(button(`<img class="bi" src="${boostIcon('extraBall', 26)}" alt=""> Boulet de renfort : continuer ici (${o.count})`, 'primary boost-offer', o.use));
+    }
+    if (extra.freeCheckpoint) {
+      const o = extra.freeCheckpoint;
+      act.append(
+        button(`<img class="bi" src="${boostIcon('freeCheckpoint', 26)}" alt=""> Reprise gratuite au ${checkpointLabel} (${o.count})`, 'primary boost-offer', o.use),
+      );
+    }
     act.append(button(`Reprendre au ${checkpointLabel}`, 'primary', onCheckpoint));
     act.append(button('Recommencer le niveau', '', onRestart));
     act.append(button('Sélection des niveaux', 'ghost', onQuit));
@@ -430,6 +550,8 @@ export class Screens {
     knights: string[];
     /** Mode chrono : temps restant et meilleur temps. */
     chrono: { left: number; best: number } | null;
+    /** Pièces de la partie : ramassées, bonus, total du niveau, nouveau solde. */
+    coins: (CoinReport & { total: number; wallet: number }) | null;
     onContinue: () => void;
     onReplay: () => void;
     tick: () => void;
@@ -465,6 +587,13 @@ export class Screens {
         })
         .join('')}</div>
       <p class="count">${opts.boulets} / ${opts.totalBoulets} boulets libérés ${opts.flags.newBoulets ? '<span class="rec">RECORD</span>' : ''}</p>
+      ${
+        opts.coins
+          ? `<p class="coin-line"><i class="coin"></i> <b>${opts.coins.collected} / ${opts.coins.total}</b> pièces ${opts.coins.newBest ? '<span class="rec">RECORD</span>' : ''}${
+              opts.coins.bonus ? ` <span class="rec">TOUTES ! +${opts.coins.bonus}</span>` : ''
+            } <small>· porte-monnaie : ${fmt(opts.coins.wallet)}</small></p>`
+          : ''
+      }
       <table class="tally">
         <tr><td>Score</td><td data-v="${b.base}">0</td></tr>
         <tr><td>Bonus temps (${formatTime(opts.time)}) ${opts.flags.newTime ? '<span class="rec">RECORD</span>' : ''}</td><td data-v="${b.timeBonus}">0</td></tr>

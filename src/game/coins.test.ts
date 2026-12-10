@@ -1,0 +1,286 @@
+/**
+ * Pièces, jarres, porte-monnaie, boutique et boosts.
+ */
+import { describe, expect, test, vi } from 'vitest';
+import { allLevels, findLevel } from '../data/worlds';
+import { coinPositions, levelCoinTotal, ALL_COINS_BONUS } from '../data/coins';
+import { BOOSTS } from '../data/shop';
+import { ROOM_W } from '../data/geometry';
+import { Coin, Jar } from './entities';
+import { MemoryStorage, Progress } from './progress';
+import { AIM_CANNON_SPEED, GameSession, SHIELD_Y, STEP } from './session';
+import type { InputState } from './session';
+
+const idle: InputState = { left: false, right: false, nudge: false };
+const playable = allLevels()
+  .map((e) => e.level)
+  .filter((l) => l.load);
+const load = (id: string) => findLevel(id)!.level.load!();
+
+function seeded(seed: number): () => number {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+function bot(s: GameSession, seconds: number, rand: () => number): void {
+  const hold = { l: 0, r: 0 };
+  for (let i = 0; i < seconds / STEP && s.status === 'playing'; i++) {
+    const b = s.ball;
+    const room = s.runtime.rooms[s.currentRoom]!;
+    if (b.y - room.originY > 520 && b.vy > -50) {
+      if (b.x < ROOM_W / 2) hold.l = 10 + Math.floor(rand() * 8);
+      else hold.r = 10 + Math.floor(rand() * 8);
+    }
+    let left = false;
+    let right = false;
+    if (hold.l > 0) left = --hold.l < 14;
+    if (hold.r > 0) right = --hold.r < 14;
+    const launch = s.awaitingLaunch && s.cannon!.t > 0.5 && i % 2 === 0;
+    const eject = !!s.spinning && s.spinning.t > 0.6 && Math.sin(s.spinning.aim) < -0.6 && i % 2 === 0 && rand() < 0.3;
+    s.update(STEP, { left, right, nudge: launch || eject || (!s.awaitingLaunch && !s.spinning && rand() < 0.002) });
+  }
+}
+
+/** Fait passer le boulet sur une pièce. */
+function touch(s: GameSession, x: number, y: number): void {
+  const b = s.ball;
+  s.spawnTimer = 0;
+  b.frozen = false;
+  b.x = x;
+  b.y = y - 30;
+  b.vx = 0;
+  b.vy = 300;
+  for (let i = 0; i < 20; i++) s.update(STEP, idle);
+}
+
+describe('pièces', () => {
+  test('répartition régulière le long d’une ligne brisée', () => {
+    const p = coinPositions([0, 0, 100, 0, 100, 100], 5);
+    expect(p.map((q) => [Math.round(q.x), Math.round(q.y)])).toEqual([
+      [0, 0],
+      [50, 0],
+      [100, 0],
+      [100, 50],
+      [100, 100],
+    ]);
+  });
+
+  test.each(playable.map((l) => [l.id, l] as const))('%s : une cinquantaine de pièces et une jarre, dans le terrain', (_id, lvl) => {
+    const def = lvl.load!();
+    const total = levelCoinTotal(def);
+    if (lvl.isBoss) expect(total).toBeGreaterThanOrEqual(20);
+    else expect(total).toBeGreaterThanOrEqual(45);
+    expect(total).toBeLessThanOrEqual(65);
+    const s = new GameSession(def);
+    expect(s.coinTotal).toBe(total);
+    let jars = 0;
+    def.sections.forEach((_sec, si) => {
+      const t = new GameSession(def);
+      (t as unknown as { build(n: number, f: Set<string>): void }).build(si, new Set());
+      for (const e of t.runtime.entities) {
+        if (!(e instanceof Coin) && !(e instanceof Jar)) continue;
+        if (t.runtime.rooms[e.room]!.sectionIndex !== si) continue;
+        if (e instanceof Jar) jars++;
+        const ly = e.y - t.runtime.rooms[e.room]!.originY;
+        expect(e.x).toBeGreaterThan(30);
+        expect(e.x).toBeLessThan(370);
+        expect(ly).toBeGreaterThan(30);
+        expect(ly).toBeLessThan(480);
+      }
+    });
+    expect(jars).toBe(1);
+  });
+
+  test.each(playable.filter((l) => !l.isBoss).map((l) => [l.id, l] as const))(
+    '%s : le bot ramasse la plupart des pièces au fil des parties',
+    (_id, lvl) => {
+      const got = new Set<string>();
+      let total = 0;
+      for (const seed of [3, 8, 13, 21]) {
+        const spy = vi.spyOn(Math, 'random').mockImplementation(seeded(seed * 5 + 2));
+        const s = new GameSession(lvl.load!());
+        s.run.balls = 40;
+        bot(s, 400, seeded(seed));
+        for (const id of s.run.coinIds) got.add(id);
+        total = s.coinTotal;
+        spy.mockRestore();
+      }
+      // Une jarre compte pour une seule entrée mais plusieurs pièces : on compte les entrées.
+      const entries = total - 8 + 1;
+      expect(got.size / entries).toBeGreaterThan(0.6);
+    },
+    60_000,
+  );
+
+  test('une pièce ramassée ne revient pas après une reprise au checkpoint ; une jarre rapporte ses pièces', () => {
+    const s = new GameSession(load('aztec-1'));
+    const coin = s.runtime.entities.find((e): e is Coin => e instanceof Coin && s.runtime.rooms[e.room]!.sectionIndex === 0)!;
+    touch(s, coin.x, coin.y);
+    const got = s.run.coins;
+    expect(got).toBeGreaterThanOrEqual(1);
+    expect(s.run.coinIds.has(coin.id)).toBe(true);
+    s.status = 'dead';
+    s.continueFromCheckpoint();
+    expect(s.run.coins).toBe(got);
+    expect(s.runtime.entities.some((e) => e instanceof Coin && e.id === coin.id)).toBe(false);
+    expect(s.runtime.entities.filter((e) => e instanceof Coin).length).toBeGreaterThan(0);
+
+    const def = load('aztec-1');
+    const t = new GameSession(def);
+    const sec = def.sections.findIndex((x) => x.rooms.some((r) => r.elements.some((e) => e.type === 'jar')));
+    (t as unknown as { build(n: number, f: Set<string>): void }).build(sec, new Set());
+    const jar = t.runtime.entities.find((e): e is Jar => e instanceof Jar)!;
+    const before = t.run.coins;
+    const b = t.ball;
+    t.spawnTimer = 0;
+    b.frozen = false;
+    b.x = jar.x;
+    b.y = jar.y - 40;
+    b.vx = 0;
+    b.vy = 600;
+    for (let i = 0; i < 30; i++) t.update(STEP, idle);
+    expect(jar.alive).toBe(false);
+    expect(t.run.coins - before).toBeGreaterThanOrEqual(jar.coins);
+  });
+});
+
+describe('porte-monnaie et boutique', () => {
+  test('les pièces sont encaissées, le bonus « toutes les pièces » n’est versé qu’une fois', () => {
+    const p = new Progress(new MemoryStorage());
+    expect(p.coins).toBe(0);
+    p.addCoins(10);
+    let r = p.bankCoins('aztec-1', 30, 50, 10);
+    expect(r).toEqual({ collected: 30, bonus: 0, newBest: true });
+    expect(p.coins).toBe(30);
+    r = p.bankCoins('aztec-1', 50, 50);
+    expect(r.bonus).toBe(ALL_COINS_BONUS);
+    expect(p.coins).toBe(80 + ALL_COINS_BONUS);
+    r = p.bankCoins('aztec-1', 50, 50);
+    expect(r.bonus).toBe(0);
+    expect(r.newBest).toBe(false);
+    expect(p.coinBest('aztec-1')).toBe(50);
+  });
+
+  test('acheter et utiliser un boost ; solde insuffisant refusé ; fusion entre appareils', () => {
+    const p = new Progress(new MemoryStorage());
+    const shield = BOOSTS.find((b) => b.id === 'shield')!;
+    expect(p.buy('shield')).toBe(false);
+    p.addCoins(shield.price + 5);
+    expect(p.buy('shield')).toBe(true);
+    expect(p.coins).toBe(5);
+    expect(p.boostCount('shield')).toBe(1);
+    expect(p.useBoost('shield')).toBe(true);
+    expect(p.useBoost('shield')).toBe(false);
+    // Un autre appareil a gagné plus et acheté un aimant.
+    const q = new Progress(new MemoryStorage());
+    q.addCoins(500);
+    q.buy('magnet');
+    p.merge(q.data);
+    expect(p.data.coinsEarned).toBe(500);
+    expect(p.boostCount('magnet')).toBe(1);
+    expect(p.boostCount('shield')).toBe(0);
+  });
+});
+
+describe('boosts en jeu', () => {
+  test('chaque boost ne sert qu’une fois par niveau', () => {
+    const s = new GameSession(load('aztec-1'));
+    s.spawnTimer = 0;
+    s.ball.frozen = false;
+    expect(s.useBoost('magnet')).toBe(true);
+    expect(s.useBoost('magnet')).toBe(false);
+    expect(s.canUseBoost('freeCheckpoint')).toBe(false);
+  });
+
+  test('bouclier du soleil : le boulet rebondit au-dessus du trou au lieu d’être perdu', () => {
+    const s = new GameSession(load('aztec-1'));
+    s.useBoost('shield');
+    const b = s.ball;
+    const oy = s.runtime.rooms[0]!.originY;
+    s.spawnTimer = 0;
+    b.frozen = false;
+    b.x = 200;
+    b.y = oy + 600;
+    b.vx = 0;
+    b.vy = 600;
+    let low = 0;
+    for (let i = 0; i < 120; i++) {
+      s.update(STEP, idle);
+      low = Math.max(low, b.y - oy);
+    }
+    expect(s.run.drains).toBe(0);
+    expect(low).toBeLessThan(SHIELD_Y + 20);
+    // Sans bouclier, il est perdu.
+    const t = new GameSession(load('aztec-1'));
+    t.spawnTimer = 0;
+    t.ball.frozen = false;
+    t.ball.x = 200;
+    t.ball.y = oy + 600;
+    t.ball.vy = 600;
+    for (let i = 0; i < 120; i++) t.update(STEP, idle);
+    expect(t.run.drains).toBe(1);
+  });
+
+  test('coup de canon : la flèche balaie le haut et le tir part dans sa direction', () => {
+    const s = new GameSession(load('aztec-1'));
+    for (let i = 0; i < 200; i++) s.update(STEP, idle);
+    expect(s.useBoost('cannon')).toBe(true);
+    expect(s.awaitingLaunch).toBe(true);
+    const aims: number[] = [];
+    for (let i = 0; i < 400; i++) {
+      s.update(STEP, idle);
+      aims.push(s.cannon!.aim!);
+    }
+    expect(Math.min(...aims)).toBeLessThan(-Math.PI / 2 - 1);
+    expect(Math.max(...aims)).toBeGreaterThan(-Math.PI / 2 + 1);
+    expect(aims.every((a) => Math.sin(a) < 0)).toBe(true);
+    const aim = s.cannon!.aim!;
+    expect(s.launch()).toBe(true);
+    expect(s.ball.vx).toBeCloseTo(Math.cos(aim) * AIM_CANNON_SPEED, 0);
+    expect(s.ball.vy).toBeCloseTo(Math.sin(aim) * AIM_CANNON_SPEED, 0);
+  });
+
+  test('aimant : les pièces proches filent vers le boulet', () => {
+    const s = new GameSession(load('aztec-1'));
+    const coin = s.runtime.entities.find((e): e is Coin => e instanceof Coin && s.runtime.rooms[e.room]!.sectionIndex === 0)!;
+    s.useBoost('magnet');
+    const b = s.ball;
+    s.spawnTimer = 0;
+    b.frozen = true;
+    b.x = coin.x + 90;
+    b.y = coin.y;
+    // Boulet immobile : seul l'aimant rapproche la pièce.
+    (s as unknown as { fixedStep(dt: number, i: InputState): void }).fixedStep(STEP, idle);
+    const d0 = Math.hypot(coin.x - b.x, coin.y - b.y);
+    for (let i = 0; i < 20; i++) (s as unknown as { fixedStep(dt: number, i: InputState): void }).fixedStep(STEP, idle);
+    expect(Math.hypot(coin.x - b.x, coin.y - b.y)).toBeLessThan(d0 - 20);
+  });
+
+  test('ralenti : le jeu avance deux fois moins vite pendant le boost', () => {
+    const s = new GameSession(load('aztec-1'));
+    s.useBoost('slowmo');
+    const t0 = s.run.time;
+    for (let i = 0; i < 60; i++) s.update(1 / 60, idle);
+    expect(s.run.time - t0).toBeCloseTo(0.5, 1);
+  });
+
+  test('défaite : boulet de renfort pour continuer sur place, ou reprise gratuite sans pénalité', () => {
+    const s = new GameSession(load('aztec-1'));
+    s.run.score = 1000;
+    s.status = 'dead';
+    expect(s.canUseBoost('extraBall')).toBe(true);
+    expect(s.useBoost('extraBall')).toBe(true);
+    expect(s.status).toBe('playing');
+    expect(s.run.balls).toBe(1);
+    expect(s.awaitingLaunch).toBe(true);
+    const t = new GameSession(load('aztec-1'));
+    (t as unknown as { checkpoint: { run: { score: number } } }).checkpoint.run.score = 1000;
+    t.status = 'dead';
+    expect(t.useBoost('freeCheckpoint')).toBe(true);
+    expect(t.status).toBe('playing');
+    expect(t.run.score).toBe(1000);
+  });
+});

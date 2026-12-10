@@ -6,9 +6,12 @@
 import { makeFlipper, PhysicsWorld, segment } from '../core/physics';
 import type { Flipper } from '../core/physics';
 import { buildShell, ROOM_H } from '../data/geometry';
+import { coinPositions, JAR_COINS } from '../data/coins';
 import type { RoomShell, ShellRole, Zone } from '../data/geometry';
 import type { ElementDef, FlowDir, HintIcon, LevelDef, RoomDef, SectionDef, Side } from '../data/types';
 import {
+  Coin,
+  Jar,
   BossEntity,
   Bumper,
   Cage,
@@ -114,6 +117,8 @@ export interface RuntimeOptions {
   startSection?: number;
   /** Boulets déjà libérés : leurs cages ne sont pas recréées. */
   freed?: ReadonlySet<string>;
+  /** Pièces et jarres déjà ramassées pendant la partie : elles ne reviennent pas. */
+  taken?: ReadonlySet<string>;
 }
 
 export class LevelRuntime {
@@ -136,12 +141,14 @@ export class LevelRuntime {
   readonly hourglasses = new Map<string, { left: number; time: number }>();
   /** Tous les boulets du niveau (cages + boss). */
   readonly bouletIds: string[] = [];
+  private readonly taken: ReadonlySet<string>;
 
   constructor(
     readonly def: LevelDef,
     opts: RuntimeOptions = {},
   ) {
     const freed = opts.freed ?? new Set<string>();
+    this.taken = opts.taken ?? new Set<string>();
     const flat: { room: RoomDef; section: number }[] = [];
     def.sections.forEach((s, si) => s.rooms.forEach((room) => flat.push({ room, section: si })));
 
@@ -245,6 +252,19 @@ export class LevelRuntime {
       case 'jammer':
         this.entities.push(new Jammer(i, el.x, el.y + oy, el.dx, el.dy, el.period));
         break;
+      case 'coins': {
+        const k0 = room.def.elements.indexOf(el);
+        coinPositions(el.path, el.n).forEach((p, k) => {
+          const id = `${room.def.id}/${k0}/${k}`;
+          if (!this.taken.has(id)) this.entities.push(new Coin(i, p.x, p.y + oy, id));
+        });
+        break;
+      }
+      case 'jar': {
+        const id = `${room.def.id}/${room.def.elements.indexOf(el)}`;
+        if (!this.taken.has(id)) this.entities.push(new Jar(i, el.x, el.y + oy, id, el.coins ?? JAR_COINS));
+        break;
+      }
       case 'cage':
         this.bouletIds.push(el.bouletId);
         if (!freed.has(el.bouletId)) this.entities.push(new Cage(i, el.x, el.y + oy, el.bouletId, el.hp));

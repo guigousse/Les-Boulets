@@ -14,7 +14,10 @@ import { GameSession } from './game/session';
 import type { FxSink, GameMode } from './game/session';
 import { Input } from './input/input';
 import { drawHud, hudLayout } from './render/hud';
-import type { Insets } from './render/hud';
+import type { BoostView, Insets } from './render/hud';
+import { BOOSTS } from './data/shop';
+import type { BoostId } from './data/shop';
+import type { CoinReport } from './game/progress';
 import { WorldRenderer } from './render/renderer';
 import { Screens } from './ui/screens';
 
@@ -52,6 +55,9 @@ let dpr = 1;
 let insets: Insets = { top: 0, bottom: 0 };
 let hintTimer = 0;
 let celebrateTimer = -1;
+/** Pièces de la partie en cours déjà versées au porte-monnaie. */
+let banked = 0;
+let bankedDone = false;
 
 const probe = document.createElement('div');
 probe.id = 'inset-probe';
@@ -78,7 +84,51 @@ const sink: FxSink = {
   haptic: (ms) => navigator.vibrate?.(ms),
 };
 
-input.layout = () => (mode === 'playing' ? hudLayout(cssW, cssH, insets, !!session?.awaitingLaunch) : null);
+/** Boosts montrés en jeu : ceux qu'on possède, et ceux déjà utilisés dans ce niveau. */
+function boostViews(): BoostView[] {
+  const s = session;
+  if (!s) return [];
+  const timers: Partial<Record<BoostId, number>> = {
+    shield: s.shieldTime / 30,
+    magnet: s.magnetTime / 20,
+    slowmo: s.slowTime / 10,
+  };
+  return BOOSTS.filter((b) => b.inGame && (progress.boostCount(b.id) > 0 || s.boostsUsed.has(b.id))).map((b) => ({
+    id: b.id,
+    stock: progress.boostCount(b.id),
+    usable: progress.boostCount(b.id) > 0 && s.canUseBoost(b.id),
+    used: s.boostsUsed.has(b.id),
+    active: Math.max(0, timers[b.id] ?? 0),
+  }));
+}
+
+/** Déclenche un boost : le stock baisse seulement s'il a vraiment servi. */
+function fireBoost(id: BoostId): boolean {
+  if (!session || progress.boostCount(id) <= 0 || !session.canUseBoost(id)) return false;
+  if (!session.useBoost(id)) return false;
+  progress.useBoost(id);
+  return true;
+}
+
+/** Verse au porte-monnaie les pièces ramassées depuis le dernier versement. */
+function bankPartial(): void {
+  if (!session || bankedDone) return;
+  progress.addCoins(session.run.coins - banked);
+  banked = session.run.coins;
+}
+
+/** Fin de partie (quelle qu'elle soit) : pièces encaissées, record et bonus. */
+function bankFinal(): CoinReport | null {
+  if (!session || bankedDone || !current) return null;
+  bankedDone = true;
+  return progress.bankCoins(current.level.id, session.run.coins, session.coinTotal, banked);
+}
+
+input.layout = () =>
+  mode === 'playing' ? hudLayout(cssW, cssH, insets, !!session?.awaitingLaunch, boostViews().map((b) => b.id)) : null;
+input.onBoost = (id) => {
+  if (mode === 'playing') fireBoost(id);
+};
 input.onFirstGesture = () => synth.unlock();
 input.onLaunch = () => {
   if (mode === 'playing') session?.launch();
@@ -101,6 +151,7 @@ const menuActions = {
 
 /** Menu : l'écran des ères, ou directement l'ère qu'on vient de jouer. */
 function showMenu(): void {
+  bankFinal();
   mode = 'menu';
   session = null;
   input.enabled = false;
@@ -111,12 +162,15 @@ function showMenu(): void {
 
 function start(level: LevelEntry, world: WorldDef, gameMode: GameMode = 'classic'): void {
   if (!level.load) return;
+  bankFinal();
   synth.unlock();
   current = { level, world, mode: gameMode };
   screens.setEra(world.id);
   renderer.setTheme(world.theme);
   renderer.reset();
   session = new GameSession(level.load(), sink, { knightId: progress.data.activeKnight, mode: gameMode });
+  banked = 0;
+  bankedDone = false;
   if (gameMode === 'chrono') session.banner('MODE CHRONO', 'Atteignez le portail avant la fin du temps !', 'checkpoint');
   else if (level.introduces && !progress.record(level.id)?.completed) session.banner('NOUVEAU !', level.introduces, 'checkpoint');
   if (dev) (window as unknown as { __boulets: unknown }).__boulets = { session };
@@ -129,6 +183,7 @@ function start(level: LevelEntry, world: WorldDef, gameMode: GameMode = 'classic
 }
 
 function pause(): void {
+  bankPartial();
   mode = 'paused';
   input.clear();
   screens.pause(
@@ -152,17 +207,25 @@ function gameOver(): void {
   if (!session) return;
   mode = 'over';
   input.clear();
+  bankPartial();
   const cp = session.checkpoint.section;
   const label = cp === 0 ? 'début du niveau' : `checkpoint ${cp}`;
+  const back = () => {
+    screens.clear();
+    mode = 'playing';
+    input.clear();
+  };
+  const offer = (id: BoostId) =>
+    progress.boostCount(id) > 0 && !!session?.canUseBoost(id) ? { count: progress.boostCount(id), use: () => fireBoost(id) && back() } : null;
   screens.gameOver(
     label,
     () => {
       session?.continueFromCheckpoint();
-      screens.clear();
-      mode = 'playing';
+      back();
     },
     restart,
     showMenu,
+    { extraBall: offer('extraBall'), freeCheckpoint: offer('freeCheckpoint'), coins: session.run.coins },
   );
 }
 
@@ -181,6 +244,7 @@ function celebrate(): void {
   input.enabled = false;
   const result = session.result();
   const flags = progress.submit(result);
+  const coins = bankFinal();
   synth.fanfare();
   const lvl = current;
   screens.celebration({
@@ -194,6 +258,7 @@ function celebrate(): void {
     totalBoulets: result.totalBoulets,
     flags,
     knights: result.knightsFreed,
+    coins: coins ? { ...coins, total: session.coinTotal, wallet: progress.coins } : null,
     chrono: session.timeLeft !== null ? { left: session.timeLeft, best: progress.chronoBest(lvl.level.id) ?? result.time } : null,
     onContinue: showMenu,
     onReplay: () => start(lvl.level, lvl.world, lvl.mode),
@@ -220,7 +285,8 @@ function frame(now: number): void {
     if (mode !== 'menu') {
       renderer.update(mode === 'playing' ? dt : dt * 0.2, session);
       renderer.draw(ctx, dpr, session);
-      if (mode !== 'celebrate') drawHud(ctx, dpr, cssW, cssH, insets, session, now / 1000, hintTimer > 0 && (input.usedTouch || 'ontouchstart' in window));
+      if (mode !== 'celebrate')
+        drawHud(ctx, dpr, cssW, cssH, insets, session, now / 1000, hintTimer > 0 && (input.usedTouch || 'ontouchstart' in window), boostViews());
     }
   } else {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -232,6 +298,7 @@ function frame(now: number): void {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'playing') pause();
+  else if (document.hidden) bankPartial();
 });
 
 // Accès direct : ?level=aztec-1

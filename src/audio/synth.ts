@@ -200,6 +200,24 @@ export class Synth {
       case 'hourglass':
         this.tone(620, 0.08, 'triangle', 0.12, 420);
         this.noise(0.6, 0.14, 3200, 0.05);
+        break;      case 'coin': {
+        // Tintement qui monte quand on enchaîne les pièces.
+        const f = 988 * (0.85 + i * 0.75);
+        this.tone(f, 0.06, 'square', 0.06);
+        this.tone(f * 1.5, 0.14, 'square', 0.05, undefined, 0.05);
+        break;
+      }
+      case 'jar':
+        this.noise(0.18, 0.3, 1600);
+        this.tone(320, 0.12, 'triangle', 0.14, 160);
+        this.arp([1318, 1568, 1976, 2637], 0.04, 'square', 0.05, 0.12);
+        break;
+      case 'shield':
+        this.tone(660, 0.25, 'sine', 0.16, 1320);
+        this.tone(990, 0.2, 'triangle', 0.08, 1980, 0.04);
+        break;
+      case 'boost':
+        this.arp([523, 659, 784, 1046, 1318], 0.05, 'triangle', 0.12, 0.25);
         break;
     }
   }

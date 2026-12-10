@@ -28,6 +28,8 @@ import {
   Target,
   Totem,
   Vortex,
+  Coin,
+  Jar,
   SunSource,
   Scarab,
   SunGlyph,
@@ -37,7 +39,9 @@ import {
 } from '../game/entities';
 import type { AnyEntity } from '../game/entities';
 import type { Current, LevelRuntime, Quicksand, RuntimeRoom } from '../game/level-runtime';
-import { CANNON, CANNON_INTRO } from '../game/session';
+import { CANNON, CANNON_INTRO, SHIELD_Y } from '../game/session';
+import { HOLE_X0, HOLE_X1 } from '../data/geometry';
+import { MAGNET_RADIUS } from '../data/shop';
 import type { GameSession } from '../game/session';
 import { FONT, PALETTES } from './ambience';
 import type { Palette } from './ambience';
@@ -163,8 +167,10 @@ export class WorldRenderer {
     this.drawBeams(ctx, session);
     for (const f of rt.world.flippers) if (f.py > top && f.py < bottom) this.drawFlipper(ctx, f);
 
+    this.drawShield(ctx, session);
     if (session.cannon) this.drawCannon(ctx, session.cannon);
     this.drawBall(ctx, session);
+    if (session.magnetTime > 0) this.drawMagnet(ctx, session);
     this.particles.draw(ctx);
     this.drawPopups(ctx, session);
   }
@@ -456,6 +462,8 @@ export class WorldRenderer {
     if (e instanceof Mirror) return this.drawMirror(ctx, e, s);
     if (e instanceof Diverter) return this.drawDiverter(ctx, e, pal);
     if (e instanceof Lever) return this.drawLever(ctx, e, pal);
+    if (e instanceof Coin) return e.alive ? this.drawCoin(ctx, e) : undefined;
+    if (e instanceof Jar) return e.alive ? this.drawJar(ctx, e, pal) : undefined;
     if (e instanceof Vortex) return this.drawVortex(ctx, e, s, pal);
     if (e instanceof SunSource) return this.drawSunSource(ctx, e, pal);
     if (e instanceof Scarab) return this.drawScarab(ctx, e, pal);
@@ -477,8 +485,9 @@ export class WorldRenderer {
    * Canon de relance : fût de bronze cerclé d'or sur un affût de jade. Il glisse
    * depuis le bas à gauche, attend le tir, recule, puis repart.
    */
-  private drawCannon(ctx: CanvasRenderingContext2D, c: { t: number; fired: number; x: number; y: number }): void {
-    const ang = Math.atan2(CANNON.vy, CANNON.vx);
+  private drawCannon(ctx: CanvasRenderingContext2D, c: { t: number; fired: number; x: number; y: number; aim?: number }): void {
+    const ang = c.aim ?? Math.atan2(CANNON.vy, CANNON.vx);
+    if (c.aim !== undefined && c.fired < 0) this.drawAimDots(ctx, c.x, c.y, c.aim, 30);
     const ux = Math.cos(ang);
     const uy = Math.sin(ang);
     let slide: number;
@@ -1671,6 +1680,176 @@ export class WorldRenderer {
     ctx.restore();
   }
 
+  /** Pointillés de visée (coup de canon). */
+  private drawAimDots(ctx: CanvasRenderingContext2D, x: number, y: number, aim: number, from: number): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(aim);
+    ctx.fillStyle = '#fff6c8';
+    for (let d = from; d < from + 150; d += 16) {
+      const k = 1 - (d - from) / 150;
+      ctx.globalAlpha = 0.25 + k * 0.65;
+      ctx.beginPath();
+      ctx.arc(d, 0, 2 + k * 2, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffd45c';
+    ctx.strokeStyle = '#3a2208';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    const tip = from + 168;
+    ctx.beginPath();
+    ctx.moveTo(tip, 0);
+    ctx.lineTo(tip - 18, -12);
+    ctx.lineTo(tip - 13, 0);
+    ctx.lineTo(tip - 18, 12);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Pièce d'or qui tourne sur elle-même, frappée de l'emblème de l'ère. */
+  private drawCoin(ctx: CanvasRenderingContext2D, c: Coin): void {
+    const spin = Math.cos(this.time * 4 + c.x * 0.05 + c.y * 0.03);
+    const w = Math.max(0.18, Math.abs(spin));
+    const bob = Math.sin(this.time * 3 + c.x) * 1.5;
+    ctx.save();
+    ctx.translate(c.x, c.y + bob);
+    this.glow(ctx, 0, 0, 16, 'rgba(255,214,90,0.35)');
+    ctx.scale(w, 1);
+    ctx.fillStyle = '#a8701a';
+    ctx.beginPath();
+    ctx.arc(0, 1.5, 9, 0, TAU);
+    ctx.fill();
+    const g = ctx.createRadialGradient(-3, -4, 1, 0, 0, 9);
+    g.addColorStop(0, '#fff6c0');
+    g.addColorStop(0.5, '#ffd45c');
+    g.addColorStop(1, '#d8962a');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#8a5a10';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    if (spin > 0.3) {
+      ctx.strokeStyle = 'rgba(140,90,16,0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (this.egypt) {
+        // Scarabée stylisé.
+        ctx.ellipse(0, 1, 3.2, 4.2, 0, 0, TAU);
+        ctx.moveTo(0, -3);
+        ctx.lineTo(0, 5);
+        ctx.moveTo(-5, -1);
+        ctx.lineTo(5, -1);
+      } else {
+        // Petit soleil.
+        ctx.arc(0, 0, 3, 0, TAU);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU;
+          ctx.moveTo(Math.cos(a) * 4.5, Math.sin(a) * 4.5);
+          ctx.lineTo(Math.cos(a) * 6.5, Math.sin(a) * 6.5);
+        }
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Jarre (vase de terre cuite en Égypte, panier tressé chez les Aztèques). */
+  private drawJar(ctx: CanvasRenderingContext2D, j: Jar, pal: Palette): void {
+    const wob = j.flash > 0 ? Math.sin(this.time * 60) * 0.1 : Math.sin(this.time * 2 + j.x) * 0.03;
+    ctx.save();
+    ctx.translate(j.x, j.y);
+    ctx.rotate(wob);
+    if (this.egypt) {
+      const g = ctx.createLinearGradient(-15, 0, 15, 0);
+      g.addColorStop(0, '#e08a4a');
+      g.addColorStop(1, '#8a4a20');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-6, -16);
+      ctx.lineTo(6, -16);
+      ctx.quadraticCurveTo(7, -10, 13, -6);
+      ctx.quadraticCurveTo(19, 6, 8, 16);
+      ctx.lineTo(-8, 16);
+      ctx.quadraticCurveTo(-19, 6, -13, -6);
+      ctx.quadraticCurveTo(-7, -10, -6, -16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3a1a08';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = pal.turquoise;
+      ctx.fillRect(-13, -2, 26, 3);
+      ctx.fillStyle = '#1a0d05';
+      ctx.fillRect(-12, 3, 24, 1.5);
+    } else {
+      ctx.fillStyle = '#c8944a';
+      ctx.beginPath();
+      ctx.moveTo(-15, -8);
+      ctx.lineTo(15, -8);
+      ctx.lineTo(11, 15);
+      ctx.lineTo(-11, 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#4a2a10';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(74,42,16,0.7)';
+      ctx.lineWidth = 1.5;
+      for (let y = -3; y < 14; y += 5) {
+        ctx.beginPath();
+        ctx.moveTo(-14 + (y + 8) * 0.15, y);
+        ctx.lineTo(14 - (y + 8) * 0.15, y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = pal.red;
+      ctx.fillRect(-15, -10, 30, 4);
+    }
+    // Pièces qui dépassent.
+    ctx.fillStyle = '#ffd45c';
+    ctx.strokeStyle = '#8a5a10';
+    ctx.lineWidth = 1;
+    for (const [x, y] of [[-4, -18], [3, -20], [0, -15]] as const) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, 4.5, 2.5, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Bouclier du Soleil : barrière de lumière au-dessus du trou de la salle de base. */
+  private drawShield(ctx: CanvasRenderingContext2D, s: GameSession): void {
+    if (s.shieldTime <= 0) return;
+    const fade = Math.min(1, s.shieldTime / 3);
+    const blink = s.shieldTime < 3 ? 0.5 + 0.5 * Math.sin(this.time * 20) : 1;
+    for (const r of s.runtime.rooms) {
+      if (!r.isBase) continue;
+      const y = r.originY + SHIELD_Y + 6;
+      ctx.save();
+      ctx.globalAlpha = fade * blink;
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [w, c] of [
+        [14, 'rgba(255,190,60,0.25)'],
+        [6, 'rgba(255,220,120,0.6)'],
+        [2, 'rgba(255,250,220,1)'],
+      ] as const) {
+        ctx.strokeStyle = c;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(HOLE_X0 - 40, y);
+        for (let x = HOLE_X0 - 40; x <= HOLE_X1 + 40; x += 8) ctx.lineTo(x, y + Math.sin(x * 0.15 + this.time * 8) * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   /** Soleil de Râ gravé : disque d'or rayonnant d'où part le rayon. */
   private drawSunSource(ctx: CanvasRenderingContext2D, src: SunSource, pal: Palette): void {
     this.glow(ctx, src.x, src.y, 46, 'rgba(255,220,120,0.55)');
@@ -2205,6 +2384,20 @@ export class WorldRenderer {
     ctx.beginPath();
     ctx.arc(f.px, f.py, 2.5, 0, TAU);
     ctx.fill();
+  }
+
+  /** Aimant : anneau qui pulse autour du boulet. */
+  private drawMagnet(ctx: CanvasRenderingContext2D, s: GameSession): void {
+    const b = s.ball;
+    const k = (this.time * 1.5) % 1;
+    ctx.save();
+    ctx.globalAlpha = (1 - k) * Math.min(1, s.magnetTime / 2) * 0.6;
+    ctx.strokeStyle = '#ffd45c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, MAGNET_RADIUS * (1 - k) + b.r, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
   }
 
   private drawBall(ctx: CanvasRenderingContext2D, s: GameSession): void {

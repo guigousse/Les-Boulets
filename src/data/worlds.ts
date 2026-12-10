@@ -14,6 +14,7 @@ import { egypt3 } from './egypt/level3';
 import { egypt4 } from './egypt/level4';
 import { egypt5Boss } from './egypt/level5-boss';
 import { levelBouletIds } from './boulets';
+import { withCoins } from './coin-layout';
 import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
 
 interface Playable {
@@ -52,11 +53,11 @@ export const WORLDS: WorldDef[] = [
       'aztec',
       ['Le Temple des Lierres', 'Les Jardins Suspendus', 'La Cascade d’Obsidienne', 'Le Marché des Plumes', 'Le Serpent de Jade'],
       {
-        1: { load: level1, introduces: 'Flippers, glyphes et ascension' },
-        2: { load: level2, introduces: 'Courants d’eau et vannes' },
-        3: { load: level3, introduces: 'Miroirs d’obsidienne (téléportation)' },
-        4: { load: level4, introduces: 'Aiguillages et leviers à plume' },
-        5: { load: level5Boss, introduces: 'Premier boss' },
+        1: { load: withCoins(level1), introduces: 'Flippers, glyphes et ascension' },
+        2: { load: withCoins(level2), introduces: 'Courants d’eau et vannes' },
+        3: { load: withCoins(level3), introduces: 'Miroirs d’obsidienne (téléportation)' },
+        4: { load: withCoins(level4), introduces: 'Aiguillages et leviers à plume' },
+        5: { load: withCoins(level5Boss), introduces: 'Premier boss' },
       },
     ),
   },
@@ -70,11 +71,11 @@ export const WORLDS: WorldDef[] = [
       'egypt',
       ['La Porte des Dunes', 'Les Greniers du Nil', 'La Chambre des Scarabées', 'L’Obélisque Brisé', 'Le Sphinx Mécanique'],
       {
-        1: { load: egypt1, introduces: 'Sables mouvants' },
-        2: { load: egypt2, introduces: 'Tourbillons de sable (lanceurs)' },
-        3: { load: egypt3, introduces: 'Rayon de Râ et scarabées-miroirs' },
-        4: { load: egypt4, introduces: 'Sabliers et portes de sable' },
-        5: { load: egypt5Boss, introduces: 'Deuxième boss' },
+        1: { load: withCoins(egypt1), introduces: 'Sables mouvants' },
+        2: { load: withCoins(egypt2), introduces: 'Tourbillons de sable (lanceurs)' },
+        3: { load: withCoins(egypt3), introduces: 'Rayon de Râ et scarabées-miroirs' },
+        4: { load: withCoins(egypt4), introduces: 'Sabliers et portes de sable' },
+        5: { load: withCoins(egypt5Boss), introduces: 'Deuxième boss' },
       },
     ),
   },

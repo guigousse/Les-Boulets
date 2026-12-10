@@ -5,6 +5,7 @@
  * RELANCER quand le canon attend), pause.
  */
 import type { GameSession } from '../game/session';
+import type { BoostId } from '../data/shop';
 import { FONT } from './ambience';
 import { characterFor } from '../data/boulets';
 import { bouletSprite } from './boulet';
@@ -14,6 +15,8 @@ export interface HudLayout {
   nudge: { x: number; y: number; r: number };
   /** Bouton RELANCER (à la place de la secousse) quand le canon attend. */
   launch: { x: number; y: number; w: number; h: number } | null;
+  /** Boutons des boosts emportés (colonne de droite). */
+  boosts: { id: BoostId; x: number; y: number; r: number }[];
 }
 
 export interface Insets {
@@ -27,12 +30,23 @@ const INK = '#1a0d05';
 const CREAM = '#fff3d0';
 const TURQ = '#2fc4b2';
 
-export function hudLayout(w: number, h: number, insets: Insets, launching = false): HudLayout {
+export function hudLayout(w: number, h: number, insets: Insets, launching = false, boosts: BoostId[] = []): HudLayout {
   return {
     pause: { x: w - 26, y: insets.top + 122, r: 18 },
     nudge: { x: w / 2, y: h - insets.bottom - 40, r: 30 },
     launch: launching ? { x: w / 2, y: h - insets.bottom - 40, w: Math.min(220, w * 0.56), h: 56 } : null,
+    boosts: boosts.map((id, i) => ({ id, x: w - 26, y: insets.top + 172 + i * 48, r: 19 })),
   };
+}
+
+/** Boost tel que le HUD le montre : stock restant, utilisable maintenant, déjà utilisé, temps restant. */
+export interface BoostView {
+  id: BoostId;
+  stock: number;
+  usable: boolean;
+  used: boolean;
+  /** Part restante d'un boost à durée (0 à 1), 0 sinon. */
+  active: number;
 }
 
 const fmt = (n: number): string => Math.round(n).toLocaleString('fr-FR');
@@ -78,10 +92,21 @@ export function drawHud(
   s: GameSession,
   time: number,
   showTouchHints: boolean,
+  boosts: BoostView[] = [],
 ): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const top = insets.top + 6;
-  const L = hudLayout(w, h, insets, s.awaitingLaunch);
+  const L = hudLayout(w, h, insets, s.awaitingLaunch, boosts.map((b) => b.id));
+
+  // Sablier du temps : voile bleuté sur les bords.
+  if (s.slowTime > 0) {
+    const a = Math.min(1, s.slowTime / 1.5) * 0.35;
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+    g.addColorStop(0, 'rgba(120,200,255,0)');
+    g.addColorStop(1, `rgba(120,200,255,${a})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }
   const barH = top + 78;
 
   // Bandeau de pierre sombre + frise dorée.
@@ -124,6 +149,16 @@ export function drawHud(
   });
   ctx.textBaseline = 'middle';
   outlined(ctx, `${freed}/${total}`, 16 + total * 24, by + 8, 15, CREAM);
+
+  // Pièces ramassées.
+  {
+    const cx = Math.max(w / 2 + 14, w - 190);
+    const cy = by + 8;
+    const pulse = 1 + s.coinPulse * 1.2;
+    drawCoinIcon(ctx, cx, cy, 8 * pulse);
+    ctx.textAlign = 'left';
+    outlined(ctx, `${s.run.coins}/${s.coinTotal}`, cx + 12, cy + 1, 15, s.run.coins >= s.coinTotal && s.coinTotal > 0 ? '#7dff8a' : GOLD);
+  }
 
   // Médaillon solaire : multiplicateur + timer de combo.
   const mx = w - 48;
@@ -193,7 +228,8 @@ export function drawHud(
   ctx.fillRect(L.pause.x - 6, L.pause.y - 7, 4.5, 14);
   ctx.fillRect(L.pause.x + 1.5, L.pause.y - 7, 4.5, 14);
 
-  if (L.launch) drawLaunchButton(ctx, L.launch, time);
+  if (L.launch) drawLaunchButton(ctx, L.launch, time, s.cannon?.aim !== undefined ? 'TIRER' : 'RELANCER');
+  L.boosts.forEach((p, i) => drawBoostButton(ctx, p, boosts[i]!, time));
   // Secousse : disque de pierre cerclé d'or.
   const n = L.nudge;
   if (!L.launch && s.spinning) drawEjectButton(ctx, n, time);
@@ -244,7 +280,7 @@ export function drawHud(
   drawBanners(ctx, w, h, s);
 }
 
-function drawLaunchButton(ctx: CanvasRenderingContext2D, b: { x: number; y: number; w: number; h: number }, time: number): void {
+function drawLaunchButton(ctx: CanvasRenderingContext2D, b: { x: number; y: number; w: number; h: number }, time: number, label: string): void {
   const pulse = 1 + Math.sin(time * 6) * 0.04;
   ctx.save();
   ctx.translate(b.x, b.y);
@@ -271,7 +307,7 @@ function drawLaunchButton(ctx: CanvasRenderingContext2D, b: { x: number; y: numb
   ctx.fill();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  outlined(ctx, 'RELANCER', 0, 1, 24, CREAM);
+  outlined(ctx, label, 0, 1, 24, CREAM);
   ctx.restore();
 }
 
@@ -357,4 +393,202 @@ function drawEjectButton(ctx: CanvasRenderingContext2D, n: { x: number; y: numbe
   ctx.stroke();
   ctx.restore();
   outlined(ctx, 'ÉJECTER', n.x, n.y + 1, 12, CREAM);
+}
+
+/** Pièce d'or (compteur du HUD, boutique). */
+export function drawCoinIcon(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  ctx.save();
+  ctx.fillStyle = '#a8701a';
+  ctx.beginPath();
+  ctx.arc(x, y + r * 0.18, r, 0, TAU);
+  ctx.fill();
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.45, 1, x, y, r);
+  g.addColorStop(0, '#fff6c0');
+  g.addColorStop(0.5, '#ffd45c');
+  g.addColorStop(1, '#d8962a');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = '#6a4208';
+  ctx.lineWidth = Math.max(1, r * 0.16);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(120,80,10,0.8)';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.45, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Pictogramme d'un boost, centré en (x, y), dans un carré de côté ~2s. */
+export function drawBoostIcon(ctx: CanvasRenderingContext2D, id: BoostId, x: number, y: number, s: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s / 12, s / 12);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  switch (id) {
+    case 'extraBall': {
+      const spr = bouletSprite(9, undefined, { mood: 'happy' });
+      if (spr) ctx.drawImage(spr, -11, -8, 18, 18);
+      ctx.font = `11px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.strokeText('+1', 6, -6);
+      ctx.fillStyle = '#7dff8a';
+      ctx.fillText('+1', 6, -6);
+      break;
+    }
+    case 'shield': {
+      ctx.fillStyle = '#ffd45c';
+      for (let i = 0; i < 8; i++) {
+        const a = Math.PI + (i / 7) * Math.PI;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 9, 2 + Math.sin(a) * 9, 1.8, 0, TAU);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 2, 6, Math.PI, 0);
+      ctx.fill();
+      ctx.strokeStyle = '#fff6c8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-11, 5);
+      ctx.lineTo(11, 5);
+      ctx.stroke();
+      break;
+    }
+    case 'cannon': {
+      ctx.rotate(-0.7);
+      ctx.fillStyle = '#c8924a';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-10, -4.5, 17, 9, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f4c34a';
+      ctx.fillRect(3, -5.5, 3, 11);
+      ctx.rotate(0.7);
+      ctx.fillStyle = '#6a3e1a';
+      ctx.beginPath();
+      ctx.arc(-4, 6, 4, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#fff3d0';
+      ctx.beginPath();
+      ctx.arc(8, -9, 2.5, 0, TAU);
+      ctx.fill();
+      break;
+    }
+    case 'magnet': {
+      ctx.strokeStyle = '#e0473c';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, -1, 6, Math.PI, 0, true);
+      ctx.moveTo(-6, -1);
+      ctx.lineTo(-6, -8);
+      ctx.moveTo(6, -1);
+      ctx.lineTo(6, -8);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff3d0';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-6, -7);
+      ctx.lineTo(-6, -10);
+      ctx.moveTo(6, -7);
+      ctx.lineTo(6, -10);
+      ctx.stroke();
+      drawCoinIcon(ctx, 0, 9, 3.5);
+      break;
+    }
+    case 'slowmo': {
+      ctx.fillStyle = '#6a4a24';
+      ctx.fillRect(-7, -10, 14, 2.5);
+      ctx.fillRect(-7, 7.5, 14, 2.5);
+      ctx.strokeStyle = '#a6f0ff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-5, -8);
+      ctx.lineTo(5, -8);
+      ctx.lineTo(-5, 8);
+      ctx.lineTo(5, 8);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = '#ffd45c';
+      ctx.beginPath();
+      ctx.moveTo(-3, 7.5);
+      ctx.lineTo(3, 7.5);
+      ctx.lineTo(0, 3);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'freeCheckpoint': {
+      ctx.strokeStyle = '#7dff8a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-5, 10);
+      ctx.lineTo(-5, -10);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd45c';
+      ctx.beginPath();
+      ctx.moveTo(-4, -10);
+      ctx.lineTo(9, -6);
+      ctx.lineTo(-4, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fff3d0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(3, 5, 5, -0.5, Math.PI * 1.3);
+      ctx.stroke();
+      break;
+    }
+  }
+  ctx.restore();
+}
+
+function drawBoostButton(
+  ctx: CanvasRenderingContext2D,
+  p: { x: number; y: number; r: number },
+  v: BoostView,
+  time: number,
+): void {
+  ctx.save();
+  ctx.globalAlpha = v.used && v.active <= 0 ? 0.35 : v.usable || v.active > 0 ? 1 : 0.6;
+  ctx.fillStyle = '#2a1a0e';
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.r, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = v.usable ? GOLD : '#6a5a3a';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  if (v.active > 0) {
+    ctx.strokeStyle = '#7dff8a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r + 3, -Math.PI / 2, -Math.PI / 2 + v.active * TAU);
+    ctx.stroke();
+  } else if (v.usable) {
+    ctx.globalAlpha = 0.4 + Math.sin(time * 4) * 0.2;
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r + 4, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  drawBoostIcon(ctx, v.id, p.x, p.y, 12);
+  if (!v.used) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = GOLD;
+    ctx.beginPath();
+    ctx.arc(p.x - p.r + 3, p.y + p.r - 3, 7.5, 0, TAU);
+    ctx.fill();
+    outlined(ctx, String(v.stock), p.x - p.r + 3, p.y + p.r - 2.5, 10, INK, GOLD);
+  }
+  ctx.restore();
 }

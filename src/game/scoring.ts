@@ -37,6 +37,10 @@ export class RunState {
   drains = 0;
   time = 0;
   freed = new Set<string>();
+  /** Pièces ramassées pendant la partie (jarres comprises) : acquises quoi qu'il arrive. */
+  coins = 0;
+  /** Pièces et jarres déjà prises : elles ne reviennent pas après une reprise au checkpoint. */
+  coinIds = new Set<string>();
 
   get multiplier(): number {
     return Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.combo / COMBO_PER_LEVEL));
@@ -102,6 +106,6 @@ export class RunState {
     this.combo = 0;
     this.comboTimer = 0;
     this.balls = START_BALLS;
-    // Le chrono continue : le temps perdu compte.
+    // Le chrono continue : le temps perdu compte. Les pièces ramassées restent acquises.
   }
 }

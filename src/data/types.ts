@@ -38,6 +38,13 @@ export type ElementDef =
   | { type: 'shieldBearer'; x: number; y: number; trigger: { x: number; y: number } }
   /** Brouilleur : chargé (rouge) il menace le multiplicateur, déchargé (bleu) il se brise. */
   | { type: 'jammer'; x: number; y: number; dx: number; dy: number; period: number }
+  /**
+   * Pièces à ramasser, réparties régulièrement le long d'une ligne brisée
+   * (x0, y0, x1, y1, …) : `n` pièces de la première à la dernière extrémité.
+   */
+  | { type: 'coins'; path: number[]; n: number }
+  /** Jarre (ou panier) qui se brise au premier coup et libère des pièces. */
+  | { type: 'jar'; x: number; y: number; coins?: number }
   /** Cage de lianes retenant un boulet captif. */
   | { type: 'cage'; bouletId: string; x: number; y: number; hp?: number }
   /** Paroi fissurée : cède après quelques coups. */

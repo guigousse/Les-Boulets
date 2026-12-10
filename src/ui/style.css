@@ -276,3 +276,45 @@ html, body {
 .goal-hint { margin: 4px 0 0; font-size: 12px; opacity: .85; }
 .era-screen .path { margin-top: 14px; max-width: 460px; }
 .era-soon { max-width: 460px; margin: 12px auto 0; text-align: center; font: 15px var(--display); color: var(--title); background: rgba(0,0,0,.35); border-radius: 12px; padding: 8px; }
+
+/* ——— Pièces, porte-monnaie, boutique */
+.coin {
+  display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -0.14em;
+  background: radial-gradient(circle at 35% 30%, #fff6c0, #ffd45c 45%, #d8962a 80%);
+  border: 1.5px solid #6a4208; box-shadow: 0 1.5px 0 #a8701a, inset 0 0 0 2.5px rgba(255,240,180,.35);
+}
+.coin.big { width: 1.5em; height: 1.5em; }
+.btn.wallet {
+  margin-left: auto; padding: 5px 12px; font-size: 17px; display: inline-flex; align-items: center; gap: 6px;
+  color: #ffd45c;
+}
+.btn.wallet + .btn.icon { margin-left: 8px; }
+.foot-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.shop-btn .coin { margin-right: 4px; }
+.shop .card { max-height: calc(100dvh - var(--sat) - var(--sab) - 30px); overflow-y: auto; }
+.shop-wallet { font: 26px var(--display); color: #ffd45c; margin: 2px 0 6px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.shop-list { display: flex; flex-direction: column; gap: 10px; text-align: left; margin: 10px 0; }
+.shop-item { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.3); border-radius: 14px; padding: 8px 10px; }
+.shop-item > img { width: 44px; height: 44px; flex: none; background: rgba(0,0,0,.35); border-radius: 50%; border: 2px solid var(--frame); }
+.si-text { flex: 1; min-width: 0; }
+.si-text b { font: 16px var(--display); color: var(--title); }
+.si-text p { margin: 2px 0; font-size: 12.5px; line-height: 1.3; opacity: .9; }
+.stock { font-size: 12px; opacity: .7; }
+.stock.some { color: #7dff8a; opacity: 1; }
+.btn.buy { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 8px 12px; font-size: 16px; }
+.btn.buy.locked { filter: grayscale(.8); opacity: .55; }
+.btn.shake { animation: shake .35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.boost-bag { margin-top: 10px; }
+.bag-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 4px 0 8px; }
+.bag-item { position: relative; display: inline-block; }
+.bag-item img { width: 34px; height: 34px; background: rgba(0,0,0,.35); border-radius: 50%; border: 2px solid var(--frame); }
+.bag-item em { position: absolute; right: -4px; bottom: -2px; font: 12px var(--display); font-style: normal; background: #ffd45c; color: #1a0d05; border-radius: 9px; padding: 0 5px; }
+.bag-empty { font-size: 13px; opacity: .7; }
+.coin-line { font-size: 16px; margin: 4px 0 10px; }
+.coin-line small { opacity: .75; }
+.coins-kept { color: #ffd45c; margin: 4px 0; }
+.btn.boost-offer { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn .bi { width: 26px; height: 26px; }
+.stats .btn.wallet { margin-left: 0; }
+.btn img.bi { width: 32px !important; height: 32px !important; flex: none; }

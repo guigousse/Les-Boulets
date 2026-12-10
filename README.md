@@ -83,6 +83,23 @@ Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ai
 
 **Boulets uniques** : chaque boulet captif a son nom, sa silhouette (ronde, haute, large, petite), son pelage, son regard et une tenue du thème de son monde : coiffe de plumes, capuche de jaguar, couronne solaire ou poncho pour les Aztèques, et plus tard némès, capuche de ménestrel, haut-de-forme ou visière. Le catalogue vit dans `src/data/boulets.ts`. Les niveaux à venir reçoivent une apparence générée, propre à leur monde. Ceux qui n'ont pas encore été libérés apparaissent **en silhouette** dans le menu, la fiche du niveau, le HUD et l'écran de fin.
 
+**Pièces et jarres** : chaque niveau contient une cinquantaine de pièces (28 pour un boss), en rangées de 5 placées sur des trajectoires réellement parcourues par le boulet (relevées en simulation, `src/data/coin-layout.ts`) : la première rangée d'une salle est sur le chemin le plus fréquent, la deuxième sur un chemin plus rare. Une **jarre** (vase en Égypte, panier chez les Aztèques) par niveau se brise au premier coup et libère 8 pièces.
+- Les pièces réapparaissent à chaque partie ; dans une même partie, une pièce prise ne revient pas après une reprise au checkpoint.
+- Tout ce qui est ramassé est **acquis**, même en cas d'échec (versé au porte-monnaie à la pause, en quittant, à la fin).
+- Record « pièces X / Y » par niveau ; la première fois qu'on les ramasse **toutes** en une partie : +25 pièces.
+- Porte-monnaie et stocks de boosts en compteurs croissants (gagnées / dépensées, achetés / utilisés) : la fusion entre appareils garde le maximum de chacun.
+
+**Boutique** (bouton du porte-monnaie, ou « Boutique » en bas des menus et dans la fiche d'un niveau). Tous les boosts en stock sont emportés ; chacun s'utilise **une fois par niveau** au plus, avec les boutons ronds à droite de l'écran (touches 1 à 5 au clavier) :
+
+| Boost | Prix | Effet |
+|---|---|---|
+| Boulet de renfort | 60 | +1 boulet ; sur l'écran « Plus de boulets », continuer sur place |
+| Bouclier du Soleil | 100 | 30 s : une barrière de lumière ferme le trou, le boulet rebondit dessus |
+| Coup de canon | 70 | un canon saisit le boulet là où il est ; la flèche balaie le haut, **TIRER** l'envoie dans sa direction |
+| Aimant à pièces | 40 | 20 s : les pièces proches filent vers le boulet |
+| Sablier du temps | 80 | 10 s au ralenti |
+| Reprise gratuite | 60 | sur l'écran « Plus de boulets » : reprendre au checkpoint sans perdre de score |
+
 **Menu** : deux écrans.
 - **Les ères** : une carte illustrée par ère (scène peinte en SVG : temple et soleil aztèques, pyramides, citadelle, cité vapeur, ville néon). Une ère verrouillée est en gris et affiche ses conditions d'ouverture, cochées au fur et à mesure.
 - **Le menu d'une ère** : bandeau illustré, jauge des boulets secourus avec le seuil de l'ère suivante, état du boss, puis la liste des niveaux. Il se place de lui-même sur le prochain niveau à jouer ; après une partie, on y revient directement.

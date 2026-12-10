@@ -5,6 +5,7 @@
  */
 import type { InputState } from '../game/session';
 import type { HudLayout } from '../render/hud';
+import type { BoostId } from '../data/shop';
 
 const LEFT_KEYS = new Set(['ArrowLeft', 'KeyA', 'KeyZ', 'ShiftLeft', 'KeyQ']);
 const RIGHT_KEYS = new Set(['ArrowRight', 'KeyL', 'KeyM', 'ShiftRight', 'Slash', 'KeyP']);
@@ -21,6 +22,8 @@ export class Input {
   /** Appui sur RELANCER : déclenché dès le toucher, même très bref. */
   onLaunch: () => void = () => {};
   onFirstGesture: () => void = () => {};
+  /** Appui sur un bouton de boost (ou touches 1 à 5). */
+  onBoost: (id: BoostId) => void = () => {};
   layout: () => HudLayout | null = () => null;
 
   constructor(private el: HTMLElement) {
@@ -54,6 +57,12 @@ export class Input {
         this.onPause();
         return;
       }
+      for (const b of L.boosts) {
+        if (Math.hypot(x - b.x, y - b.y) < b.r + 8) {
+          this.onBoost(b.id);
+          return;
+        }
+      }
       const lb = L.launch;
       if (lb && Math.abs(x - lb.x) < lb.w / 2 + 10 && Math.abs(y - lb.y) < lb.h / 2 + 12) {
         this.onLaunch();
@@ -83,6 +92,12 @@ export class Input {
     const code = e.code;
     if (down && PAUSE_KEYS.has(code) && this.enabled) {
       this.onPause();
+      return;
+    }
+    const digit = /^Digit([1-9])$/.exec(code);
+    if (down && digit && this.enabled) {
+      const b = this.layout()?.boosts[Number(digit[1]) - 1];
+      if (b) this.onBoost(b.id);
       return;
     }
     if (LEFT_KEYS.has(code) || RIGHT_KEYS.has(code) || NUDGE_KEYS.has(code)) {
