@@ -523,3 +523,16 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .celebrate .step-title { font-size: 24px; margin: 6px 0 8px; }
 .coin-gains li { max-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; transition: opacity .25s, transform .3s cubic-bezier(.3,1.6,.5,1), max-height .25s, padding .25s; }
 .coin-gains li.show { max-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+/* Pages de la célébration : un rail qui glisse vers la gauche. */
+.celebrate .pages { overflow: hidden; transition: height .35s ease; touch-action: pan-y; }
+.celebrate .track { display: flex; align-items: flex-start; transition: transform .55s cubic-bezier(.6,0,.25,1); }
+.celebrate .track > .stage { flex: 0 0 100%; min-width: 0; padding: 0 2px; animation: none; }
+.celebrate .track > .stage + .stage { border-top: 0; margin-top: 0; padding-top: 0; }
+.celebrate .track > .stage:not(.active) { opacity: .35; transition: opacity .4s; }
+.celebrate .track > .stage.active { opacity: 1; transition: opacity .4s; }
+.celebrate .steps i { cursor: default; }
+.celebrate .finished .steps i, .celebrate-card.finished .steps i { cursor: pointer; }
+.swipe-hint { font-size: 12px; opacity: .55; margin: 2px 0 0; }
+.celebrate { grid-template-columns: minmax(0, 1fr); }
+.celebrate .celebrate-card { justify-self: center; max-width: 440px; width: 100%; min-width: 0; }
+.celebrate .pages { width: 100%; }

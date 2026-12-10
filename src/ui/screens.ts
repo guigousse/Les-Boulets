@@ -733,10 +733,10 @@ export class Screens {
   }
 
   /**
-   * Célébration de fin de niveau, sur une seule page qui se déroule seule :
+   * Célébration de fin de niveau, en 4 pages qui s'enchaînent seules :
    * 1. le score, 2. les boulets délivrés, 3. les pièces récoltées (primes une
-   * à une, puis pluie de pièces vers la bourse), 4. niveau suivant,
-   * recommencer et menu.
+   * à une, puis pluie de pièces vers la bourse), 4. le résumé avec niveau
+   * suivant, recommencer et menu. À la fin, on balaie pour revoir les pages.
    */
   celebration(opts: {
     levelName: string;
@@ -830,14 +830,58 @@ export class Screens {
       void (node as HTMLElement).offsetWidth;
       node.classList.add('bump');
     };
-    // Les étapes s'ajoutent l'une sous l'autre, sur la même page, et
-    // s'enchaînent d'elles-mêmes ; la page défile jusqu'à la dernière.
+    // Une page par étape, qui s'enchaînent d'elles-mêmes (glissement vers la
+    // gauche). Une fois la célébration finie, on peut balayer pour revoir
+    // les pages précédentes (ou toucher les points).
+    const dots = el('div', 'steps');
+    dots.innerHTML = [0, 1, 2, 3].map(() => '<i></i>').join('');
+    const viewport = el('div', 'pages');
+    const track = el('div', 'track');
+    viewport.append(track);
+    card.append(dots, viewport);
+    const pages: HTMLElement[] = [];
+    let current = 0;
+    let finished = false;
+    const goTo = (i: number) => {
+      current = Math.max(0, Math.min(pages.length - 1, i));
+      track.style.transform = `translateX(${-current * 100}%)`;
+      pages.forEach((pg, k) => pg.classList.toggle('active', k === current));
+      [...dots.children].forEach((d, k) => {
+        d.className = k === current ? 'on' : k < pages.length ? 'done' : '';
+      });
+      viewport.style.height = `${pages[current]!.offsetHeight}px`;
+      this.root.scrollTop = 0;
+    };
     const stage = (html: string): HTMLElement => {
       const sec = el('section', 'stage', html);
-      card.append(sec);
-      requestAnimationFrame(() => sec.scrollIntoView({ block: 'end', behavior: 'smooth' }));
+      track.append(sec);
+      pages.push(sec);
+      goTo(pages.length - 1);
+      // La hauteur suit le contenu qui apparaît (lignes de primes…).
+      new ResizeObserver(() => {
+        if (pages[current] === sec) viewport.style.height = `${sec.offsetHeight}px`;
+      }).observe(sec);
       return sec;
     };
+    [...dots.children].forEach((d, k) =>
+      d.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (finished && k < pages.length) goTo(k);
+      }),
+    );
+    let swipeX: number | null = null;
+    let swipeY = 0;
+    viewport.addEventListener('pointerdown', (e) => {
+      swipeX = e.clientX;
+      swipeY = e.clientY;
+    });
+    viewport.addEventListener('pointerup', (e) => {
+      if (swipeX === null || !finished) return;
+      const dx = e.clientX - swipeX;
+      const dy = e.clientY - swipeY;
+      swipeX = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) goTo(current + (dx < 0 ? 1 : -1));
+    });
     const portraits = (size: number, animate: boolean) =>
       `<div class="boulets-row${animate ? '' : ' small'}">${opts.bouletIds
         .map((id, i) => {
@@ -873,13 +917,14 @@ export class Screens {
         delay += 550;
       }
       later(delay + 100, () => sec.querySelector('.stars-big')?.classList.add('show'));
-      later(delay + 1100, showBoulets);
+      later(delay + 1400, showBoulets);
     };
 
     // 2. Les boulets délivrés.
     const showBoulets = () => {
       stage(
-        `<h2 class="step-title">BOULETS DÉLIVRÉS</h2>
+        `<p class="kicker">${opts.levelName}</p>
+        <h2 class="step-title">BOULETS DÉLIVRÉS</h2>
         ${portraits(56, true)}
         <p class="count">${freedCount} / ${opts.totalBoulets} boulets libérés ${f.newBoulets ? '<span class="rec">RECORD</span>' : ''}</p>
         ${f.newBouletIds.length ? `<p class="hint">${f.newBouletIds.length > 1 ? `${f.newBouletIds.length} nouveaux boulets rejoignent` : 'Un nouveau boulet rejoint'} votre collection !</p>` : ''}
@@ -892,7 +937,7 @@ export class Screens {
           })
           .join('')}`,
       );
-      later(1300 + opts.bouletIds.length * 250, showCoins);
+      later(1900 + opts.bouletIds.length * 250, showCoins);
     };
 
     // 3. Les pièces récoltées : primes une à une, puis pluie de pièces vers la bourse.
@@ -900,7 +945,8 @@ export class Screens {
     const showCoins = () => {
       wallet.classList.remove('hidden');
       const sec = stage(
-        `<h2 class="step-title">PIÈCES RÉCOLTÉES</h2>
+        `<p class="kicker">${opts.levelName}</p>
+        <h2 class="step-title">PIÈCES RÉCOLTÉES</h2>
         ${
           gains.length
             ? `<div class="coin-gains"><ul class="prizes">${gains.map((g) => `<li><span>${g.label}</span><b><i class="coin"></i>+${g.coins}</b></li>`).join('')}</ul>
@@ -915,7 +961,6 @@ export class Screens {
       lines.forEach((li, i) => {
         later(delay, () => {
           li.classList.add('show');
-          window.setTimeout(() => sec.scrollIntoView({ block: 'end', behavior: 'smooth' }), 260);
           opts.coinLine(i);
           const from = shown;
           shown += gains[i]!.coins;
@@ -927,7 +972,7 @@ export class Screens {
         delay += 480;
       });
       if (!gainEl || jackpotDone) {
-        later(delay + 300, showSummary);
+        later(delay + 1100, showSummary);
         return;
       }
       later(delay + 300, () => {
@@ -959,7 +1004,7 @@ export class Screens {
                 jackpotDone = true;
                 wallet.classList.add('done');
                 opts.jackpotEnd();
-                later(500, showSummary);
+                later(1100, showSummary);
               }
             },
             { once: true },
@@ -968,10 +1013,19 @@ export class Screens {
       });
     };
 
-    // 4. Pour finir : talents débloqués, et la suite.
+    // 4. Le résumé, et la suite ; on peut alors revenir sur les pages précédentes.
     const showSummary = () => {
       const sec = stage(
-        f.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join(''),
+        `<p class="kicker">${opts.levelName}</p>
+        <h2 class="step-title">RÉSUMÉ</h2>
+        <div class="summary">
+          <div class="sum-row"><span>Score</span><b>${fmt(b.total)}</b>${f.newScore ? '<span class="rec">RECORD</span>' : ''}</div>
+          <div class="sum-row"><span>Étoiles</span>${this.starsMini(opts.levelId, f.newStars)}</div>
+          <div class="sum-row"><span>Boulets</span>${portraits(30, false)}</div>
+          <div class="sum-row"><span>Pièces</span><b><i class="coin"></i> +${fmt(gainTotal)}</b></div>
+        </div>
+        ${f.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join('')}
+        <p class="swipe-hint">‹ Balayez pour revoir les étapes</p>`,
       );
       const act = el('div', 'actions end-actions');
       const home = button('🏠', 'icon round home', opts.onHome);
@@ -980,7 +1034,8 @@ export class Screens {
       act.append(button('Recommencer', '', opts.onReplay));
       if (opts.onNext) act.append(button('Niveau suivant ▸', 'primary', opts.onNext));
       sec.append(act);
-      requestAnimationFrame(() => sec.scrollIntoView({ block: 'end', behavior: 'smooth' }));
+      finished = true;
+      card.classList.add('finished');
     };
 
     showScore();
