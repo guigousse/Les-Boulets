@@ -22,6 +22,32 @@ export const STAR_LABEL: Record<StarKind, string> = {
   time: 'Temps à battre',
 };
 
+/**
+ * Médailles de l'étoile « temps » : 0 aucune, 1 bronze, 2 argent, 3 or.
+ * L'étoile est gagnée dès le bronze ; elle change de couleur ensuite.
+ */
+export type TimeMedal = 0 | 1 | 2 | 3;
+export const MEDAL_NAME = ['', 'Bronze', 'Argent', 'Or'] as const;
+export const MEDAL_COLOR = ['#ffffff', '#e0955a', '#dfe6ef', '#ffd45c'] as const;
+/** Prime de chaque palier (versée une fois ; l'or garde l'ancienne clé « chrono »). */
+export const MEDAL_PRIZE = [0, 10, 15, 30] as const;
+/** Marges de l'argent et du bronze sur le temps de l'or. */
+export const SILVER_FACTOR = 1.25;
+export const BRONZE_FACTOR = 1.5;
+
+/** Temps limites [or, argent, bronze] (s), arrondis à 5 s pour l'argent et le bronze. */
+export function medalTimes(goal: number): [number, number, number] {
+  const r5 = (t: number): number => Math.ceil(t / 5) * 5;
+  return [goal, r5(goal * SILVER_FACTOR), r5(goal * BRONZE_FACTOR)];
+}
+
+/** Médaille obtenue pour un temps `t`. */
+export function timeMedal(t: number | null | undefined, goal: number): TimeMedal {
+  if (t == null) return 0;
+  const [g, s, b] = medalTimes(goal);
+  return t <= g ? 3 : t <= s ? 2 : t <= b ? 1 : 0;
+}
+
 /** Étoiles prévues pour le jeu complet : 5 ères × 5 niveaux × 5 étoiles. */
 export const PLANNED_STARS = 125;
 

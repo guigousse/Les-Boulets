@@ -324,6 +324,8 @@ html, body {
 .stars-mini { display: inline-flex; gap: 1px; vertical-align: -1px; }
 .stars-mini i { font-style: normal; color: rgba(255,255,255,.25); font-size: 12px; }
 .stars-mini i.on { color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,80,.6); }
+.stars-mini i.on.silver { color: #dfe6ef; text-shadow: 0 0 6px rgba(220,230,255,.6); }
+.stars-mini i.on.bronze { color: #e0955a; text-shadow: 0 0 6px rgba(220,140,80,.6); }
 .star-count b { color: #ffd45c; }
 .star-goals { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 6px; }
 .sg { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: rgba(0,0,0,.3); font-size: 12px; text-align: left; }
@@ -413,6 +415,11 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .goals li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(0,0,0,.28); font-size: 13px; }
 .goals li i.star { color: rgba(255,255,255,.25); text-shadow: none; font-size: 17px; }
 .goals li.on i.star { color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,80,.6); }
+.goals li.on.silver i.star { color: #dfe6ef; text-shadow: 0 0 6px rgba(220,230,255,.6); }
+.goals li.on.bronze i.star { color: #e0955a; text-shadow: 0 0 6px rgba(220,140,80,.6); }
+.goals b.t-gold { color: #ffd45c; }
+.goals b.t-silver { color: #dfe6ef; }
+.goals b.t-bronze { color: #e0955a; }
 .goals li span { flex: 1; }
 .goals li small { opacity: .7; }
 .goals li em { font-style: normal; font-weight: 800; color: #ffd45c; white-space: nowrap; }

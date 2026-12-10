@@ -10,6 +10,7 @@ import { FONT } from './ambience';
 import { characterFor } from '../data/boulets';
 import { bouletSprite } from './boulet';
 import { drawEdgeFlames, drawHeart } from './fire';
+import { MEDAL_COLOR, timeMedal } from '../data/rewards';
 import { COMBO_WINDOW, fireLevel } from '../game/scoring';
 
 export interface HudLayout {
@@ -35,8 +36,6 @@ const CREAM = '#fff3d0';
 const TURQ = '#2fc4b2';
 /** Hauteur du bandeau supérieur, sous la marge de sécurité (px CSS). */
 export const BAR_H = 96;
-/** Demi-largeur réservée au centre du haut de l'écran (encoche, Dynamic Island). */
-const ISLAND_HALF = 70;
 
 export function hudLayout(w: number, h: number, insets: Insets, launching = false, boosts: BoostId[] = []): HudLayout {
   return {
@@ -123,21 +122,39 @@ export function drawHud(
   ctx.fillRect(0, 0, w, barH);
   stepBand(ctx, barH, w);
 
-  // Le haut-centre de l'écran (encoche / Dynamic Island) reste vide :
-  // ligne 1 = score à gauche, multiplicateur et pièces à droite ;
-  // ligne 2 = vies et boulets à gauche, section et chrono à droite.
-  const side = w / 2 - ISLAND_HALF;
-
-  // Score : la police rétrécit pour ne jamais passer sous l'encoche.
+  // Le haut-centre de l'écran (encoche, Dynamic Island) reste vide : seules
+  // les « oreilles » de part et d'autre portent les vies (gauche) et le
+  // médaillon du combo (droite). Sous l'encoche : score et chrono, puis
+  // boulets et pièces.
   ctx.textBaseline = 'middle';
+
+  // Oreille gauche : les vies (cœur × nombre).
+  const r1 = top + 13;
+  const balls = s.run.balls;
+  const low = balls <= 1 && Math.floor(time * 3) % 2 === 0;
+  drawHeart(ctx, 24, r1, 10);
+  ctx.textAlign = 'left';
+  outlined(ctx, `×${balls}`, 39, r1 + 1, 17, low ? '#ff6a5a' : CREAM);
+
+  // Ligne 2, à droite (avant le médaillon) : le chrono, en or, argent puis
+  // bronze tant que la médaille correspondante tient, puis en blanc.
+  const r2 = top + 48;
+  const medal = timeMedal(s.run.time, s.timeGoal);
+  const clock = formatTime(s.run.time);
+  ctx.font = `18px ${FONT}`;
+  const clockW = ctx.measureText(clock).width;
+  ctx.textAlign = 'right';
+  outlined(ctx, clock, w - 96, r2 + 1, 18, MEDAL_COLOR[medal]);
+
+  // Ligne 2, à gauche : le score ; la police rétrécit pour ne pas toucher le chrono.
   ctx.textAlign = 'left';
   const score = fmt(s.run.score);
+  const room = w - 96 - clockW - 16 - 14;
   let size = 30;
   ctx.font = `${size}px ${FONT}`;
   const sw = ctx.measureText(score).width;
-  if (sw > side - 18) size = Math.max(16, Math.floor((size * (side - 18)) / sw));
-  const r1 = top + 18;
-  outlined(ctx, score, 14, r1, size, GOLD);
+  if (sw > room) size = Math.max(14, Math.floor((size * room) / sw));
+  outlined(ctx, score, 14, r2, size, GOLD);
 
   // Médaillon solaire en haut à droite : multiplicateur + timer de combo.
   // À ×5 il s'embrase (orange), à ×10 la flamme bleuit.
@@ -187,24 +204,9 @@ export function drawHud(
   outlined(ctx, `×${mult}`, mx, my + 1, Math.round(24 * pop), fire ? fireCol : mult > 1 ? GOLD : CREAM);
   outlined(ctx, s.run.combo > 0 ? `COMBO ${s.run.combo}` : 'COMBO', mx, my + 47, 12, CREAM);
 
-  // Ligne 2, à gauche : les vies (cœur × nombre), puis les pièces.
-  const r2 = top + 52;
-  const balls = s.run.balls;
-  const low = balls <= 1 && Math.floor(time * 3) % 2 === 0;
-  drawHeart(ctx, 26, r2, 10);
-  ctx.textAlign = 'left';
-  const lives = `×${balls}`;
-  outlined(ctx, lives, 41, r2 + 1, 17, low ? '#ff6a5a' : CREAM);
-  ctx.font = `17px ${FONT}`;
-  const coinX = 41 + ctx.measureText(lives).width + 24;
-  const pulse = 1 + s.coinPulse * 1.2;
-  drawCoinIcon(ctx, coinX, r2, 9 * pulse);
-  outlined(ctx, `${s.run.coins}`, coinX + 13, r2 + 1, 17, GOLD);
-
-  // Boulets du niveau : chacun avec son apparence, en silhouette tant qu'il est captif.
+  // Ligne 3 : les boulets du niveau (en silhouette tant qu'ils sont captifs), puis les pièces.
   const ids = s.runtime.bouletIds;
   const total = ids.length;
-  const freed = s.run.freed.size;
   const r3 = top + 80;
   ids.forEach((id, i) => {
     const x = 24 + i * 24;
@@ -214,26 +216,14 @@ export function drawHud(
     const spr = bouletSprite(13, look, { silhouette: !ok, mood: ok ? 'happy' : 'idle' });
     if (spr) ctx.drawImage(spr, x - 13, r3 - 13 - hop, 26, 26);
   });
-  outlined(ctx, `${Math.max(freed, ids.filter((id) => s.collected.has(id) || s.run.freed.has(id)).length)}/${total}`, 16 + total * 24, r3 + 1, 15, CREAM);
-
-  // Ligne 2, à droite : section / sous-zone + chrono, sur une plaque.
-  const room = s.runtime.rooms[s.currentRoom]!;
-  const sec = s.runtime.sections[room.sectionIndex]!;
-  const label = `Section ${sec.index + 1}/${s.runtime.sections.length} · ${room.def.label}`;
-  const inTime = s.run.time <= s.timeGoal;
-  const clock = `${formatTime(s.run.time)}${inTime ? ` / ${formatTime(s.timeGoal)}` : ''}`;
-  ctx.font = `13px ${FONT}`;
-  const pw = Math.max(ctx.measureText(label).width, ctx.measureText(clock).width * 1.08) + 20;
-  // À gauche du médaillon et de ses rayons.
-  const px = w - 92 - pw / 2;
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.beginPath();
-  ctx.roundRect(px - pw / 2, top + 44, pw, 44, 9);
-  ctx.fill();
-  ctx.textAlign = 'center';
-  outlined(ctx, label, px, top + 57, 13, CREAM);
-  // Chrono : vert tant que le temps à battre (étoile) tient, puis doré.
-  outlined(ctx, clock, px, top + 76, 14, inTime ? '#7dff8a' : GOLD);
+  ctx.textAlign = 'left';
+  const count = `${ids.filter((id) => s.collected.has(id) || s.run.freed.has(id)).length}/${total}`;
+  outlined(ctx, count, 16 + total * 24, r3 + 1, 15, CREAM);
+  ctx.font = `15px ${FONT}`;
+  const coinX = 16 + total * 24 + ctx.measureText(count).width + 22;
+  const pulse = 1 + s.coinPulse * 1.2;
+  drawCoinIcon(ctx, coinX, r3, 8 * pulse);
+  outlined(ctx, `${s.run.coins}`, coinX + 12, r3 + 1, 15, GOLD);
   ctx.textBaseline = 'top';
 
   // Pause.
@@ -418,11 +408,11 @@ function drawBanners(ctx: CanvasRenderingContext2D, w: number, h: number, s: Gam
   ctx.restore();
 }
 
-export function formatTime(t: number): string {
+export function formatTime(t: number, tenths = true): string {
   const m = Math.floor(t / 60);
   const s = Math.floor(t % 60);
   const c = Math.floor((t % 1) * 10);
-  return `${m}:${String(s).padStart(2, '0')}.${c}`;
+  return `${m}:${String(s).padStart(2, '0')}${tenths ? `.${c}` : ''}`;
 }
 
 function easeOutBack(x: number): number {

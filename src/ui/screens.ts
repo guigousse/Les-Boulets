@@ -12,7 +12,10 @@ import { timeGoal } from '../game/session';
 import type { CompletionBreakdown } from '../game/session';
 import { characterFor } from '../data/boulets';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
-import { PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
+import { MEDAL_PRIZE, medalTimes, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
+
+/** Classe CSS de la médaille de l'étoile « temps ». */
+const MEDAL_CLASS = ['', 'bronze', 'silver', 'gold'] as const;
 import type { StarKind } from '../data/rewards';
 import { drawBoostIcon, formatTime } from '../render/hud';
 import { BOOSTS } from '../data/shop';
@@ -351,7 +354,8 @@ export class Screens {
   /** Les 5 étoiles d'un niveau, en petit. */
   private starsMini(levelId: string): string {
     const st = this.progress.stars(levelId);
-    return `<span class="stars-mini" title="${STAR_KINDS.map((k) => `${st[k] ? '★' : '☆'} ${STAR_LABEL[k]}`).join(' · ')}">${STAR_KINDS.map((k) => `<i class="${st[k] ? 'on' : ''}">★</i>`).join('')}</span>`;
+    const medal = MEDAL_CLASS[this.progress.timeMedal(levelId)];
+    return `<span class="stars-mini" title="${STAR_KINDS.map((k) => `${st[k] ? '★' : '☆'} ${STAR_LABEL[k]}`).join(' · ')}">${STAR_KINDS.map((k) => `<i class="${st[k] ? `on${k === 'time' ? ` ${medal}` : ''}` : ''}">★</i>`).join('')}</span>`;
   }
 
   /** Récompense d'une ère entièrement libérée. */
@@ -595,20 +599,27 @@ export class Screens {
     const reopen = () => this.levelDetail(lvl, world, actions);
     const modal = this.modal('sheet');
     const card = modal.querySelector('.card')!;
+    const medal = this.progress.timeMedal(lvl.id);
+    const [gold, silver, bronze] = medalTimes(limit);
     const goals: Record<StarKind, string> = {
       clear: 'Atteindre le portail',
       boulets: `Libérer tous les boulets (${freed} / ${ids.length})`,
       score: `Score de ${fmt(lvl.scoreGoal ?? 0)}${rec ? ` <small>· record ${fmt(rec.bestScore)}</small>` : ''}`,
       perfect: 'Terminer sans perdre de vie',
-      time: `Terminer en moins de ${formatTime(limit)}${rec?.bestTime != null ? ` <small>· record ${formatTime(rec.bestTime)}</small>` : ''}`,
+      time: `Temps : <b class="t-gold">${formatTime(gold, false)}</b> · <b class="t-silver">${formatTime(silver, false)}</b> · <b class="t-bronze">${formatTime(bronze, false)}</b>${rec?.bestTime != null ? ` <small>· record ${formatTime(rec.bestTime)}</small>` : ''}`,
     };
+    // Prime restante de l'étoile « temps » : les paliers pas encore atteints.
+    const timeLeftPrize = MEDAL_PRIZE.slice(medal + 1).reduce<number>((a, b) => a + b, 0);
     card.innerHTML = `
       <p class="kicker">Ère ${world.number} · Niveau ${lvl.number}${lvl.isBoss ? ' · BOSS' : ''}</p>
       <h2>${lvl.name}</h2>
       ${lvl.introduces ? `<p class="intro">${lvl.introduces}</p>` : ''}
       ${this.portraitRow(lvl, 40)}
       <ul class="goals">${STAR_KINDS.map(
-        (k) => `<li class="${st[k] ? 'on' : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${st[k] ? '✓' : `<i class="coin"></i>${PRIZE[k]}`}</em></li>`,
+        (k) =>
+          k === 'time'
+            ? `<li class="${medal ? `on ${MEDAL_CLASS[medal]}` : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${timeLeftPrize ? `<i class="coin"></i>${timeLeftPrize}` : '✓'}</em></li>`
+            : `<li class="${st[k] ? 'on' : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${st[k] ? '✓' : `<i class="coin"></i>${PRIZE[k]}`}</em></li>`,
       ).join('')}</ul>
       `;
 

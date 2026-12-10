@@ -8,8 +8,8 @@ import { timeGoal } from './session';
 import { BOOSTS, boostById, RETIRED_BOOSTS } from '../data/shop';
 import type { BoostId } from '../data/shop';
 import { characterFor } from '../data/boulets';
-import { DISCOUNT, PLANNED_STARS, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS, TREASURE_COINS } from '../data/rewards';
-import type { Perks, SkinDef, StarKind, TalentDef } from '../data/rewards';
+import { DISCOUNT, MEDAL_NAME, MEDAL_PRIZE, PLANNED_STARS, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
+import type { Perks, SkinDef, StarKind, TalentDef, TimeMedal } from '../data/rewards';
 
 /** Une prime versée une fois (exploit, boulet, ère). */
 export interface Reward {
@@ -335,10 +335,17 @@ export class Progress {
       score: !!rec?.completed && !!entry?.scoreGoal && rec.bestScore >= entry.scoreGoal,
       boulets: !!rec?.completed && ids.every((id) => got.has(id)),
       perfect: !!rec?.perfect,
-      time:
-        (!!rec?.completed && rec.bestTime !== null && !!entry && rec.bestTime <= levelTimeGoal(entry)) ||
-        this.data.chrono[levelId] !== undefined,
+      time: this.timeMedal(levelId) > 0,
     };
+  }
+
+  /** Médaille de l'étoile « temps » (un ancien succès Chrono vaut l'or). */
+  timeMedal(levelId: string): TimeMedal {
+    if (this.data.chrono[levelId] !== undefined) return 3;
+    const rec = this.data.levels[levelId];
+    const entry = WORLDS.flatMap((w) => w.levels).find((l) => l.id === levelId);
+    if (!rec?.completed || !entry) return 0;
+    return timeMedal(rec.bestTime, levelTimeGoal(entry));
   }
 
   starCount(levelId: string): number {
@@ -392,7 +399,12 @@ export class Progress {
       for (const l of w.levels) {
         if (!l.load) continue;
         const st = this.stars(l.id);
-        for (const k of STAR_KINDS) if (st[k]) pay(`${l.id}:${k === 'time' ? 'chrono' : k}`, `${STAR_LABEL[k]} · ${l.name}`, PRIZE[k]);
+        for (const k of STAR_KINDS) if (st[k] && k !== 'time') pay(`${l.id}:${k}`, `${STAR_LABEL[k]} · ${l.name}`, PRIZE[k]);
+        const medal = this.timeMedal(l.id);
+        for (let m = 1; m <= medal; m++) {
+          const key = m === 3 ? 'chrono' : m === 2 ? 'time-silver' : 'time-bronze';
+          pay(`${l.id}:${key}`, `Temps ${MEDAL_NAME[m]} · ${l.name}`, MEDAL_PRIZE[m]!);
+        }
         const got = this.freedBoulets(l.id);
         for (const id of bouletIdsOf(l)) {
           eraTotal++;

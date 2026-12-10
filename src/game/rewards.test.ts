@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { allLevels, bouletIdsOf, findLevel, WORLDS } from '../data/worlds';
-import { PLANNED_STARS, PRIZE, SPECIAL_SKINS, TALENTS, TREASURE_COINS } from '../data/rewards';
+import { medalTimes, PLANNED_STARS, PRIZE, SPECIAL_SKINS, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
 import { MemoryStorage, Progress } from './progress';
 import type { LevelResult } from './progress';
 import { GameSession, STEP, timeGoal } from './session';
@@ -69,12 +69,32 @@ describe('étoiles et primes', () => {
     expect(f3.rewards.map((r) => r.key)).toEqual(['aztec-1:perfect']);
     p.submit(all('aztec-1', { score: 10 ** 7 }));
     const goal = timeGoal(load('aztec-1'));
-    expect(p.submit(result('aztec-1', { time: goal + 1 })).rewards).toEqual([]);
+    expect(p.submit(result('aztec-1', { time: goal + 1 })).rewards.map((r) => r.key)).toEqual(['aztec-1:time-bronze', 'aztec-1:time-silver']);
     const f4 = p.submit(result('aztec-1', { time: goal }));
     expect(f4.rewards.map((r) => r.key)).toEqual(['aztec-1:chrono']);
     expect(p.starCount('aztec-1')).toBe(5);
     // Rien de plus la fois suivante.
     expect(p.submit(all('aztec-1', { time: 1 })).rewards).toEqual([]);
+  });
+
+  test('étoile « temps » : bronze, argent puis or, chaque palier payé une fois', () => {
+    expect(medalTimes(180)).toEqual([180, 225, 270]);
+    expect(timeMedal(181, 180)).toBe(2);
+    expect(timeMedal(270, 180)).toBe(1);
+    expect(timeMedal(271, 180)).toBe(0);
+    const p = new Progress(new MemoryStorage());
+    const goal = timeGoal(load('aztec-1'));
+    const [g, sv, b] = medalTimes(goal);
+    expect(p.submit(result('aztec-1', { time: b + 1 })).rewards.some((r) => r.key.includes('time'))).toBe(false);
+    expect(p.stars('aztec-1').time).toBe(false);
+    expect(p.submit(result('aztec-1', { time: b })).rewards.map((r) => r.key)).toContain('aztec-1:time-bronze');
+    expect(p.timeMedal('aztec-1')).toBe(1);
+    expect(p.stars('aztec-1').time).toBe(true);
+    const keys = p.submit(result('aztec-1', { time: g })).rewards.map((r) => r.key);
+    expect(keys).toEqual(expect.arrayContaining(['aztec-1:time-silver', 'aztec-1:chrono']));
+    expect(keys).not.toContain('aztec-1:time-bronze');
+    expect(p.timeMedal('aztec-1')).toBe(3);
+    expect(sv).toBeGreaterThan(g);
   });
 
   test('un ancien succès en mode Chrono garde son étoile « temps »', () => {
