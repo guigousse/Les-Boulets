@@ -68,12 +68,11 @@ describe('pièces', () => {
     ]);
   });
 
-  test.each(playable.map((l) => [l.id, l] as const))('%s : une cinquantaine de pièces et une jarre, dans le terrain', (_id, lvl) => {
+  test.each(playable.map((l) => [l.id, l] as const))('%s : entre 25 et 40 pièces et une jarre, dans le terrain', (_id, lvl) => {
     const def = lvl.load!();
     const total = levelCoinTotal(def);
-    if (lvl.isBoss) expect(total).toBeGreaterThanOrEqual(20);
-    else expect(total).toBeGreaterThanOrEqual(45);
-    expect(total).toBeLessThanOrEqual(65);
+    expect(total).toBeGreaterThanOrEqual(25);
+    expect(total).toBeLessThanOrEqual(40);
     const s = new GameSession(def);
     expect(s.coinTotal).toBe(total);
     let jars = 0;
@@ -98,18 +97,17 @@ describe('pièces', () => {
     '%s : le bot ramasse la plupart des pièces au fil des parties',
     (_id, lvl) => {
       const got = new Set<string>();
-      let total = 0;
+      let entries = 0;
       for (const seed of [3, 8, 13, 21]) {
         const spy = vi.spyOn(Math, 'random').mockImplementation(seeded(seed * 5 + 2));
         const s = new GameSession(lvl.load!());
         s.run.balls = 40;
         bot(s, 400, seeded(seed));
         for (const id of s.run.coinIds) got.add(id);
-        total = s.coinTotal;
+        // Une jarre compte pour une seule entrée mais plusieurs pièces.
+        entries = s.runtime.entities.filter((e) => e instanceof Coin || e instanceof Jar).length;
         spy.mockRestore();
       }
-      // Une jarre compte pour une seule entrée mais plusieurs pièces : on compte les entrées.
-      const entries = total - 8 + 1;
       expect(got.size / entries).toBeGreaterThan(0.6);
     },
     60_000,

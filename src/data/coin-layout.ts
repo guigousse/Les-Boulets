@@ -1,9 +1,10 @@
 /**
  * Placement des pièces et des jarres, niveau par niveau et salle par salle
  * (coordonnées locales de la salle). Les rangées suivent des trajectoires
- * réellement parcourues par le boulet (relevées en simulation) : la première
- * rangée d'une salle est sur le chemin le plus fréquent, la deuxième sur un
- * chemin plus rare. Ajoutées aux éléments des salles au chargement du niveau.
+ * réellement parcourues par le boulet (relevées en simulation) : une rangée par
+ * salle sur le chemin le plus fréquent, plus une rangée sur un chemin rare.
+ * Entre 25 et 40 pièces par niveau, jarre comprise. Ajoutées aux éléments des
+ * salles au chargement du niveau.
  */
 import type { ElementDef, LevelDef } from './types';
 
@@ -11,7 +12,6 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
   'aztec-1': {
     '1': [
       { type: 'coins', path: [200, 240, 198, 269, 197, 302, 196, 331, 196, 366], n: 5 },
-      { type: 'coins', path: [55, 197, 70, 220, 77, 251, 82, 286, 87, 321], n: 5 },
     ],
     '2': [
       { type: 'coins', path: [354, 350, 349, 393, 346, 422, 343, 454, 349, 445], n: 5 },
@@ -23,21 +23,17 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
     ],
     '3A': [
       { type: 'coins', path: [357, 240, 352, 279, 347, 320, 344, 350, 341, 381], n: 5 },
-      { type: 'coins', path: [46, 243, 49, 281, 53, 323, 55, 353, 58, 384], n: 5 },
     ],
     '3B': [
       { type: 'coins', path: [330, 330, 335, 360, 339, 390, 344, 423, 349, 456], n: 5 },
-      { type: 'coins', path: [45, 194, 54, 226, 61, 254, 68, 285, 75, 319], n: 5 },
     ],
   },
   'aztec-2': {
     '1': [
       { type: 'coins', path: [187, 277, 205, 255, 211, 226, 215, 195, 218, 164], n: 5 },
-      { type: 'coins', path: [105, 294, 110, 269, 112, 235, 115, 204, 117, 176], n: 5 },
     ],
     '2': [
       { type: 'coins', path: [334, 392, 323, 352, 313, 313, 305, 276, 298, 242], n: 5 },
-      { type: 'coins', path: [245, 339, 235, 312, 211, 297, 179, 287, 147, 281], n: 5 },
     ],
     '4': [
       { type: 'coins', path: [50, 332, 49, 351, 79, 364, 108, 372, 133, 392], n: 5 },
@@ -45,7 +41,6 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
     ],
     '3A': [
       { type: 'coins', path: [59, 404, 70, 365, 80, 327, 90, 291, 58, 284], n: 5 },
-      { type: 'coins', path: [186, 213, 185, 248, 185, 284, 185, 320, 185, 359], n: 5 },
     ],
     '3B': [
       { type: 'coins', path: [315, 309, 323, 340, 330, 374, 338, 411, 345, 451], n: 5 },
@@ -57,7 +52,6 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
   'aztec-3': {
     '1': [
       { type: 'coins', path: [357, 262, 347, 263, 342, 293, 339, 325, 337, 356], n: 5 },
-      { type: 'coins', path: [195, 181, 193, 214, 190, 249, 194, 287, 198, 324], n: 5 },
     ],
     '2': [
       { type: 'coins', path: [210, 222, 219, 257, 238, 268, 267, 263, 297, 259], n: 5 },
@@ -69,17 +63,14 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
     ],
     '3A': [
       { type: 'coins', path: [346, 382, 338, 368, 335, 340, 331, 308, 326, 275], n: 5 },
-      { type: 'coins', path: [121, 43, 101, 67, 81, 97, 66, 122, 51, 151], n: 5 },
     ],
     '3B': [
       { type: 'coins', path: [340, 57, 314, 49, 293, 68, 278, 97, 268, 123], n: 5 },
-      { type: 'coins', path: [186, 141, 151, 128, 116, 119, 83, 112, 55, 102], n: 5 },
     ],
   },
   'aztec-4': {
     '1': [
       { type: 'coins', path: [54, 236, 51, 269, 48, 301, 46, 339, 44, 371], n: 5 },
-      { type: 'coins', path: [221, 246, 226, 274, 231, 308, 235, 337, 239, 370], n: 5 },
       { type: 'jar', x: 210, y: 410 },
     ],
     '2': [
@@ -91,11 +82,9 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
     ],
     '3A': [
       { type: 'coins', path: [327, 254, 357, 264, 354, 287, 340, 315, 329, 344], n: 5 },
-      { type: 'coins', path: [108, 301, 103, 269, 94, 236, 79, 205, 66, 177], n: 5 },
     ],
     '3B': [
       { type: 'coins', path: [51, 242, 59, 274, 65, 306, 71, 343, 76, 375], n: 5 },
-      { type: 'coins', path: [141, 307, 150, 335, 154, 368, 157, 397, 160, 431], n: 5 },
     ],
   },
   'aztec-5': {
@@ -104,13 +93,12 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
       { type: 'coins', path: [203, 303, 232, 318, 255, 336, 278, 360, 301, 390], n: 5 },
       { type: 'coins', path: [218, 431, 210, 409, 185, 388, 161, 367, 137, 349], n: 5 },
       { type: 'coins', path: [354, 132, 347, 162, 340, 195, 333, 231, 326, 270], n: 5 },
-      { type: 'jar', x: 110, y: 110 },
+      { type: 'jar', x: 110, y: 110, coins: 8 },
     ],
   },
   'egypt-1': {
     '1': [
       { type: 'coins', path: [186, 262, 184, 291, 184, 319, 184, 348, 184, 377], n: 5 },
-      { type: 'coins', path: [43, 225, 54, 246, 58, 277, 61, 312, 64, 347], n: 5 },
       { type: 'jar', x: 230, y: 330 },
     ],
     '2': [
@@ -122,17 +110,14 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
     ],
     '3A': [
       { type: 'coins', path: [274, 223, 275, 243, 275, 271, 275, 300, 275, 329], n: 5 },
-      { type: 'coins', path: [67, 208, 43, 208, 78, 212, 113, 218, 149, 228], n: 5 },
     ],
     '3B': [
       { type: 'coins', path: [84, 284, 89, 286, 89, 315, 89, 346, 89, 376], n: 5 },
-      { type: 'coins', path: [341, 354, 339, 384, 337, 418, 334, 454, 314, 465], n: 5 },
     ],
   },
   'egypt-2': {
     '1': [
       { type: 'coins', path: [129, 230, 137, 240, 152, 207, 167, 178, 182, 152], n: 5 },
-      { type: 'coins', path: [351, 122, 340, 150, 334, 183, 329, 212, 325, 247], n: 5 },
     ],
     '2': [
       { type: 'coins', path: [203, 98, 177, 115, 161, 109, 154, 137, 149, 165], n: 5 },
@@ -144,17 +129,14 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
     ],
     '3A': [
       { type: 'coins', path: [254, 272, 296, 274, 324, 277, 352, 281, 348, 294], n: 5 },
-      { type: 'coins', path: [58, 342, 71, 306, 83, 272, 96, 239, 109, 208], n: 5 },
     ],
     '3B': [
       { type: 'coins', path: [49, 56, 44, 81, 60, 112, 72, 138, 84, 168], n: 5 },
-      { type: 'coins', path: [299, 250, 272, 233, 245, 226, 212, 228, 185, 240], n: 5 },
     ],
   },
   'egypt-3': {
     '1': [
       { type: 'coins', path: [120, 220, 130, 207, 143, 175, 156, 146, 168, 120], n: 5 },
-      { type: 'coins', path: [294, 367, 306, 331, 319, 296, 351, 273, 346, 242], n: 5 },
     ],
     '2': [
       { type: 'coins', path: [356, 181, 327, 178, 296, 181, 269, 196, 246, 218], n: 5 },
@@ -166,17 +148,14 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
     ],
     '3A': [
       { type: 'coins', path: [357, 367, 340, 343, 317, 325, 287, 327, 264, 348], n: 5 },
-      { type: 'coins', path: [49, 56, 54, 84, 59, 117, 62, 146, 66, 178], n: 5 },
     ],
     '3B': [
       { type: 'coins', path: [265, 43, 236, 49, 208, 57, 180, 66, 152, 77], n: 5 },
-      { type: 'coins', path: [317, 340, 307, 302, 297, 265, 287, 230, 312, 209], n: 5 },
     ],
   },
   'egypt-4': {
     '1': [
       { type: 'coins', path: [54, 297, 48, 289, 77, 286, 106, 293, 135, 308], n: 5 },
-      { type: 'coins', path: [213, 404, 242, 408, 271, 414, 300, 424, 291, 430], n: 5 },
       { type: 'jar', x: 250, y: 250 },
     ],
     '2': [
@@ -188,11 +167,9 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
     ],
     '3A': [
       { type: 'coins', path: [354, 281, 341, 310, 335, 337, 330, 366, 325, 399], n: 5 },
-      { type: 'coins', path: [201, 431, 181, 405, 156, 390, 127, 399, 108, 421], n: 5 },
     ],
     '3B': [
       { type: 'coins', path: [45, 203, 61, 229, 70, 257, 78, 285, 85, 319], n: 5 },
-      { type: 'coins', path: [96, 448, 108, 417, 123, 387, 145, 373, 161, 397], n: 5 },
     ],
   },
   'egypt-5': {
@@ -201,7 +178,7 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
       { type: 'coins', path: [291, 417, 258, 424, 224, 435, 190, 449, 156, 466], n: 5 },
       { type: 'coins', path: [112, 398, 134, 370, 156, 344, 177, 322, 199, 302], n: 5 },
       { type: 'coins', path: [320, 183, 326, 213, 333, 244, 339, 278, 346, 312], n: 5 },
-      { type: 'jar', x: 250, y: 330 },
+      { type: 'jar', x: 250, y: 330, coins: 8 },
     ],
   },
 };

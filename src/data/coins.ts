@@ -6,7 +6,7 @@
 import type { ElementDef, LevelDef } from './types';
 
 /** Pièces par jarre si le niveau ne le précise pas. */
-export const JAR_COINS = 8;
+export const JAR_COINS = 5;
 /** Bonus versé la première fois qu'on ramasse toutes les pièces d'un niveau en une partie. */
 export const ALL_COINS_BONUS = 25;
 
