@@ -10,7 +10,7 @@ import { FONT } from './ambience';
 import { characterFor } from '../data/boulets';
 import { bouletSprite } from './boulet';
 import { drawEdgeFlames, drawHeart } from './fire';
-import { MEDAL_COLOR, timeMedal } from '../data/rewards';
+import { MEDAL_COLOR, scoreMedal, timeMedal } from '../data/rewards';
 import { COMBO_WINDOW, fireLevel } from '../game/scoring';
 
 export interface HudLayout {
@@ -148,16 +148,22 @@ export function drawHud(
   outlined(ctx, coins, coinX + 13, r2 + 1, 17, GOLD);
   const leftEnd = coinX + 13 + ctx.measureText(coins).width;
 
-  // Ligne 2, à droite : le score, juste à gauche du médaillon ; la police
-  // rétrécit pour ne pas toucher les vies et les pièces.
-  ctx.textAlign = 'right';
+  // Score : centré entre les éléments de gauche et le médaillon, et à
+  // mi-hauteur du bandeau ; blanc, puis bronze, argent et or selon le palier
+  // de l'étoile « score ». La police rétrécit s'il manque de place.
+  ctx.font = `18px ${FONT}`;
+  const clockEnd = 14 + ctx.measureText(formatTime(s.run.time)).width;
+  const leftEdge = Math.max(leftEnd, clockEnd) + 12;
+  const rightEdge = w - 90;
+  ctx.textAlign = 'center';
   const score = fmt(s.run.score);
-  const room = w - 92 - leftEnd - 16;
+  const room = rightEdge - leftEdge;
   let size = 30;
   ctx.font = `${size}px ${FONT}`;
   const sw = ctx.measureText(score).width;
   if (sw > room) size = Math.max(14, Math.floor((size * room) / sw));
-  outlined(ctx, score, w - 92, r2, size, GOLD);
+  const sMedal = scoreMedal(s.run.score, s.scoreGoal);
+  outlined(ctx, score, (leftEdge + rightEdge) / 2, (top + barH) / 2, size, MEDAL_COLOR[sMedal]);
 
   // Médaillon solaire en haut à droite : multiplicateur + timer de combo.
   // À ×5 il s'embrase (orange), à ×10 la flamme bleuit.

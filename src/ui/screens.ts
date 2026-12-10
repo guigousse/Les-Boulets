@@ -12,7 +12,7 @@ import { timeGoal } from '../game/session';
 import type { CompletionBreakdown } from '../game/session';
 import { characterFor } from '../data/boulets';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
-import { MEDAL_NAME, MEDAL_PRIZE, medalTimes, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
+import { MEDAL_NAME, MEDAL_PRIZE, medalScores, medalTimes, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
 
 /** Classe CSS de la médaille de l'étoile « temps ». */
 const MEDAL_CLASS = ['', 'bronze', 'silver', 'gold'] as const;
@@ -356,8 +356,11 @@ export class Screens {
   /** Les 5 étoiles d'un niveau, en petit. */
   private starsMini(levelId: string): string {
     const st = this.progress.stars(levelId);
-    const medal = MEDAL_CLASS[this.progress.timeMedal(levelId)];
-    return `<span class="stars-mini" title="${STAR_KINDS.map((k) => `${st[k] ? '★' : '☆'} ${STAR_LABEL[k]}`).join(' · ')}">${STAR_KINDS.map((k) => `<i class="${st[k] ? `on${k === 'time' ? ` ${medal}` : ''}` : ''}">★</i>`).join('')}</span>`;
+    const medal: Partial<Record<StarKind, string>> = {
+      time: MEDAL_CLASS[this.progress.timeMedal(levelId)],
+      score: MEDAL_CLASS[this.progress.scoreMedal(levelId)],
+    };
+    return `<span class="stars-mini" title="${STAR_KINDS.map((k) => `${st[k] ? '★' : '☆'} ${STAR_LABEL[k]}`).join(' · ')}">${STAR_KINDS.map((k) => `<i class="${st[k] ? `on ${medal[k] ?? ''}` : ''}">★</i>`).join('')}</span>`;
   }
 
   /** Récompense d'une ère entièrement libérée. */
@@ -603,10 +606,17 @@ export class Screens {
     const card = modal.querySelector('.card')!;
     const medal = this.progress.timeMedal(lvl.id);
     const [gold, silver, bronze] = medalTimes(limit);
+    const sMedal = this.progress.scoreMedal(lvl.id);
+    const [sGold, sSilver, sBronze] = medalScores(lvl.scoreGoal ?? 0);
     const goals: Record<StarKind, string> = {
       clear: 'Atteindre le portail',
       boulets: `Libérer tous les boulets (${freed} / ${ids.length})`,
-      score: `Score de ${fmt(lvl.scoreGoal ?? 0)}${rec ? ` <small>· record ${fmt(rec.bestScore)}</small>` : ''}`,
+      // Un palier à la fois, comme le chrono.
+      score: `${
+        sMedal >= 3
+          ? 'Score : <b class="t-gold">médaille d\'or</b>'
+          : `Score de <b class="${NEXT_CLASS[sMedal as 0 | 1 | 2]}">${fmt([sBronze, sSilver, sGold][sMedal]!)}</b> <small>(${MEDAL_NAME[sMedal + 1]!.toLowerCase()})</small>`
+      }${rec ? ` <small>· record ${fmt(rec.bestScore)}</small>` : ''}`,
       perfect: 'Terminer sans perdre de vie',
       // Un palier à la fois : bronze d'abord, puis argent, puis or.
       time: `${
@@ -616,7 +626,8 @@ export class Screens {
       }${rec?.bestTime != null ? ` <small>· record ${formatTime(rec.bestTime)}</small>` : ''}`,
     };
     // Prime restante de l'étoile « temps » : les paliers pas encore atteints.
-    const timeLeftPrize = medal >= 3 ? 0 : MEDAL_PRIZE[medal + 1]!;
+    const nextPrize = (m: number): number => (m >= 3 ? 0 : MEDAL_PRIZE[m + 1]!);
+    const tiered: Partial<Record<StarKind, number>> = { time: medal, score: sMedal };
     card.innerHTML = `
       <p class="kicker">Ère ${world.number} · Niveau ${lvl.number}${lvl.isBoss ? ' · BOSS' : ''}</p>
       <h2>${lvl.name}</h2>
@@ -624,8 +635,8 @@ export class Screens {
       ${this.portraitRow(lvl, 40)}
       <ul class="goals">${STAR_KINDS.map(
         (k) =>
-          k === 'time'
-            ? `<li class="${medal ? `on ${MEDAL_CLASS[medal]}` : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${timeLeftPrize ? `<i class="coin"></i>${timeLeftPrize}` : '✓'}</em></li>`
+          tiered[k] !== undefined
+            ? `<li class="${tiered[k] ? `on ${MEDAL_CLASS[tiered[k]!]}` : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${nextPrize(tiered[k]!) ? `<i class="coin"></i>${nextPrize(tiered[k]!)}` : '✓'}</em></li>`
             : `<li class="${st[k] ? 'on' : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${st[k] ? '✓' : `<i class="coin"></i>${PRIZE[k]}`}</em></li>`,
       ).join('')}</ul>
       `;

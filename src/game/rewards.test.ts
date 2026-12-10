@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { allLevels, bouletIdsOf, findLevel, WORLDS } from '../data/worlds';
-import { medalTimes, PLANNED_STARS, PRIZE, SPECIAL_SKINS, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
+import { medalScores, medalTimes, PLANNED_STARS, scoreMedal, PRIZE, SPECIAL_SKINS, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
 import { MemoryStorage, Progress } from './progress';
 import type { LevelResult } from './progress';
 import { GameSession, STEP, timeGoal } from './session';
@@ -40,15 +40,21 @@ describe('étoiles et primes', () => {
     for (const e of allLevels()) if (e.level.load) expect(e.level.scoreGoal).toBeGreaterThan(0);
   });
 
-  test('étoile Score : le record doit atteindre le score à battre', () => {
+  test('étoile Score : bronze, argent puis or (le score à battre), chaque palier payé une fois', () => {
+    expect(medalScores(80000)).toEqual([80000, 60000, 40000]);
+    expect(scoreMedal(59999, 80000)).toBe(1);
+    expect(scoreMedal(39999, 80000)).toBe(0);
     const p = new Progress(new MemoryStorage());
     const goal = entry('aztec-1').scoreGoal!;
-    const f = p.submit(result('aztec-1', { score: goal - 1 }));
+    const [, silver, bronze] = medalScores(goal);
+    const f = p.submit(result('aztec-1', { score: bronze - 1 }));
     expect(p.stars('aztec-1').score).toBe(false);
-    expect(f.rewards.some((r) => r.key === 'aztec-1:score')).toBe(false);
-    const g = p.submit(result('aztec-1', { score: goal }));
+    expect(f.rewards.some((r) => r.key.includes('score'))).toBe(false);
+    expect(p.submit(result('aztec-1', { score: silver })).rewards.map((r) => r.key)).toEqual(['aztec-1:score-bronze', 'aztec-1:score-silver']);
+    expect(p.scoreMedal('aztec-1')).toBe(2);
     expect(p.stars('aztec-1').score).toBe(true);
-    expect(g.rewards.map((r) => r.key)).toEqual(['aztec-1:score']);
+    expect(p.submit(result('aztec-1', { score: goal })).rewards.map((r) => r.key)).toEqual(['aztec-1:score']);
+    expect(p.scoreMedal('aztec-1')).toBe(3);
   });
 
   test('terminer, tout libérer, Perfect, Chrono : chaque exploit payé une fois', () => {

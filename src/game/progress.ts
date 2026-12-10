@@ -8,7 +8,7 @@ import { timeGoal } from './session';
 import { BOOSTS, boostById, RETIRED_BOOSTS } from '../data/shop';
 import type { BoostId } from '../data/shop';
 import { characterFor } from '../data/boulets';
-import { DISCOUNT, MEDAL_NAME, MEDAL_PRIZE, PLANNED_STARS, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
+import { DISCOUNT, MEDAL_NAME, MEDAL_PRIZE, PLANNED_STARS, PRIZE, scoreMedal, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
 import type { Perks, SkinDef, StarKind, TalentDef, TimeMedal } from '../data/rewards';
 
 /** Une prime versée une fois (exploit, boulet, ère). */
@@ -332,11 +332,19 @@ export class Progress {
     const got = this.freedBoulets(levelId);
     return {
       clear: !!rec?.completed,
-      score: !!rec?.completed && !!entry?.scoreGoal && rec.bestScore >= entry.scoreGoal,
+      score: this.scoreMedal(levelId) > 0,
       boulets: !!rec?.completed && ids.every((id) => got.has(id)),
       perfect: !!rec?.perfect,
       time: this.timeMedal(levelId) > 0,
     };
+  }
+
+  /** Médaille de l'étoile « score » (l'or = le score à battre du niveau). */
+  scoreMedal(levelId: string): TimeMedal {
+    const rec = this.data.levels[levelId];
+    const entry = WORLDS.flatMap((w) => w.levels).find((l) => l.id === levelId);
+    if (!rec?.completed || !entry) return 0;
+    return scoreMedal(rec.bestScore, entry.scoreGoal);
   }
 
   /** Médaille de l'étoile « temps » (un ancien succès Chrono vaut l'or). */
@@ -399,7 +407,13 @@ export class Progress {
       for (const l of w.levels) {
         if (!l.load) continue;
         const st = this.stars(l.id);
-        for (const k of STAR_KINDS) if (st[k] && k !== 'time') pay(`${l.id}:${k}`, `${STAR_LABEL[k]} · ${l.name}`, PRIZE[k]);
+        for (const k of STAR_KINDS) if (st[k] && k !== 'time' && k !== 'score') pay(`${l.id}:${k}`, `${STAR_LABEL[k]} · ${l.name}`, PRIZE[k]);
+        // Score : chaque palier payé une fois ; l'or garde l'ancienne clé « score ».
+        const sm = this.scoreMedal(l.id);
+        for (let m = 1; m <= sm; m++) {
+          const key = m === 3 ? 'score' : m === 2 ? 'score-silver' : 'score-bronze';
+          pay(`${l.id}:${key}`, `Score ${MEDAL_NAME[m]} · ${l.name}`, MEDAL_PRIZE[m]!);
+        }
         const medal = this.timeMedal(l.id);
         for (let m = 1; m <= medal; m++) {
           const key = m === 3 ? 'chrono' : m === 2 ? 'time-silver' : 'time-bronze';

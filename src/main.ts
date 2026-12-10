@@ -168,6 +168,7 @@ function start(level: LevelEntry, world: WorldDef): void {
     boosts: progress.loadout(),
     onBoostSpent: (id) => progress.useBoost(id),
     collected: progress.freedBoulets(level.id),
+    scoreGoal: level.scoreGoal,
   });
   banked = 0;
   bankedDone = false;

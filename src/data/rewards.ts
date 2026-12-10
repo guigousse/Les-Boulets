@@ -48,6 +48,19 @@ export function timeMedal(t: number | null | undefined, goal: number): TimeMedal
   return t <= g ? 3 : t <= s ? 2 : t <= b ? 1 : 0;
 }
 
+/** Scores [or, argent, bronze] : l'or est le score à battre du niveau, l'argent 75 %, le bronze 50 % (arrondis au millier). */
+export function medalScores(goal: number): [number, number, number] {
+  const r = (x: number): number => Math.round(x / 1000) * 1000;
+  return [goal, r(goal * 0.75), r(goal * 0.5)];
+}
+
+/** Médaille obtenue pour un score. */
+export function scoreMedal(score: number | null | undefined, goal: number | undefined): TimeMedal {
+  if (score == null || !goal) return 0;
+  const [g, s, b] = medalScores(goal);
+  return score >= g ? 3 : score >= s ? 2 : score >= b ? 1 : 0;
+}
+
 /** Étoiles prévues pour le jeu complet : 5 ères × 5 niveaux × 5 étoiles. */
 export const PLANNED_STARS = 125;
 

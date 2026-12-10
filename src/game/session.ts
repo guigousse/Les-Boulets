@@ -88,6 +88,8 @@ export interface SessionOptions {
   onBoostSpent?: (id: BoostId) => void;
   /** Boulets du niveau déjà sauvés : ils ne reviennent pas, leur cage donne une vie. */
   collected?: Iterable<string>;
+  /** Score de l'or (étoile « score ») : le HUD colore le score selon le palier atteint. */
+  scoreGoal?: number;
 }
 
 export interface FxSink {
@@ -160,6 +162,8 @@ export class GameSession {
   private readonly onBoostSpent: (id: BoostId) => void;
   /** Temps à battre pour l'étoile (s). */
   readonly timeGoal: number;
+  /** Score de l'or (0 = inconnu). */
+  readonly scoreGoal: number;
   /** Tourbillon qui tient le boulet. */
   /**
    * Boulet retenu dans un tourbillon : il y reste jusqu'à ce que le joueur
@@ -220,6 +224,7 @@ export class GameSession {
   ) {
     this.perks = opts.perks ?? {};
     this.collected = new Set(opts.collected ?? []);
+    this.scoreGoal = opts.scoreGoal ?? 0;
     this.skin = opts.skin ?? null;
     this.timeGoal = timeGoal(def);
     if (this.perks.extraBall) this.run.balls += 1;
