@@ -733,9 +733,10 @@ export class Screens {
   }
 
   /**
-   * Célébration de fin de niveau, en 4 temps : 1. le score, 2. les boulets
-   * délivrés, 3. les pièces récoltées (primes une à une, puis pluie de pièces
-   * vers la bourse), 4. le résumé avec niveau suivant, recommencer et menu.
+   * Célébration de fin de niveau, sur une seule page qui se déroule seule :
+   * 1. le score, 2. les boulets délivrés, 3. les pièces récoltées (primes une
+   * à une, puis pluie de pièces vers la bourse), 4. niveau suivant,
+   * recommencer et menu.
    */
   celebration(opts: {
     levelName: string;
@@ -829,17 +830,13 @@ export class Screens {
       void (node as HTMLElement).offsetWidth;
       node.classList.add('bump');
     };
-    const stage = (n: number, html: string, next: (() => void) | null) => {
-      token++;
-      card.innerHTML = `<div class="steps">${[1, 2, 3, 4].map((i) => `<i class="${i === n ? 'on' : i < n ? 'done' : ''}"></i>`).join('')}</div>
-        <div class="stage">${html}</div>`;
-      if (next) {
-        const act = el('div', 'actions');
-        act.append(button('Suivant ▸', 'primary', next));
-        card.append(act);
-      }
-      card.scrollTop = 0;
-      this.root.scrollTop = 0;
+    // Les étapes s'ajoutent l'une sous l'autre, sur la même page, et
+    // s'enchaînent d'elles-mêmes ; la page défile jusqu'à la dernière.
+    const stage = (html: string): HTMLElement => {
+      const sec = el('section', 'stage', html);
+      card.append(sec);
+      requestAnimationFrame(() => sec.scrollIntoView({ block: 'end', behavior: 'smooth' }));
+      return sec;
     };
     const portraits = (size: number, animate: boolean) =>
       `<div class="boulets-row${animate ? '' : ' small'}">${opts.bouletIds
@@ -856,8 +853,7 @@ export class Screens {
 
     // 1. Le score.
     const showScore = () => {
-      stage(
-        1,
+      const sec = stage(
         `<p class="kicker">${opts.levelName}</p>
         <h1 class="done-title">NIVEAU TERMINÉ !</h1>
         <table class="tally">
@@ -869,23 +865,21 @@ export class Screens {
         </table>
         ${f.perfect ? '<div class="perfect-badge">★ PERFECT ★</div>' : ''}
         <p class="stars-big late">${this.starsMini(opts.levelId, f.newStars)}</p>`,
-        showBoulets,
       );
-      const cells = [...card.querySelectorAll<HTMLTableCellElement>('td[data-v]')];
+      const cells = [...sec.querySelectorAll<HTMLTableCellElement>('td[data-v]')];
       let delay = 500;
       for (const cell of cells) {
         later(delay, () => countTo(cell, 0, Number(cell.dataset.v), 650, true));
         delay += 550;
       }
-      later(delay + 100, () => card.querySelector('.stars-big')?.classList.add('show'));
+      later(delay + 100, () => sec.querySelector('.stars-big')?.classList.add('show'));
+      later(delay + 1100, showBoulets);
     };
 
     // 2. Les boulets délivrés.
     const showBoulets = () => {
       stage(
-        2,
-        `<p class="kicker">${opts.levelName}</p>
-        <h2 class="step-title">BOULETS DÉLIVRÉS</h2>
+        `<h2 class="step-title">BOULETS DÉLIVRÉS</h2>
         ${portraits(56, true)}
         <p class="count">${freedCount} / ${opts.totalBoulets} boulets libérés ${f.newBoulets ? '<span class="rec">RECORD</span>' : ''}</p>
         ${f.newBouletIds.length ? `<p class="hint">${f.newBouletIds.length > 1 ? `${f.newBouletIds.length} nouveaux boulets rejoignent` : 'Un nouveau boulet rejoint'} votre collection !</p>` : ''}
@@ -897,43 +891,31 @@ export class Screens {
               : '';
           })
           .join('')}`,
-        showCoins,
       );
+      later(1300 + opts.bouletIds.length * 250, showCoins);
     };
 
     // 3. Les pièces récoltées : primes une à une, puis pluie de pièces vers la bourse.
     let jackpotDone = gainTotal === 0;
-    const finishWallet = () => {
-      if (!jackpotDone) {
-        jackpotDone = true;
-        setWallet(opts.wallet);
-        wallet.classList.add('done');
-      }
-    };
     const showCoins = () => {
       wallet.classList.remove('hidden');
-      stage(
-        3,
-        `<p class="kicker">${opts.levelName}</p>
-        <h2 class="step-title">PIÈCES RÉCOLTÉES</h2>
+      const sec = stage(
+        `<h2 class="step-title">PIÈCES RÉCOLTÉES</h2>
         ${
           gains.length
             ? `<div class="coin-gains"><ul class="prizes">${gains.map((g) => `<li><span>${g.label}</span><b><i class="coin"></i>+${g.coins}</b></li>`).join('')}</ul>
                <p class="prize-total">Total : <b><i class="coin"></i>+<span class="gain">0</span></b></p></div>`
             : '<p class="hint">Aucune pièce cette fois-ci.</p>'
         }`,
-        () => {
-          finishWallet();
-          showSummary();
-        },
       );
-      const lines = [...card.querySelectorAll<HTMLLIElement>('.coin-gains li')];
-      const gainEl = card.querySelector<HTMLElement>('.gain');
+      const lines = [...sec.querySelectorAll<HTMLLIElement>('.coin-gains li')];
+      const gainEl = sec.querySelector<HTMLElement>('.gain');
       let shown = 0;
       let delay = 450;
       lines.forEach((li, i) => {
         later(delay, () => {
           li.classList.add('show');
+          window.setTimeout(() => sec.scrollIntoView({ block: 'end', behavior: 'smooth' }), 260);
           opts.coinLine(i);
           const from = shown;
           shown += gains[i]!.coins;
@@ -944,7 +926,10 @@ export class Screens {
         });
         delay += 480;
       });
-      if (!gainEl || jackpotDone) return;
+      if (!gainEl || jackpotDone) {
+        later(delay + 300, showSummary);
+        return;
+      }
       later(delay + 300, () => {
         const from = gainEl.getBoundingClientRect();
         const to = wallet.querySelector('.coin')!.getBoundingClientRect();
@@ -974,6 +959,7 @@ export class Screens {
                 jackpotDone = true;
                 wallet.classList.add('done');
                 opts.jackpotEnd();
+                later(500, showSummary);
               }
             },
             { once: true },
@@ -982,20 +968,10 @@ export class Screens {
       });
     };
 
-    // 4. Le résumé, et la suite.
+    // 4. Pour finir : talents débloqués, et la suite.
     const showSummary = () => {
-      stage(
-        4,
-        `<p class="kicker">${opts.levelName}</p>
-        <h2 class="step-title">RÉSUMÉ</h2>
-        <div class="summary">
-          <div class="sum-row"><span>Score</span><b>${fmt(b.total)}</b>${f.newScore ? '<span class="rec">RECORD</span>' : ''}</div>
-          <div class="sum-row"><span>Étoiles</span>${this.starsMini(opts.levelId, f.newStars)}</div>
-          <div class="sum-row"><span>Boulets</span>${portraits(30, false)}</div>
-          <div class="sum-row"><span>Pièces</span><b><i class="coin"></i> +${fmt(gainTotal)}</b></div>
-        </div>
-        ${f.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join('')}`,
-        null,
+      const sec = stage(
+        f.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join(''),
       );
       const act = el('div', 'actions end-actions');
       const home = button('🏠', 'icon round home', opts.onHome);
@@ -1003,7 +979,8 @@ export class Screens {
       act.append(home);
       act.append(button('Recommencer', '', opts.onReplay));
       if (opts.onNext) act.append(button('Niveau suivant ▸', 'primary', opts.onNext));
-      card.append(act);
+      sec.append(act);
+      requestAnimationFrame(() => sec.scrollIntoView({ block: 'end', behavior: 'smooth' }));
     };
 
     showScore();

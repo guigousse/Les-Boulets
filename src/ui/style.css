@@ -515,3 +515,11 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .coin-gains .prizes { font-size: 14px; }
 .coin-gains .prizes li { padding: 4px 4px; }
 .celebrate .boulets-row:not(.small) figure { width: 74px; } .celebrate .boulets-row:not(.small) img { width: 74px; height: 74px; }
+.celebrate { place-items: start center; }
+.celebrate .stage { animation: stageUp .5s cubic-bezier(.2,1.2,.4,1) both; }
+@keyframes stageUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.celebrate .stage + .stage { border-top: 1px solid rgba(255,212,92,.2); margin-top: 12px; padding-top: 6px; }
+.celebrate .stage:last-child:empty { display: none; }
+.celebrate .step-title { font-size: 24px; margin: 6px 0 8px; }
+.coin-gains li { max-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; transition: opacity .25s, transform .3s cubic-bezier(.3,1.6,.5,1), max-height .25s, padding .25s; }
+.coin-gains li.show { max-height: 32px; padding-top: 4px; padding-bottom: 4px; }
