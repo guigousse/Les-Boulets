@@ -78,6 +78,8 @@ import * as M from './modern';
 import type { ModernEra } from './modern';
 
 const TAU = Math.PI * 2;
+/** Cibles de forme ronde : les autres (flamme, cloche, blason, brasero…) n'ont pas de socle. */
+const ROUND_TARGETS = new Set<string>(['glyph', 'eclipse', 'ankh', 'eye', 'crystal', 'switch', 'gauge', 'node']);
 
 export class WorldRenderer {
   readonly camera = new Camera();
@@ -568,6 +570,12 @@ export class WorldRenderer {
    * Socle de lisibilité : ombre portée, contour encré et, pour les objectifs
    * encore à atteindre, un halo pulsé. Peint sous l'élément lui-même.
    */
+  /** Éléments dessinés comme un disque (bumpers, cibles rondes, roues, boutons). */
+  private isRound(e: AnyEntity): boolean {
+    if (e instanceof Target) return ROUND_TARGETS.has(e.variant);
+    return e instanceof Bumper || e instanceof Sluice || e instanceof GateButton || e instanceof ShieldTrigger;
+  }
+
   private drawPlinth(ctx: CanvasRenderingContext2D, e: AnyEntity, s: GameSession): void {
     if (!e.alive && !(e instanceof Portal)) return;
     const c = e.colliders.find((k) => k.kind === 'circle');
@@ -577,7 +585,10 @@ export class WorldRenderer {
       (e instanceof Target && !e.lit) || e instanceof Cage || e instanceof Sluice || (e instanceof Portal && e.active);
     ctx.save();
     ctx.translate(e.x, e.y);
-    if (!(e instanceof Portal)) {
+    // Socle (ombre ronde, anneau sombre, liseré clair) : seulement pour les
+    // éléments ronds. Jarres, ennemis, totems, cages… ont leur propre ombre,
+    // un disque noir autour d'eux ferait tache.
+    if (!(e instanceof Portal) && this.isRound(e)) {
       const sh = ctx.createRadialGradient(5, 9, r * 0.4, 5, 9, r + 12);
       sh.addColorStop(0, 'rgba(0,0,0,0.6)');
       sh.addColorStop(1, 'rgba(0,0,0,0)');
@@ -596,6 +607,8 @@ export class WorldRenderer {
       ctx.beginPath();
       ctx.arc(0, 0, r + 4.6, 0, TAU);
       ctx.stroke();
+    }
+    if (!(e instanceof Portal)) {
       // Onde de choc quand on le touche.
       if (e.flash > 0) {
         const k = Math.min(1, e.flash / 0.2);
