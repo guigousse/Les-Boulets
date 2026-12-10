@@ -306,21 +306,131 @@ export class WorldRenderer {
 
   /** Poussières qui dansent dans les rayons de lumière. */
   private drawMotes(ctx: CanvasRenderingContext2D, r: RuntimeRoom, pal: Palette): void {
+    const amb = this.runtimeRef?.sections[r.sectionIndex]?.def.ambience ?? 'jungle';
     const rand = rng(r.index + 3);
-    ctx.fillStyle = `rgba(${pal.light},0.7)`;
-    for (let i = 0; i < 14; i++) {
-      const bx = rand() * ROOM_W;
-      const by = rand() * 520;
-      const sp = 6 + rand() * 10;
-      const x = bx + Math.sin(this.time * 0.4 + i) * 14;
-      const y = r.originY + ((by + this.time * sp) % 540) + 20;
-      ctx.globalAlpha = 0.25 + Math.sin(this.time * 2 + i) * 0.2;
-      ctx.beginPath();
-      ctx.arc(x, y, 1.2 + (i % 3) * 0.5, 0, TAU);
-      ctx.fill();
+    const t = this.time;
+    const y0 = r.originY + 20;
+    ctx.save();
+    const loop = (v: number, m: number): number => ((v % m) + m) % m;
+    switch (amb) {
+      case 'jungle':
+      case 'dawn':
+      case 'dusk':
+      case 'lagoon':
+      case 'market': {
+        // Lucioles qui errent, et feuilles qui tombent en virevoltant.
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 10; i++) {
+          const x = rand() * ROOM_W + Math.sin(t * 0.7 + i * 2) * 24;
+          const y = y0 + rand() * 520 + Math.cos(t * 0.5 + i) * 18;
+          const a = 0.4 + 0.4 * Math.sin(t * 3 + i * 1.7);
+          this.glow(ctx, x, y, 9, `rgba(210,255,120,${a * 0.7})`);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        for (let i = 0; i < 5; i++) {
+          const sp = 18 + rand() * 14;
+          const x = rand() * ROOM_W + Math.sin(t * 1.3 + i) * 30;
+          const y = y0 + loop(rand() * 540 + t * sp, 560);
+          leaf(ctx, x, y, 6, t * 2 + i, i % 2 ? pal.jungleLeaf : pal.moss);
+        }
+        break;
+      }
+      case 'desert':
+      case 'sunset':
+      case 'nile': {
+        // Grains de sable portés par le vent.
+        ctx.fillStyle = 'rgba(255,225,160,0.55)';
+        for (let i = 0; i < 26; i++) {
+          const sp = 60 + rand() * 80;
+          const x = loop(rand() * ROOM_W + t * sp, ROOM_W + 20) - 10;
+          const y = y0 + rand() * 540 + Math.sin(t * 2 + i) * 6;
+          ctx.fillRect(x, y, 2.5, 1.2);
+        }
+        break;
+      }
+      case 'forge':
+      case 'blaze':
+      case 'lair':
+      case 'boiler':
+      case 'obsidian': {
+        // Braises qui montent.
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 18; i++) {
+          const sp = 30 + rand() * 50;
+          const x = rand() * ROOM_W + Math.sin(t * 2 + i) * 10;
+          const y = y0 + 540 - loop(rand() * 540 + t * sp, 540);
+          const a = 0.5 + 0.5 * Math.sin(t * 6 + i);
+          ctx.fillStyle = `rgba(255,${120 + (i % 3) * 40},40,${a})`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+        break;
+      }
+      case 'station':
+      case 'pipes':
+      case 'factory':
+      case 'airship': {
+        // Volutes de vapeur qui dérivent.
+        for (let i = 0; i < 6; i++) {
+          const sp = 8 + rand() * 10;
+          const x = loop(rand() * ROOM_W + t * sp, ROOM_W + 120) - 60;
+          const y = y0 + rand() * 500 - loop(t * 6 + i * 40, 60);
+          const g = ctx.createRadialGradient(x, y, 2, x, y, 40);
+          g.addColorStop(0, 'rgba(240,235,225,0.13)');
+          g.addColorStop(1, 'rgba(240,235,225,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, 40, 0, TAU);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'neon': {
+        // Pluie oblique.
+        ctx.strokeStyle = 'rgba(170,200,255,0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 0; i < 40; i++) {
+          const x = loop(rand() * ROOM_W - t * 80, ROOM_W);
+          const y = y0 + loop(rand() * 560 + t * 520, 560);
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - 3, y + 12);
+        }
+        ctx.stroke();
+        break;
+      }
+      case 'orbit':
+      case 'greenhouse':
+      case 'quantum':
+      case 'core': {
+        // Étincelles de données qui montent et scintillent.
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 16; i++) {
+          const sp = 14 + rand() * 20;
+          const x = rand() * ROOM_W;
+          const y = y0 + 540 - loop(rand() * 540 + t * sp, 540);
+          const a = 0.3 + 0.6 * Math.abs(Math.sin(t * 2.5 + i * 1.3));
+          ctx.fillStyle = i % 2 ? `rgba(95,232,255,${a})` : `rgba(255,120,230,${a})`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+        break;
+      }
+      default: {
+        // Poussières dans les rayons de lumière.
+        ctx.fillStyle = `rgba(${pal.light},0.7)`;
+        for (let i = 0; i < 14; i++) {
+          const sp = 6 + rand() * 10;
+          const x = rand() * ROOM_W + Math.sin(t * 0.4 + i) * 14;
+          const y = y0 + loop(rand() * 520 + t * sp, 540);
+          ctx.globalAlpha = 0.25 + Math.sin(t * 2 + i) * 0.2;
+          ctx.beginPath();
+          ctx.arc(x, y, 1.2 + (i % 3) * 0.5, 0, TAU);
+          ctx.fill();
+        }
+      }
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
+
 
   private drawCurrent(ctx: CanvasRenderingContext2D, rt: LevelRuntime, c: Current): void {
     const pal = this.pal(rt, rt.rooms[c.room]!);
@@ -480,6 +590,21 @@ export class WorldRenderer {
       ctx.beginPath();
       ctx.arc(0, 0, r + 1.5, 0, TAU);
       ctx.stroke();
+      // Liseré clair : l'élément se découpe net sur le décor.
+      ctx.strokeStyle = 'rgba(255,246,225,0.32)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4.6, 0, TAU);
+      ctx.stroke();
+      // Onde de choc quand on le touche.
+      if (e.flash > 0) {
+        const k = Math.min(1, e.flash / 0.2);
+        ctx.strokeStyle = `rgba(255,250,230,${k * 0.8})`;
+        ctx.lineWidth = 3 * k + 0.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 6 + (1 - k) * 22, 0, TAU);
+        ctx.stroke();
+      }
     }
     if (objective) {
       const k = 0.5 + 0.5 * Math.sin(this.time * 4 + e.x * 0.05);
@@ -3437,18 +3562,30 @@ export class WorldRenderer {
     const b = s.ball;
     const fire = s.status === 'playing' ? fireLevel(s.run.multiplier) : 0;
     const trailRgb = fire === 2 ? '110,190,255' : fire === 1 ? '255,140,40' : '255,200,120';
-    for (let i = 0; i < this.trail.length; i++) {
-      const p = this.trail[i]!;
-      const k = i / this.trail.length;
-      ctx.fillStyle = `rgba(${trailRgb},${k * (fire ? 0.7 : 0.4)})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, b.r * (0.35 + k * 0.6), 0, TAU);
-      ctx.fill();
+    // Traînée : un ruban effilé qui suit la trajectoire.
+    if (this.trail.length > 2) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 1; i < this.trail.length; i++) {
+        const p0 = this.trail[i - 1]!;
+        const p1 = this.trail[i]!;
+        const k = i / this.trail.length;
+        ctx.strokeStyle = `rgba(${trailRgb},${k * k * (fire ? 0.75 : 0.45)})`;
+        ctx.lineWidth = b.r * 2 * (0.2 + k * 0.75);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
     ctx.ellipse(b.x + 4, b.y + 7, b.r, b.r * 0.8, 0, 0, TAU);
     ctx.fill();
+    // Contre-jour : le boulet se détache toujours du décor.
+    this.glow(ctx, b.x, b.y, b.r + 16, 'rgba(255,236,200,0.28)');
     const speed = Math.hypot(b.vx, b.vy);
     let mood: Mood = 'idle';
     if (s.status === 'complete') mood = 'happy';

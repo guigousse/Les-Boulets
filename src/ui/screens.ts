@@ -102,6 +102,18 @@ export class Screens {
     applyEra(this.root, null);
     this.root.className = 'screen menu main-menu';
 
+    // Fond : les cinq ères défilent lentement, comme un voyage dans le temps.
+    const strip = el('div', 'time-strip');
+    const track = el('div', 'time-track');
+    for (let k = 0; k < 2; k++)
+      for (const w of WORLDS) {
+        const i = document.createElement('i');
+        i.style.backgroundImage = eraLook(w.id).scene;
+        track.append(i);
+      }
+    strip.append(track);
+    this.root.append(strip, el('div', 'menu-dust'));
+
     const top = el('header', 'main-top');
     top.append(this.walletButton(actions));
     top.append(button('?', 'icon round', () => this.help()));

@@ -215,6 +215,7 @@ src/
 │   ├── camera.ts      caméra par sous-zone, glissement vertical, tremblement
 │   ├── renderer.ts    décor procédural mis en cache par salle, entités, flippers, traînée
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
+│   ├── backdrops.ts   tableaux de fond, un par ambiance (jungle et temples, cénote, volcan, désert, tombeau, Nil, remparts, forge, lice, cachot, antre, gare, tuyauteries, usine, dirigeable, chaufferie, orbite, serre, quantique, ville néon, cœur)
 │   ├── modern.ts      Cité Vapeur et Néo-Orbite : machines, boss, habillages et décor des deux dernières ères
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or, vapeur, néon)
 │   ├── fire.ts        cœur de vie, flammes du combo en feu (pourtour de l'écran, boulet)

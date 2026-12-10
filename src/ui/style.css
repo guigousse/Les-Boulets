@@ -523,3 +523,96 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .celebrate .step-title { font-size: 24px; margin: 6px 0 8px; }
 .coin-gains li { max-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; transition: opacity .25s, transform .3s cubic-bezier(.3,1.6,.5,1), max-height .25s, padding .25s; }
 .coin-gains li.show { max-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+
+/* ═══════════════════════════════ Finition de l'interface ═══════════════════════════════ */
+
+/* Les écrans entrent en douceur, leurs blocs l'un après l'autre (sauf les calques fixes). */
+.menu > :where(:not(.modal, .celebrate, .time-strip, .menu-dust, .wallet-chip, .confetti)) { position: relative; z-index: 1; animation: rise .45s cubic-bezier(.2,1.1,.4,1) both; }
+.menu > :nth-child(2) { animation-delay: .04s; } .menu > :nth-child(3) { animation-delay: .08s; }
+.menu > :nth-child(4) { animation-delay: .12s; } .menu > :nth-child(5) { animation-delay: .16s; }
+.menu > :nth-child(6) { animation-delay: .2s; } .menu > :nth-child(7) { animation-delay: .24s; }
+.menu > :nth-child(n+8) { animation-delay: .28s; }
+.menu > .modal, .menu > .celebrate, .menu > .wallet-chip, .menu > .confetti { animation-delay: 0s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.menu.main-menu > .main-top { position: absolute; z-index: 3; animation: none; }
+
+/* Ruban des ères derrière le menu principal. */
+.menu > .time-strip, .menu > .menu-dust { position: fixed; z-index: 0; pointer-events: none; }
+.menu > .time-strip { animation: none; }
+.time-strip { inset: 0; overflow: hidden; opacity: .42;
+  -webkit-mask-image: linear-gradient(transparent 4%, #000 28%, #000 62%, transparent 96%); mask-image: linear-gradient(transparent 4%, #000 28%, #000 62%, transparent 96%); }
+.time-strip::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 70% 50% at 50% 45%, transparent 30%, rgba(10,6,4,.85)); }
+.time-track { position: absolute; top: 14%; height: 62%; display: flex; width: max-content; animation: travel 70s linear infinite; }
+.time-track i { width: 100vw; max-width: 520px; height: 100%; background: center / cover no-repeat; filter: saturate(1.1) brightness(.8); }
+@keyframes travel { to { transform: translateX(-50%); } }
+/* Poussières de lumière qui montent. */
+.menu-dust { inset: 0; opacity: .55;
+  background-image: radial-gradient(1.5px 1.5px at 20% 30%, #fff6c8, transparent), radial-gradient(1px 1px at 70% 60%, #fff6c8, transparent),
+    radial-gradient(2px 2px at 40% 80%, #ffd45c, transparent), radial-gradient(1px 1px at 85% 20%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 10% 70%, #ffd45c, transparent), radial-gradient(1px 1px at 55% 15%, #fff6c8, transparent);
+  background-size: 260px 320px; animation: dust 18s linear infinite; }
+@keyframes dust { to { background-position: 0 -320px; } }
+
+/* Titre : lettres dorées qui accrochent la lumière. */
+.main-hero h1 { position: relative; }
+.main-hero h1::after { content: 'LES BOULETS'; position: absolute; inset: 0; color: transparent; -webkit-text-stroke: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.85) 50%, transparent 60%) -200% 0 / 200% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; text-shadow: none; animation: shine 5s ease-in-out 1s infinite; }
+@keyframes shine { 0%, 60% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.main-boulet { animation: bob 1.6s ease-in-out infinite, glowPulse 3s ease-in-out infinite; }
+@keyframes glowPulse { 50% { filter: drop-shadow(0 8px 10px rgba(0,0,0,.5)) drop-shadow(0 0 18px rgba(255,212,120,.45)); } }
+
+/* Boutons : reflet vitré, relief net, reflet qui passe sur le bouton principal. */
+.btn { position: relative; overflow: hidden; transition: transform .1s, box-shadow .1s, filter .15s; }
+.btn::before { content: ''; position: absolute; left: 6%; right: 6%; top: 2px; height: 36%; border-radius: 10px 10px 40% 40%;
+  background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0)); pointer-events: none; }
+.btn.ghost::before, .btn.icon::before, .seg .btn::before { display: none; }
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translateY(3px) scale(.98); }
+.btn.primary { box-shadow: 0 4px 0 color-mix(in srgb, var(--frame) 40%, #000), 0 8px 18px color-mix(in srgb, var(--frame) 35%, transparent), inset 0 2px 0 rgba(255,255,255,.5); }
+.btn.primary::after, .btn.play-btn::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-20deg); animation: sweep 3.2s ease-in-out infinite; pointer-events: none; }
+@keyframes sweep { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.btn.play-btn { box-shadow: 0 6px 0 color-mix(in srgb, var(--frame) 40%, #000), 0 0 0 4px rgba(0,0,0,.25), 0 14px 34px color-mix(in srgb, var(--frame) 45%, transparent), inset 0 2px 0 rgba(255,255,255,.55); }
+.btn.tile { background: linear-gradient(160deg, color-mix(in srgb, var(--btn-a) 85%, #fff 15%), var(--btn-b)); box-shadow: 0 5px 0 #140c06, 0 10px 20px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,240,200,.25); }
+.tile .ti-ic { animation: float 3s ease-in-out infinite; }
+.main-tiles .btn.tile:nth-child(2) .ti-ic { animation-delay: -1s; } .main-tiles .btn.tile:nth-child(3) .ti-ic { animation-delay: -2s; }
+@keyframes float { 50% { transform: translateY(-3px); } }
+.btn.icon.round { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--btn-a) 70%, #fff 30%), var(--btn-b)); }
+
+/* Fenêtres : verre fumé, cadre lumineux, entrée à ressort. */
+.modal { background: radial-gradient(ellipse at 50% 40%, rgba(20,12,6,.45), rgba(4,2,1,.8)); backdrop-filter: blur(6px) saturate(.8); -webkit-backdrop-filter: blur(6px) saturate(.8); }
+.card { position: relative; box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 0 0 5px color-mix(in srgb, var(--frame) 18%, transparent), 0 24px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,240,200,.25), inset 0 0 40px rgba(0,0,0,.35);
+  animation: cardIn .38s cubic-bezier(.2,1.4,.4,1); }
+@keyframes cardIn { from { transform: translateY(24px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+.card h2 { letter-spacing: .5px; }
+.card h2::after { content: ''; display: block; width: 60px; height: 3px; margin: 6px auto 0; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--frame), transparent); }
+
+/* Plaques de niveaux : relief, survol et liseré de couleur. */
+.node { transition: transform .12s, box-shadow .12s, filter .12s; overflow: hidden; }
+.node::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--frame); opacity: .8; }
+.node.boss::before { background: #ff5a3a; }
+.node.done::before { background: #7dff8a; }
+.node:not(.locked):hover { transform: translateY(-2px); filter: brightness(1.06); }
+.node:not(.locked):active { transform: translateY(3px); box-shadow: 0 2px 0 #241608, inset 0 2px 0 rgba(255,240,200,.25); }
+.node .num { box-shadow: 0 0 0 2px rgba(0,0,0,.35); border-radius: 50%; transition: transform .2s; }
+.node:not(.locked):hover .num { transform: rotate(-8deg) scale(1.05); }
+.path .node { animation: rise .4s cubic-bezier(.2,1.1,.4,1) both; }
+.path .node:nth-child(2) { animation-delay: .05s; } .path .node:nth-child(3) { animation-delay: .1s; }
+.path .node:nth-child(4) { animation-delay: .15s; } .path .node:nth-child(5) { animation-delay: .2s; }
+
+/* Cartes des ères : brillance au survol, cadre plus marqué. */
+.era-card { box-shadow: 0 7px 0 rgba(0,0,0,.55), 0 14px 30px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.15); }
+.era-card:not(.locked)::before { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; left: -50%; z-index: 3;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.18), transparent); transform: skewX(-20deg); animation: sweep 6s ease-in-out infinite; pointer-events: none; }
+.era-card:nth-child(2)::before { animation-delay: 1.2s; } .era-card:nth-child(3)::before { animation-delay: 2.4s; }
+.era-card:nth-child(4)::before { animation-delay: 3.6s; } .era-card:nth-child(5)::before { animation-delay: 4.8s; }
+.era-progress i { box-shadow: 0 0 8px var(--card-frame); }
+.goal-bar i, .era-progress i { position: relative; overflow: hidden; }
+.goal-bar i::after, .era-progress i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent) -100% 0 / 50% 100% no-repeat; animation: barShine 2.4s linear infinite; }
+@keyframes barShine { to { background-position: 200% 0; } }
+
+/* Moins de mouvement si l'appareil le demande. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
