@@ -732,6 +732,11 @@ export class Screens {
     card.append(act);
   }
 
+  /**
+   * Célébration de fin de niveau, en 4 temps : 1. le score, 2. les boulets
+   * délivrés, 3. les pièces récoltées (primes une à une, puis pluie de pièces
+   * vers la bourse), 4. le résumé avec niveau suivant, recommencer et menu.
+   */
   celebration(opts: {
     levelName: string;
     levelId: string;
@@ -745,8 +750,10 @@ export class Screens {
     knights: string[];
     /** Pièces de la partie : ramassées, bonus, total du niveau, nouveau solde. */
     coins: (CoinReport & { total: number; wallet: number }) | null;
-    onContinue: () => void;
+    /** Niveau suivant (null s'il n'y en a pas d'ouvert). */
+    onNext: (() => void) | null;
     onReplay: () => void;
+    onHome: () => void;
     tick: () => void;
     /** Solde du porte-monnaie, primes de cette partie comprises. */
     wallet: number;
@@ -768,127 +775,182 @@ export class Screens {
     }
     this.root.append(confetti);
 
-    // Pièces gagnées : ramassées, puis chaque prime, révélées une à une.
     const f = opts.flags;
+    const b = opts.breakdown;
+    // Pièces gagnées : ramassées, puis chaque prime.
     const gains = [
       ...(opts.coins?.collected ? [{ label: 'Pièces ramassées', coins: opts.coins.collected }] : []),
       ...(opts.coins?.bonus ? [{ label: 'Toutes les pièces', coins: opts.coins.bonus }] : []),
-      ...f.rewards.map((r) => ({ label: r.label, coins: r.coins })),
+      // Le nom du niveau est déjà en titre : inutile de le répéter.
+      ...f.rewards.map((r) => ({ label: r.label.replace(` · ${opts.levelName}`, ''), coins: r.coins })),
       ...(f.treasure ? [{ label: 'Trésor de fin', coins: f.treasure }] : []),
     ];
     const gainTotal = gains.reduce((n, g) => n + g.coins, 0);
-    // Porte-monnaie en haut à droite : il part du solde d'avant la partie.
-    const wallet = el('div', 'wallet-chip');
+    const freedCount = opts.bouletIds.filter((id) => opts.freedIds.has(id)).length;
+
+    // Bourse en haut à droite (étapes 3 et 4) : elle part du solde d'avant la partie.
+    const wallet = el('div', 'wallet-chip hidden');
     let walletShown = Math.max(0, opts.wallet - gainTotal);
+    const setWallet = (v: number) => {
+      walletShown = v;
+      wallet.querySelector('b')!.textContent = fmt(v);
+    };
     wallet.innerHTML = `<i class="coin"></i><b>${fmt(walletShown)}</b>`;
     this.root.append(wallet);
 
     const card = el('div', 'celebrate-card');
-    const b = opts.breakdown;
-    card.innerHTML = `
-      <p class="kicker">${opts.levelName}</p>
-      <h1 class="done-title">NIVEAU TERMINÉ !</h1>
-      <div class="boulets-row">${opts.bouletIds
-        .map((id, i) => {
-          const c = characterFor(opts.levelId, id);
-          const ok = opts.freedIds.has(id);
-          const isNew = opts.flags.newBouletIds.includes(id);
-          return `<figure class="${ok ? 'got' : 'miss'}${isNew ? ' fresh' : ''}" style="animation-delay:${0.6 + i * 0.25}s">
-            ${isNew ? '<span class="tag-new">NOUVEAU</span>' : ''}
-            <img src="${bouletPortrait(56, c.look, { silhouette: !ok, mood: ok ? 'happy' : 'captive' })}" alt="">
-            <figcaption>${ok ? c.name : '???'}</figcaption></figure>`;
-        })
-        .join('')}</div>
-      <p class="count">${opts.boulets} / ${opts.totalBoulets} boulets libérés ${opts.flags.newBoulets ? '<span class="rec">RECORD</span>' : ''}</p>
-      <table class="tally">
-        <tr><td>Score</td><td data-v="${b.base}">0</td></tr>
-        <tr><td>Bonus temps (${formatTime(opts.time)}) ${opts.flags.newTime ? '<span class="rec">RECORD</span>' : ''}</td><td data-v="${b.timeBonus}">0</td></tr>
-        <tr><td>Bonus boulets</td><td data-v="${b.bouletBonus}">0</td></tr>
-        ${b.perfectBonus ? `<tr class="pf"><td>SANS PERDRE DE VIE !</td><td data-v="${b.perfectBonus}">0</td></tr>` : ''}
-        <tr class="total"><td>TOTAL ${opts.flags.newScore ? '<span class="rec">NOUVEAU RECORD</span>' : ''}</td><td data-v="${b.total}">0</td></tr>
-      </table>
-      ${opts.flags.perfect ? '<div class="perfect-badge">★ PERFECT ★</div>' : ''}
-      <p class="stars-big">${this.starsMini(opts.levelId, opts.flags.newStars)}</p>
-      ${gains.length ? `<div class="coin-gains"><ul class="prizes">${gains.map((g) => `<li><span>${g.label}</span><b><i class="coin"></i>+${g.coins}</b></li>`).join('')}</ul><p class="prize-total">Pièces gagnées : <b><i class="coin"></i>+<span class="gain">0</span></b></p></div>` : ''}
-      ${opts.flags.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join('')}
-      ${opts.knights
-        .map((id) => {
-          const k = knightById(id);
-          return k
-            ? `<div class="knight-unlock"><img src="${bouletIcon(44, 'happy', k.color)}" alt=""><div><b>${k.name} rejoint l’aventure !</b><p>${k.description}</p></div></div>`
-            : '';
-        })
-        .join('')}`;
-    const act = el('div', 'actions');
-    act.append(button('Rejouer', '', opts.onReplay));
-    act.append(button('Continuer', 'primary', opts.onContinue));
-    card.append(act);
     this.root.append(card);
-
-    // Défilement des chiffres, ligne après ligne.
-    const cells = [...card.querySelectorAll<HTMLTableCellElement>('td[data-v]')];
-    let delay = 700;
-    for (const cell of cells) {
-      const target = Number(cell.dataset.v);
-      const start = delay;
+    // Chaque étape invalide les minuteries de la précédente.
+    let token = 0;
+    const later = (ms: number, fn: () => void) => {
+      const my = token;
       window.setTimeout(() => {
-        const t0 = performance.now();
-        const dur = 650;
-        const step = () => {
-          const k = Math.min(1, (performance.now() - t0) / dur);
-          cell.textContent = fmt(target * (1 - Math.pow(1 - k, 3)));
-          if (k < 1) {
-            opts.tick();
-            requestAnimationFrame(step);
-          } else cell.classList.add('pop');
-        };
-        step();
-      }, start);
-      delay += 550;
-    }
-
-    // Puis les primes de pièces, une à une ; le total gagné s'incrémente.
-    const lines = [...card.querySelectorAll<HTMLLIElement>('.coin-gains li')];
-    const gainEl = card.querySelector<HTMLElement>('.gain');
-    let shown = 0;
-    delay += 250;
-    const alive = () => card.isConnected;
-    const countTo = (elx: HTMLElement, from: number, to: number, dur: number) => {
+        if (my === token && card.isConnected) fn();
+      }, ms);
+    };
+    const live = (my: number) => my === token && card.isConnected;
+    const countTo = (node: HTMLElement, from: number, to: number, dur: number, tick = false) => {
+      const my = token;
       const t0 = performance.now();
       const step = () => {
+        if (!live(my)) return;
         const k = Math.min(1, (performance.now() - t0) / dur);
-        elx.textContent = fmt(from + (to - from) * k);
-        if (k < 1 && alive()) requestAnimationFrame(step);
+        node.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) {
+          if (tick) opts.tick();
+          requestAnimationFrame(step);
+        } else node.classList.add('pop');
       };
       step();
     };
-    lines.forEach((li, i) => {
-      window.setTimeout(() => {
-        if (!alive()) return;
-        li.classList.add('show');
-        li.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
-        opts.coinLine(i);
-        const from = shown;
-        shown += gains[i]!.coins;
-        if (gainEl) {
-          countTo(gainEl, from, shown, 320);
-          gainEl.parentElement?.classList.remove('bump');
-          void gainEl.offsetWidth;
-          gainEl.parentElement?.classList.add('bump');
-        }
-      }, delay);
-      delay += 480;
-    });
+    const bump = (node: Element | null) => {
+      if (!node) return;
+      node.classList.remove('bump');
+      void (node as HTMLElement).offsetWidth;
+      node.classList.add('bump');
+    };
+    const stage = (n: number, html: string, next: (() => void) | null) => {
+      token++;
+      card.innerHTML = `<div class="steps">${[1, 2, 3, 4].map((i) => `<i class="${i === n ? 'on' : i < n ? 'done' : ''}"></i>`).join('')}</div>
+        <div class="stage">${html}</div>`;
+      if (next) {
+        const act = el('div', 'actions');
+        act.append(button('Suivant ▸', 'primary', next));
+        card.append(act);
+      }
+      card.scrollTop = 0;
+      this.root.scrollTop = 0;
+    };
+    const portraits = (size: number, animate: boolean) =>
+      `<div class="boulets-row${animate ? '' : ' small'}">${opts.bouletIds
+        .map((id, i) => {
+          const c = characterFor(opts.levelId, id);
+          const ok = opts.freedIds.has(id);
+          const isNew = f.newBouletIds.includes(id);
+          return `<figure class="${ok ? 'got' : 'miss'}${isNew ? ' fresh' : ''}"${animate ? ` style="animation-delay:${0.3 + i * 0.25}s"` : ''}>
+            ${isNew && animate ? '<span class="tag-new">NOUVEAU</span>' : ''}
+            <img src="${bouletPortrait(size, c.look, { silhouette: !ok, mood: ok ? 'happy' : 'captive' })}" alt="">
+            ${animate ? `<figcaption>${ok ? c.name : '???'}</figcaption>` : ''}</figure>`;
+        })
+        .join('')}</div>`;
 
-    // Enfin, les pièces s'envolent vers le porte-monnaie, qui grimpe en jackpot.
-    if (gainEl && gainTotal > 0) {
-      window.setTimeout(() => {
-        if (!alive()) return;
+    // 1. Le score.
+    const showScore = () => {
+      stage(
+        1,
+        `<p class="kicker">${opts.levelName}</p>
+        <h1 class="done-title">NIVEAU TERMINÉ !</h1>
+        <table class="tally">
+          <tr><td>Score</td><td data-v="${b.base}">0</td></tr>
+          <tr><td>Bonus temps (${formatTime(opts.time)}) ${f.newTime ? '<span class="rec">RECORD</span>' : ''}</td><td data-v="${b.timeBonus}">0</td></tr>
+          <tr><td>Bonus boulets</td><td data-v="${b.bouletBonus}">0</td></tr>
+          ${b.perfectBonus ? `<tr class="pf"><td>SANS PERDRE DE VIE !</td><td data-v="${b.perfectBonus}">0</td></tr>` : ''}
+          <tr class="total"><td>TOTAL ${f.newScore ? '<span class="rec">NOUVEAU RECORD</span>' : ''}</td><td data-v="${b.total}">0</td></tr>
+        </table>
+        ${f.perfect ? '<div class="perfect-badge">★ PERFECT ★</div>' : ''}
+        <p class="stars-big late">${this.starsMini(opts.levelId, f.newStars)}</p>`,
+        showBoulets,
+      );
+      const cells = [...card.querySelectorAll<HTMLTableCellElement>('td[data-v]')];
+      let delay = 500;
+      for (const cell of cells) {
+        later(delay, () => countTo(cell, 0, Number(cell.dataset.v), 650, true));
+        delay += 550;
+      }
+      later(delay + 100, () => card.querySelector('.stars-big')?.classList.add('show'));
+    };
+
+    // 2. Les boulets délivrés.
+    const showBoulets = () => {
+      stage(
+        2,
+        `<p class="kicker">${opts.levelName}</p>
+        <h2 class="step-title">BOULETS DÉLIVRÉS</h2>
+        ${portraits(56, true)}
+        <p class="count">${freedCount} / ${opts.totalBoulets} boulets libérés ${f.newBoulets ? '<span class="rec">RECORD</span>' : ''}</p>
+        ${f.newBouletIds.length ? `<p class="hint">${f.newBouletIds.length > 1 ? `${f.newBouletIds.length} nouveaux boulets rejoignent` : 'Un nouveau boulet rejoint'} votre collection !</p>` : ''}
+        ${opts.knights
+          .map((id) => {
+            const k = knightById(id);
+            return k
+              ? `<div class="knight-unlock"><img src="${bouletIcon(44, 'happy', k.color)}" alt=""><div><b>${k.name} rejoint l’aventure !</b><p>${k.description}</p></div></div>`
+              : '';
+          })
+          .join('')}`,
+        showCoins,
+      );
+    };
+
+    // 3. Les pièces récoltées : primes une à une, puis pluie de pièces vers la bourse.
+    let jackpotDone = gainTotal === 0;
+    const finishWallet = () => {
+      if (!jackpotDone) {
+        jackpotDone = true;
+        setWallet(opts.wallet);
+        wallet.classList.add('done');
+      }
+    };
+    const showCoins = () => {
+      wallet.classList.remove('hidden');
+      stage(
+        3,
+        `<p class="kicker">${opts.levelName}</p>
+        <h2 class="step-title">PIÈCES RÉCOLTÉES</h2>
+        ${
+          gains.length
+            ? `<div class="coin-gains"><ul class="prizes">${gains.map((g) => `<li><span>${g.label}</span><b><i class="coin"></i>+${g.coins}</b></li>`).join('')}</ul>
+               <p class="prize-total">Total : <b><i class="coin"></i>+<span class="gain">0</span></b></p></div>`
+            : '<p class="hint">Aucune pièce cette fois-ci.</p>'
+        }`,
+        () => {
+          finishWallet();
+          showSummary();
+        },
+      );
+      const lines = [...card.querySelectorAll<HTMLLIElement>('.coin-gains li')];
+      const gainEl = card.querySelector<HTMLElement>('.gain');
+      let shown = 0;
+      let delay = 450;
+      lines.forEach((li, i) => {
+        later(delay, () => {
+          li.classList.add('show');
+          opts.coinLine(i);
+          const from = shown;
+          shown += gains[i]!.coins;
+          if (gainEl) {
+            countTo(gainEl, from, shown, 320);
+            bump(gainEl.parentElement);
+          }
+        });
+        delay += 480;
+      });
+      if (!gainEl || jackpotDone) return;
+      later(delay + 300, () => {
         const from = gainEl.getBoundingClientRect();
         const to = wallet.querySelector('.coin')!.getBoundingClientRect();
         const n = Math.min(18, Math.max(6, Math.round(gainTotal / 6)));
+        const start = walletShown;
         let landed = 0;
-        let paid = 0;
         for (let j = 0; j < n; j++) {
           const c = el('i', 'coin flying');
           const x0 = from.left + from.width / 2 + (Math.random() - 0.5) * 40;
@@ -898,23 +960,18 @@ export class Screens {
           this.root.append(c);
           window.setTimeout(() => {
             c.style.transform = `translate(${to.left + to.width / 2 - x0}px, ${to.top + to.height / 2 - y0}px) scale(.8)`;
-            c.style.opacity = '0.9';
           }, 30 + j * 70);
           c.addEventListener(
             'transitionend',
             () => {
               c.remove();
-              if (!wallet.isConnected) return;
+              if (jackpotDone || !wallet.isConnected) return;
               landed++;
-              const share = landed === n ? gainTotal - paid : Math.floor(gainTotal / n);
-              paid += share;
-              walletShown += share;
-              wallet.querySelector('b')!.textContent = fmt(walletShown);
-              wallet.classList.remove('bump');
-              void wallet.offsetWidth;
-              wallet.classList.add('bump');
+              setWallet(start + Math.round((gainTotal * landed) / n));
+              bump(wallet);
               opts.jackpotCoin(landed / n);
               if (landed === n) {
+                jackpotDone = true;
                 wallet.classList.add('done');
                 opts.jackpotEnd();
               }
@@ -922,8 +979,34 @@ export class Screens {
             { once: true },
           );
         }
-      }, delay + 250);
-    }
+      });
+    };
+
+    // 4. Le résumé, et la suite.
+    const showSummary = () => {
+      stage(
+        4,
+        `<p class="kicker">${opts.levelName}</p>
+        <h2 class="step-title">RÉSUMÉ</h2>
+        <div class="summary">
+          <div class="sum-row"><span>Score</span><b>${fmt(b.total)}</b>${f.newScore ? '<span class="rec">RECORD</span>' : ''}</div>
+          <div class="sum-row"><span>Étoiles</span>${this.starsMini(opts.levelId, f.newStars)}</div>
+          <div class="sum-row"><span>Boulets</span>${portraits(30, false)}</div>
+          <div class="sum-row"><span>Pièces</span><b><i class="coin"></i> +${fmt(gainTotal)}</b></div>
+        </div>
+        ${f.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join('')}`,
+        null,
+      );
+      const act = el('div', 'actions end-actions');
+      const home = button('🏠', 'icon round home', opts.onHome);
+      home.setAttribute('aria-label', 'Menu principal');
+      act.append(home);
+      act.append(button('Recommencer', '', opts.onReplay));
+      if (opts.onNext) act.append(button('Niveau suivant ▸', 'primary', opts.onNext));
+      card.append(act);
+    };
+
+    showScore();
   }
 
   private modal(cls = ''): HTMLElement {

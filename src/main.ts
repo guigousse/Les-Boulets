@@ -236,6 +236,15 @@ function gameOver(): void {
   );
 }
 
+/** Le niveau qui suit (dans l'ère, sinon le premier de l'ère suivante), s'il est ouvert. */
+function nextLevel(level: LevelEntry, world: WorldDef): (() => void) | null {
+  const order = WORLDS.flatMap((w) => w.levels.map((l) => ({ l, w })));
+  const i = order.findIndex((o) => o.l.id === level.id && o.w.id === world.id);
+  const n = order[i + 1];
+  if (!n || !n.l.load || !progress.isUnlocked(n.l.id)) return null;
+  return () => start(n.l, n.w);
+}
+
 function celebrate(): void {
   if (!session || !current || !session.completion) return;
   mode = 'celebrate';
@@ -257,7 +266,11 @@ function celebrate(): void {
     flags,
     knights: result.knightsFreed,
     coins: coins ? { ...coins, total: session.coinTotal, wallet: progress.coins } : null,
-    onContinue: showMenu,
+    onNext: nextLevel(lvl.level, lvl.world),
+    onHome: () => {
+      showMenu();
+      screens.home(menuActions);
+    },
     onReplay: () => start(lvl.level, lvl.world),
     tick: () => synth.countTick(),
     wallet: progress.coins,
