@@ -32,7 +32,7 @@ export type Ambience =
   | 'dungeon'
   | 'lair';
 
-export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass' | 'fire' | 'guard' | 'sword' | 'bow';
+export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass' | 'fire' | 'guard' | 'sword' | 'bow' | 'key';
 
 export type ElementDef =
   | { type: 'bumper'; x: number; y: number; r?: number }
@@ -112,6 +112,16 @@ export type ElementDef =
   | { type: 'swordsman'; id: string; x: number; y: number; dx: number; hp?: number }
   /** Arbalétrier : posté, il tire un carreau sur le boulet toutes les `period` secondes. */
   | { type: 'crossbow'; id: string; x: number; y: number; period?: number; hp?: number }
+  /** Bouton mural : un coup lève la herse latérale `id`. */
+  | { type: 'gateButton'; id: string; x: number; y: number }
+  /** Herse dans le mur latéral (côté `side`, centrée en hauteur sur `y`). */
+  | { type: 'sideGate'; id: string; side: 'left' | 'right'; y: number }
+  /**
+   * Geôlier : il arpente le rectangle (x, y, w, h) en long et en large. Avec
+   * `gate`, il attend derrière cette herse qu'on la lève. Avec `key`, il porte
+   * une clé qu'il lâche à sa chute : la ramasser compte comme la cible `key`.
+   */
+  | { type: 'roamer'; id: string; x: number; y: number; w: number; h: number; hp?: number; speed?: number; gate?: string; key?: string }
   /** Plaque gravée d'indice (tutoriel) : pictogramme + quelques mots. */
   | { type: 'hint'; x: number; y: number; text: string; icon: HintIcon };
 

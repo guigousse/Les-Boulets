@@ -44,6 +44,8 @@ export function medieval5Boss(): LevelDef {
               { type: 'portal', x: 200, y: 70, requires: 'boss-defeated' },
               { type: 'target', id: 'br-l', x: 60, y: 300, variant: 'brazier' },
               { type: 'target', id: 'br-r', x: 340, y: 300, variant: 'brazier' },
+              // Tornade magique : elle relance le boulet droit sur le dragon.
+              { type: 'vortex', x: 200, y: 430, out: -90, power: 1300 },
               { type: 'totem', x: 130, y: 380 },
               { type: 'totem', x: 270, y: 380 },
               { type: 'hint', x: 200, y: 480, text: 'Seul le feu l’entame', icon: 'fire' },

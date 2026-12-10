@@ -8,9 +8,10 @@ import type { LevelDef } from '../types';
  * frapper plus fort. Un soldat renversé compte pour l'énigme.
  *
  *   1   Le Chemin de Ronde    un soldat à renverser
- *   2   La Barbacane          deux soldats, des bumpers pour monter le combo
+ *   2   La Barbacane          un soldat ; le bouton lève la herse du geôlier,
+ *                             qui lâche la clé de la sortie
  *   3A  La Tour de Guet   ┐
- *   3B  Le Sommet         ┘   ascension : deux rondes croisées
+ *   3B  Le Sommet         ┘   ascension : deux rondes croisées, la boue des douves
  *   4   La Cour d'Honneur     trois soldats dont un capitaine → portail
  */
 export function medieval1(): LevelDef {
@@ -47,7 +48,7 @@ export function medieval1(): LevelDef {
         kind: 'puzzle',
         ambience: 'rampart',
         checkpoint: true,
-        puzzles: [{ id: 'p-barbacane', kind: 'all', targets: ['soldat-2a', 'soldat-2b'] }],
+        puzzles: [{ id: 'p-barbacane', kind: 'all', targets: ['soldat-2a', 'cle-2'] }],
         rooms: [
           {
             id: '2',
@@ -56,12 +57,15 @@ export function medieval1(): LevelDef {
             spawn: { x: 200, y: 330 },
             elements: [
               { type: 'guard', id: 'soldat-2a', x: 200, y: 110, dx: 120, period: 6, hp: 4 },
-              { type: 'guard', id: 'soldat-2b', x: 200, y: 250, dx: 100, period: 4.5, hp: 4 },
+              // Le bouton lève la herse de droite : le geôlier sort et rôde,
+              // la clé de la barbacane au cou.
+              { type: 'sideGate', id: 'herse-2', side: 'right', y: 250 },
+              { type: 'gateButton', id: 'herse-2', x: 200, y: 330 },
+              { type: 'roamer', id: 'geolier-2', x: 60, y: 90, w: 280, h: 200, hp: 5, speed: 140, gate: 'herse-2', key: 'cle-2' },
               { type: 'bumper', x: 90, y: 340, r: 18 },
-              { type: 'bumper', x: 310, y: 340, r: 18 },
-              { type: 'bumper', x: 200, y: 400, r: 16 },
-              { type: 'cage', bouletId: 'b2', x: 330, y: 180, hp: 2 },
-              { type: 'hint', x: 200, y: 470, text: 'Le combo frappe plus fort', icon: 'target' },
+              { type: 'bumper', x: 310, y: 380, r: 18 },
+              { type: 'cage', bouletId: 'b2', x: 70, y: 200, hp: 2 },
+              { type: 'hint', x: 200, y: 470, text: 'Le bouton lève la herse', icon: 'key' },
             ],
           },
         ],
@@ -84,6 +88,8 @@ export function medieval1(): LevelDef {
               { type: 'guard', id: 'soldat-3b', x: 200, y: 250, dx: 120, period: 4, hp: 3 },
               { type: 'totem', x: 90, y: 360 },
               { type: 'totem', x: 310, y: 360 },
+              // Boue des douves : elle freine le boulet.
+              { type: 'quicksand', x: 150, y: 330, w: 100, h: 60 },
               { type: 'hint', x: 200, y: 470, text: 'Deux rondes gardent l’escalier', icon: 'climb' },
             ],
           },

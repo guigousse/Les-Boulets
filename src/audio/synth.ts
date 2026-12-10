@@ -214,6 +214,9 @@ export class Synth {
         this.tone(220, 0.05, 'square', 0.12, 110);
         this.noise(0.12, 0.22, 2600, 0.02);
         break;
+      case 'key':
+        this.arp([1318, 1760, 2093, 2637], 0.05, 'triangle', 0.12, 0.18);
+        break;
       case 'burn':
         this.noise(0.25, 0.18, 900);
         break;

@@ -10,7 +10,20 @@ import { medieval4 } from '../data/medieval/level4';
 import { medieval5Boss } from '../data/medieval/level5-boss';
 import { ROOM_W } from '../data/geometry';
 import type { LevelDef } from '../data/types';
-import { BREATH_CYCLE, BREATH_WINDUP, BURN_TIME, Crossbowman, DragonBoss, Guard, Swordsman, Target } from './entities';
+import {
+  BREATH_CYCLE,
+  BREATH_WINDUP,
+  BURN_TIME,
+  Crossbowman,
+  DragonBoss,
+  GateButton,
+  Guard,
+  KeyPickup,
+  Roamer,
+  SideGate,
+  Swordsman,
+  Target,
+} from './entities';
 import { COMBO_PER_LEVEL } from './scoring';
 import { GameSession, HEAT_TIME, STEP } from './session';
 import type { InputState } from './session';
@@ -41,7 +54,9 @@ function play(s: GameSession, seconds: number, rand: () => number): boolean {
     if (hold.l > 0) left = --hold.l < 14;
     if (hold.r > 0) right = --hold.r < 14;
     const launch = s.awaitingLaunch && s.cannon!.t > 0.5 && i % 2 === 0;
-    s.update(STEP, { left, right, nudge: launch || (!s.awaitingLaunch && !s.spinning && rand() < 0.002) });
+    // Dans une tornade : éjecte quand la flèche pointe vers le haut.
+    const eject = !!s.spinning && s.spinning.t > 0.6 && Math.sin(s.spinning.aim) < -0.6 && i % 2 === 0 && rand() < 0.3;
+    s.update(STEP, { left, right, nudge: launch || eject || (!s.awaitingLaunch && !s.spinning && rand() < 0.002) });
     if (!Number.isFinite(b.x) || b.x < 10 || b.x > ROOM_W - 10) bounds = false;
   }
   return bounds;
@@ -175,6 +190,53 @@ describe('mécaniques médiévales', () => {
       if (Math.hypot(b.vx, b.vy) > 500) hit = true;
     }
     expect(hit).toBe(true);
+  });
+
+  test('le bouton lève la herse, le geôlier sort, rôde et lâche sa clé qui ouvre la sortie', () => {
+    const s = new GameSession(medieval1());
+    (s as unknown as { build(n: number, f: Set<string>): void }).build(1, new Set());
+    const btn = first(s, GateButton);
+    const gate = first(s, SideGate);
+    const r = first(s, Roamer);
+    const key = first(s, KeyPickup);
+    expect(r.released).toBe(false);
+    expect(r.body.active).toBe(false);
+    expect(key.alive).toBe(false);
+    throwBall(s, btn.x, btn.y + 50, 0, -500);
+    steps(s, 0.3);
+    expect(btn.pressed).toBe(true);
+    expect(gate.opening).toBe(true);
+    expect(r.released).toBe(true);
+    // Il quitte la herse et arpente la salle.
+    s.ball.frozen = true;
+    s.ball.x = 200;
+    s.ball.y = s.runtime.rooms[r.room]!.originY + 520;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (let i = 0; i < 8 / STEP; i++) {
+      s.update(STEP, idle);
+      xs.push(r.x);
+      ys.push(r.y);
+    }
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(150);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(60);
+    // Renversé, il lâche la clé ; la ramasser résout l'énigme avec le soldat.
+    r.hp = 1;
+    throwBall(s, r.x, r.y + 40, 0, -600);
+    for (let i = 0; i < 0.3 / STEP && r.alive; i++) {
+      s.ball.x = r.x;
+      s.update(STEP, idle);
+    }
+    expect(r.alive).toBe(false);
+    expect(key.alive).toBe(true);
+    expect(s.runtime.isSolved('p-barbacane')).toBe(false);
+    first(s, Guard).hp = 0;
+    s.runtime.puzzles.get('p-barbacane')!.hit('soldat-2a');
+    steps(s, 0.2);
+    throwBall(s, key.x, key.y, 0, 0);
+    s.update(STEP, idle);
+    expect(key.alive).toBe(false);
+    expect(s.runtime.isSolved('p-barbacane')).toBe(true);
   });
 
   test('le dragon ne craint que le feu ; son souffle enflamme le boulet', () => {

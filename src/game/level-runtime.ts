@@ -38,6 +38,10 @@ import {
   Swordsman,
   Crossbowman,
   DragonBoss,
+  GateButton,
+  SideGate,
+  KeyPickup,
+  Roamer,
 } from './entities';
 import type { AnyEntity } from './entities';
 import { PuzzleState } from './puzzles';
@@ -350,6 +354,27 @@ export class LevelRuntime {
       case 'guard':
         this.entities.push(new Guard(i, el.x, el.y + oy, el.id, el.dx, el.period ?? 5, el.hp ?? 3));
         break;
+      case 'gateButton':
+        this.entities.push(new GateButton(i, el.x, el.y + oy, el.id));
+        break;
+      case 'sideGate':
+        this.entities.push(new SideGate(i, el.id, el.side, el.y + oy));
+        break;
+      case 'roamer': {
+        const zone = { x0: el.x, y0: el.y + oy, x1: el.x + el.w, y1: el.y + el.h + oy };
+        const gate = el.gate ? room.def.elements.find((g) => g.type === 'sideGate' && g.id === el.gate) : undefined;
+        const caged = gate?.type === 'sideGate';
+        const x = caged ? (gate.side === 'left' ? 34 : 366) : (zone.x0 + zone.x1) / 2;
+        const y = caged ? gate.y + oy : (zone.y0 + zone.y1) / 2;
+        const r = new Roamer(i, x, y, el.id, el.hp ?? 6, el.speed ?? 150, zone, caged ? el.gate! : null);
+        if (el.key) {
+          r.keyItem = new KeyPickup(i, x, y, el.key);
+          r.keyRoomY = oy;
+          this.entities.push(r.keyItem);
+        }
+        this.entities.push(r);
+        break;
+      }
       case 'swordsman':
         this.entities.push(new Swordsman(i, el.x, el.y + oy, el.id, el.dx, el.hp ?? 6));
         break;

@@ -9,7 +9,8 @@ import type { LevelDef } from '../types';
  * les feux de proche en proche.
  *
  *   1   Le Foyer              prendre feu, allumer le brasero
- *   2   Les Soufflets         deux braseros éloignés et un soldat à brûler
+ *   2   Les Soufflets         deux braseros éloignés, un soldat à brûler, et un
+ *                             portail magique qui mène de la forge au plus lointain
  *   3A  La Cheminée basse ┐
  *   3B  La Cheminée haute ┘   ascension : le brasero ouvre la cheminée
  *   4   La Grande Forge       3 braseros en 24 s → portail
@@ -63,6 +64,9 @@ export function medieval2(): LevelDef {
               { type: 'guard', id: 'forgeron', x: 200, y: 190, dx: 90, period: 5, hp: 6 },
               { type: 'cage', bouletId: 'b2', x: 320, y: 300, hp: 2 },
               { type: 'bumper', x: 200, y: 330, r: 18 },
+              // Portails magiques : de la forge droit vers le brasero lointain.
+              { type: 'mirror', id: 'portail-bas', x: 150, y: 420, to: 'portail-haut' },
+              { type: 'mirror', id: 'portail-haut', x: 250, y: 80, to: 'portail-bas' },
               { type: 'hint', x: 200, y: 470, text: 'Un brasero allumé te rallume', icon: 'fire' },
             ],
           },

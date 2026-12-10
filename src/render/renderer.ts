@@ -38,6 +38,10 @@ import {
   SCARAB_MIRROR,
   Guard,
   Swordsman,
+  GateButton,
+  SideGate,
+  KeyPickup,
+  Roamer,
   Crossbowman,
   DragonBoss,
   Enemy,
@@ -427,7 +431,7 @@ export class WorldRenderer {
   private drawPlinth(ctx: CanvasRenderingContext2D, e: AnyEntity, s: GameSession): void {
     if (!e.alive && !(e instanceof Portal)) return;
     const c = e.colliders.find((k) => k.kind === 'circle');
-    if (!c || c.kind !== 'circle' || (c.sensor && !(e instanceof Portal))) return;
+    if (!c || c.kind !== 'circle' || (c.sensor && !(e instanceof Portal)) || c.active === false) return;
     const r = c.r;
     const objective =
       (e instanceof Target && !e.lit) || e instanceof Cage || e instanceof Sluice || (e instanceof Portal && e.active);
@@ -490,6 +494,10 @@ export class WorldRenderer {
     if (e instanceof Hourglass) return this.drawHourglass(ctx, e, s, pal);
     if (e instanceof SandGate) return this.drawSandGate(ctx, e, s, pal);
     if (!e.alive) return;
+    if (e instanceof Roamer) return this.drawRoamer(ctx, e, s, pal);
+    if (e instanceof GateButton) return this.drawGateButton(ctx, e, pal);
+    if (e instanceof SideGate) return this.drawSideGate(ctx, e);
+    if (e instanceof KeyPickup) return this.drawKey(ctx, e);
     if (e instanceof Guard) return this.drawEnemy(ctx, e, () => this.drawGuard(ctx, e, pal));
     if (e instanceof Swordsman) return this.drawEnemy(ctx, e, () => this.drawSwordsman(ctx, e, pal));
     if (e instanceof Crossbowman) return this.drawEnemy(ctx, e, () => this.drawCrossbow(ctx, e, pal));
@@ -669,19 +677,48 @@ export class WorldRenderer {
     ctx.save();
     ctx.globalAlpha = dim;
     ctx.translate(m.x, m.y);
-    // Cadre doré à rayons.
-    ctx.fillStyle = '#e8c05a';
-    ctx.beginPath();
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * TAU;
-      const rr = i % 2 ? r + 5 : r + 9;
-      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    if (this.castle) {
+      // Portail magique : anneau de pierre gravé de runes qui tournent.
+      ctx.fillStyle = '#5a5662';
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 9, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = '#1e1a24';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.save();
+      ctx.rotate(this.time * 0.8);
+      ctx.strokeStyle = `rgba(210,170,255,${0.7 + f * 0.3})`;
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.translate(r + 4.5, 0);
+        ctx.beginPath();
+        ctx.moveTo(0, -3);
+        ctx.lineTo(0, 3);
+        ctx.moveTo(0, i % 2 ? -3 : 3);
+        ctx.lineTo(2.5, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    } else {
+      // Cadre doré à rayons.
+      ctx.fillStyle = '#e8c05a';
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU;
+        const rr = i % 2 ? r + 5 : r + 9;
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3a2008';
+      ctx.lineWidth = 2;
+      ctx.stroke();
     }
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#3a2008';
-    ctx.lineWidth = 2;
-    ctx.stroke();
     // Miroir.
     const g = ctx.createRadialGradient(-6, -8, 2, 0, 0, r);
     g.addColorStop(0, '#6a5a8a');
@@ -2023,6 +2060,202 @@ export class WorldRenderer {
     ctx.restore();
     this.glow(ctx, t.x, t.y - 18, 34, 'rgba(255,150,60,0.3)');
   }
+  /** Bouton mural : écusson de pierre, bouton rouge qui s'enfonce une fois frappé. */
+  private drawGateButton(ctx: CanvasRenderingContext2D, b: GateButton, pal: Palette): void {
+    const f = b.flash > 0 ? b.flash / 0.3 : 0;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    if (!b.pressed) this.glow(ctx, 0, 0, 34 + Math.sin(this.time * 5) * 4, 'rgba(255,90,60,0.35)');
+    ctx.fillStyle = '#6e6a66';
+    ctx.strokeStyle = '#2a2622';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + Math.PI / 8;
+      ctx.lineTo(Math.cos(a) * 18, Math.sin(a) * 18);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    const r = b.pressed ? 8 : 11;
+    const g = ctx.createRadialGradient(-3, -3, 1, 0, 0, r);
+    g.addColorStop(0, b.pressed ? '#8a6a5a' : '#ff9a7a');
+    g.addColorStop(1, b.pressed ? '#4a2a22' : pal.red);
+    ctx.fillStyle = f > 0 ? '#ffffff' : g;
+    ctx.beginPath();
+    ctx.arc(0, b.pressed ? 1 : 0, r, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#1a0d05';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Herse dans le mur : alcôve sombre, barreaux de fer qui remontent. */
+  private drawSideGate(ctx: CanvasRenderingContext2D, g: SideGate): void {
+    const d = g.side === 'left' ? 1 : -1;
+    const H = 44;
+    const W = 40;
+    const x0 = g.x;
+    ctx.save();
+    // Alcôve.
+    ctx.fillStyle = '#0c0806';
+    ctx.beginPath();
+    ctx.moveTo(x0, g.y + H);
+    ctx.lineTo(x0 + d * W * 0.6, g.y + H);
+    ctx.quadraticCurveTo(x0 + d * W, g.y + H, x0 + d * W, g.y + H - 10);
+    ctx.lineTo(x0 + d * W, g.y - H + 10);
+    ctx.quadraticCurveTo(x0 + d * W, g.y - H, x0 + d * W * 0.6, g.y - H);
+    ctx.lineTo(x0, g.y - H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#8a8278';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.restore();
+    this.drawGateBars(ctx, g);
+  }
+
+  /** Barreaux de la herse (dessinés aussi par-dessus le geôlier enfermé). */
+  private drawGateBars(ctx: CanvasRenderingContext2D, g: SideGate): void {
+    if (g.open >= 1) return;
+    const d = g.side === 'left' ? 1 : -1;
+    const H = 44;
+    const W = 40;
+    const lift = g.open * H * 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(Math.min(g.x, g.x + d * W) - 2, g.y - H, W + 4, H * 2);
+    ctx.clip();
+    ctx.translate(0, -lift);
+    ctx.strokeStyle = '#4a4e56';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 5; k++) {
+      const y = g.y - H + 8 + k * 19;
+      ctx.beginPath();
+      ctx.moveTo(g.x, y);
+      ctx.lineTo(g.x + d * W, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#9aa0aa';
+    for (let k = 0; k < 3; k++) {
+      const x = g.x + d * (9 + k * 12);
+      ctx.beginPath();
+      ctx.moveTo(x, g.y - H);
+      ctx.lineTo(x, g.y + H - 2);
+      ctx.stroke();
+      ctx.fillStyle = '#9aa0aa';
+      ctx.beginPath();
+      ctx.moveTo(x - 3, g.y + H - 4);
+      ctx.lineTo(x, g.y + H + 3);
+      ctx.lineTo(x + 3, g.y + H - 4);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Geôlier : brute en cuir, trousseau au cou ; dans l'ombre de sa herse tant qu'il est enfermé. */
+  private drawRoamer(ctx: CanvasRenderingContext2D, r: Roamer, s: GameSession, pal: Palette): void {
+    if (!r.released) {
+      // Deux yeux qui luisent derrière les barreaux.
+      const blink = Math.sin(this.time * 1.3 + r.x) > 0.95 ? 0.2 : 1;
+      ctx.fillStyle = `rgba(255,70,40,${0.9 * blink})`;
+      ctx.beginPath();
+      ctx.arc(r.x - 5, r.y - 6, 2.6, 0, TAU);
+      ctx.arc(r.x + 5, r.y - 6, 2.6, 0, TAU);
+      ctx.fill();
+      this.glow(ctx, r.x, r.y - 6, 16, 'rgba(255,60,30,0.25)');
+      const gate = s.runtime.entities.find((e): e is SideGate => e instanceof SideGate && e.id === r.gateId);
+      if (gate) this.drawGateBars(ctx, gate);
+      return;
+    }
+    this.drawEnemy(ctx, r, () => {
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      if (r.hurt > 0) ctx.translate((Math.random() - 0.5) * 4, 0);
+      const skin = r.flash > 0 ? '#ffffff' : '#c8906a';
+      // Corps trapu, tablier de cuir.
+      ctx.fillStyle = r.flash > 0 ? '#ffffff' : '#5a3a22';
+      ctx.strokeStyle = '#1a0d05';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 21, 17, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      // Bras.
+      ctx.fillStyle = skin;
+      for (const sx of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(sx * 21, 4 + Math.sin(this.time * 8 + sx) * 3, 6, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Tête rasée, cagoule noire.
+      ctx.fillStyle = '#1e1a1a';
+      ctx.beginPath();
+      ctx.arc(0, -14, 11, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffdd88';
+      ctx.fillRect(r.dir * 2 - 6, -16, 4, 2.5);
+      ctx.fillRect(r.dir * 2 + 2, -16, 4, 2.5);
+      // Chaîne et clé au cou.
+      if (r.keyItem) {
+        ctx.strokeStyle = '#c8ced8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, -4);
+        ctx.quadraticCurveTo(0, 6, 8, -4);
+        ctx.stroke();
+        ctx.translate(0, 6);
+        ctx.rotate(Math.PI / 2 + Math.sin(this.time * 6) * 0.3);
+        this.keyShape(ctx, 0.7);
+      }
+      ctx.restore();
+    });
+    void pal;
+  }
+
+  /** Silhouette de clé dorée, l'anneau à l'origine, la tige vers +x. */
+  private keyShape(ctx: CanvasRenderingContext2D, k: number): void {
+    ctx.save();
+    ctx.scale(k, k);
+    ctx.fillStyle = '#ffd45c';
+    ctx.strokeStyle = '#5a3a08';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, TAU);
+    ctx.moveTo(4, 0);
+    ctx.arc(0, 0, 3, 0, TAU, true);
+    ctx.fill('evenodd');
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.rect(6, -2, 16, 4);
+    ctx.rect(16, 2, 3, 5);
+    ctx.rect(20, 2, 2, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Clé lâchée : elle flotte et scintille en attendant le boulet. */
+  private drawKey(ctx: CanvasRenderingContext2D, k: KeyPickup): void {
+    const bob = Math.sin(this.time * 4) * 4;
+    this.glow(ctx, k.x, k.y + bob, 40 + Math.sin(this.time * 6) * 6, 'rgba(255,212,92,0.55)');
+    ctx.save();
+    ctx.translate(k.x - 14, k.y + bob);
+    ctx.rotate(-0.4);
+    this.keyShape(ctx, 1.3);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,220,0.9)';
+    for (let i = 0; i < 3; i++) {
+      const a = this.time * 2 + (i * TAU) / 3;
+      ctx.beginPath();
+      ctx.arc(k.x + Math.cos(a) * 22, k.y + bob + Math.sin(a) * 14, 1.8, 0, TAU);
+      ctx.fill();
+    }
+  }
+
   /** Garde en armure : heaume, plastron et hallebarde ; ses points de vie en écus. */
   private drawGuard(ctx: CanvasRenderingContext2D, g: Guard, pal: Palette): void {
     ctx.save();
@@ -2288,8 +2521,8 @@ export class WorldRenderer {
     ctx.beginPath();
     ctx.roundRect(q.x0, q.y0, w, h, 16);
     const g = ctx.createLinearGradient(0, q.y0, 0, q.y1);
-    g.addColorStop(0, '#e8c27a');
-    g.addColorStop(1, '#a8743a');
+    g.addColorStop(0, this.castle ? '#6a4a2a' : '#e8c27a');
+    g.addColorStop(1, this.castle ? '#2e1e10' : '#a8743a');
     ctx.fillStyle = g;
     ctx.fill();
     ctx.clip();
@@ -2307,16 +2540,29 @@ export class WorldRenderer {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    // Grains clairs.
-    ctx.fillStyle = 'rgba(255,240,200,0.55)';
     const r = rng(Math.round(q.x0 * 13 + q.y0));
+    if (this.castle) {
+      // Bulles de boue qui gonflent et crèvent.
+      for (let i = 0; i < 6; i++) {
+        const bx = q.x0 + 12 + r() * (w - 24);
+        const by = q.y0 + 10 + r() * (h - 20);
+        const p = (this.time * 0.6 + r()) % 1;
+        ctx.strokeStyle = `rgba(160,120,80,${0.8 * (1 - p)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(bx, by, 2 + p * 6, Math.PI, 0);
+        ctx.stroke();
+      }
+    }
+    // Grains clairs.
+    ctx.fillStyle = this.castle ? 'rgba(150,110,70,0.5)' : 'rgba(255,240,200,0.55)';
     for (let i = 0; i < w * h * 0.004; i++) {
       const gx = q.x0 + r() * w;
       const gy = q.y0 + ((r() * h + this.time * 6) % h);
       ctx.fillRect(gx, gy, 1.6, 1.6);
     }
     ctx.restore();
-    ctx.strokeStyle = pal.gold;
+    ctx.strokeStyle = this.castle ? '#7a5a3a' : pal.gold;
     ctx.globalAlpha = 0.55;
     ctx.lineWidth = 2;
     ctx.setLineDash([3, 6]);
@@ -2333,19 +2579,21 @@ export class WorldRenderer {
     const speed = active ? 9 : v.rest > 0 ? 1.5 : 3.5;
     ctx.save();
     ctx.translate(v.x, v.y);
-    ctx.fillStyle = 'rgba(60,35,10,0.45)';
+    const magic = this.castle;
+    if (magic) this.glow(ctx, 0, 0, v.r + 34, 'rgba(150,110,255,0.35)');
+    ctx.fillStyle = magic ? 'rgba(30,20,60,0.5)' : 'rgba(60,35,10,0.45)';
     ctx.beginPath();
     ctx.arc(0, 0, v.r + 6, 0, TAU);
     ctx.fill();
     const g = ctx.createRadialGradient(0, 0, 2, 0, 0, v.r + 4);
-    g.addColorStop(0, '#5a3814');
-    g.addColorStop(1, '#e0b46a');
+    g.addColorStop(0, magic ? '#1a1040' : '#5a3814');
+    g.addColorStop(1, magic ? '#8a7aff' : '#e0b46a');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, v.r + 2, 0, TAU);
     ctx.fill();
     ctx.rotate(-this.time * speed);
-    ctx.strokeStyle = 'rgba(255,236,180,0.8)';
+    ctx.strokeStyle = magic ? 'rgba(220,210,255,0.85)' : 'rgba(255,236,180,0.8)';
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     for (let arm = 0; arm < 3; arm++) {
@@ -2358,6 +2606,15 @@ export class WorldRenderer {
       }
       ctx.stroke();
     }
+    if (magic) {
+      // Étincelles arrachées par la tornade.
+      ctx.fillStyle = 'rgba(230,220,255,0.9)';
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + this.time * 1.7;
+        const rr = v.r + 6 + Math.sin(this.time * 3 + i) * 6;
+        ctx.fillRect(Math.cos(a) * rr - 1, Math.sin(a) * rr - 1, 2.4, 2.4);
+      }
+    }
     ctx.restore();
     if (active) this.drawVortexAim(ctx, v, s.spinning!.aim);
     // Bec (direction de départ de la flèche), gravé dans l'anneau.
@@ -2365,7 +2622,7 @@ export class WorldRenderer {
     ctx.translate(v.x, v.y);
     ctx.rotate(v.out);
     ctx.globalAlpha = active ? 0.35 : 1;
-    ctx.fillStyle = pal.gold;
+    ctx.fillStyle = magic ? '#c8b8ff' : pal.gold;
     ctx.beginPath();
     ctx.moveTo(v.r + 10, 0);
     ctx.lineTo(v.r - 2, -8);
@@ -2373,7 +2630,7 @@ export class WorldRenderer {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-    ctx.strokeStyle = active ? '#fff6c8' : pal.gold;
+    ctx.strokeStyle = active ? '#fff6c8' : magic ? '#a898ff' : pal.gold;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(v.x, v.y, v.r + 4, 0, TAU);

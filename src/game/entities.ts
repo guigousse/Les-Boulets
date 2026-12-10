@@ -50,7 +50,8 @@ export type SfxName =
   | 'armor'
   | 'sword'
   | 'bolt'
-  | 'burn';
+  | 'burn'
+  | 'key';
 
 export interface Hooks {
   score(base: number, x: number, y: number, opts?: HitOptions): void;
@@ -91,6 +92,8 @@ export interface Hooks {
   enemyDamage(): number;
   /** Projette le boulet (coup d'épée, carreau d'arbalète). */
   pushBall(vx: number, vy: number): void;
+  /** Un bouton mural lève la herse `id` (et libère ce qu'elle retient). */
+  openGate(id: string): void;
 }
 
 /** Rayon du disque d'un miroir d'obsidienne. */
@@ -1020,6 +1023,151 @@ export class Crossbowman extends Enemy {
   }
 }
 
+/** Bouton mural : un coup ouvre la herse latérale qui porte son id. */
+export class GateButton extends Entity {
+  readonly kind = 'gateButton';
+  pressed = false;
+  constructor(room: number, x: number, y: number, public id: string) {
+    super(room, x, y);
+    this.own(circle(x, y, 15, { restitution: 0.5, kick: 320, kickThreshold: 40 }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.3;
+    if (this.pressed) return;
+    this.pressed = true;
+    h.openGate(this.id);
+    h.sfx('lever', 1);
+    h.score(300, this.x, this.y - 26);
+    h.fx('spark', this.x, this.y, 10);
+  }
+}
+
+/** Herse dans le mur latéral : elle se lève quand son bouton est frappé. */
+export class SideGate extends Entity {
+  readonly kind = 'sideGate';
+  /** 0 = baissée, 1 = levée. */
+  open = 0;
+  opening = false;
+  constructor(room: number, public id: string, public side: 'left' | 'right', y: number) {
+    super(room, side === 'left' ? 20 : 380, y);
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    if (this.opening) this.open = Math.min(1, this.open + dt * 1.4);
+  }
+}
+
+/** Clé tombée du cou d'un geôlier : le boulet la ramasse, la porte s'ouvre. */
+export class KeyPickup extends Entity {
+  readonly kind = 'keyPickup';
+  readonly sensor: CircleCollider;
+  /** Temps depuis la chute (animation). */
+  shown = false;
+  constructor(room: number, x: number, y: number, public id: string) {
+    super(room, x, y);
+    this.sensor = this.own(circle(x, y, 18, { sensor: true }));
+    this.alive = false;
+    this.sensor.active = false;
+  }
+  drop(x: number, y: number): void {
+    this.x = this.sensor.x = x;
+    this.y = this.sensor.y = y;
+    this.alive = true;
+    this.sensor.active = true;
+    this.shown = true;
+    this.t = 0;
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.kill();
+    h.sfx('key', 1);
+    h.fx('gold', this.x, this.y, 18);
+    h.popup('CLÉ !', this.x, this.y - 30, '#ffd45c');
+    h.score(800, this.x, this.y - 50, { comboGain: 2 });
+    h.targetHit(this.id);
+  }
+}
+
+/**
+ * Geôlier : enfermé derrière une herse latérale, il sort quand on frappe le
+ * bouton, puis arpente la salle en long et en large. Il porte une clé au cou :
+ * renversé, il la lâche.
+ */
+export class Roamer extends Enemy {
+  readonly kind = 'roamer';
+  protected readonly bounty = 2500;
+  released: boolean;
+  vx: number;
+  vy: number;
+  dir = 1;
+  /** Clé lâchée à sa chute. */
+  keyItem: KeyPickup | null = null;
+  /** Entrée en scène : il quitte la herse avant de rôder. */
+  private entering = 0;
+  constructor(
+    room: number,
+    x: number,
+    y: number,
+    id: string,
+    hp: number,
+    public speed: number,
+    public zone: { x0: number; y0: number; x1: number; y1: number },
+    /** Herse qui le retient (null : libre dès le départ). */
+    public gateId: string | null,
+  ) {
+    const caged = gateId !== null;
+    super(room, x, y, id, hp, 22, 420);
+    this.released = !caged;
+    if (caged) this.body.active = false;
+    const a = Math.random() * Math.PI * 2;
+    this.vx = Math.cos(a) * speed;
+    this.vy = Math.sin(a) * speed;
+  }
+  release(): void {
+    if (this.released || !this.alive) return;
+    this.released = true;
+    this.body.active = true;
+    this.entering = 0.9;
+    // Il sort en biais, puis rebondit d'un bord à l'autre de sa zone.
+    const cx = (this.zone.x0 + this.zone.x1) / 2;
+    const a = (0.45 + Math.random() * 0.35) * (Math.random() < 0.5 ? -1 : 1);
+    this.vx = Math.sign(cx - this.x) * Math.cos(a) * this.speed;
+    this.vy = Math.sin(a) * this.speed;
+  }
+  override update(dt: number, h: Hooks): void {
+    if (!this.released) {
+      this.t += dt;
+      return;
+    }
+    super.update(dt, h);
+    if (this.entering > 0) this.entering -= dt;
+    if (this.entering <= 0) {
+      // Petits changements de cap : il ne suit jamais deux fois le même chemin.
+      const turn = (Math.random() - 0.5) * dt * 2.2;
+      const c = Math.cos(turn);
+      const sn = Math.sin(turn);
+      [this.vx, this.vy] = [this.vx * c - this.vy * sn, this.vx * sn + this.vy * c];
+      const z = this.zone;
+      if (this.x < z.x0 && this.vx < 0) this.vx = -this.vx;
+      if (this.x > z.x1 && this.vx > 0) this.vx = -this.vx;
+      if (this.y < z.y0 && this.vy < 0) this.vy = -this.vy;
+      if (this.y > z.y1 && this.vy > 0) this.vy = -this.vy;
+    }
+    if (Math.abs(this.vx) > 1) this.dir = this.vx > 0 ? 1 : -1;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.body.x = this.x;
+    this.body.y = this.y;
+    this.body.vx = this.vx;
+    this.body.vy = this.vy;
+  }
+  override kill(): void {
+    super.kill();
+    if (this.keyItem && !this.keyItem.shown) this.keyItem.drop(this.x, Math.min(this.y, 470 + this.keyRoomY));
+  }
+  /** Origine verticale de la salle (pour garder la clé à portée). */
+  keyRoomY = 0;
+}
+
 /** Souffle du dragon : cycle, attente, durée et portée. */
 export const BREATH_CYCLE = 5;
 export const BREATH_WINDUP = 0.8;
@@ -1087,6 +1235,10 @@ export class DragonBoss extends BossEntity {
 }
 
 export type AnyEntity =
+  | GateButton
+  | SideGate
+  | KeyPickup
+  | Roamer
   | Guard
   | Swordsman
   | Crossbowman

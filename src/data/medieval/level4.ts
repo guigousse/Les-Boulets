@@ -6,8 +6,9 @@ import type { LevelDef } from '../types';
  * boulet (une ligne de mire rouge le trahit) puis tirent un carreau qui le
  * dévie violemment. Fragiles : deux coups suffisent… s'il on les atteint.
  *
- *   1   Le Chemin de Garde    deux arbalétriers
- *   2   Les Meurtrières       un arbalétrier, un soldat et un chevalier
+ *   1   Le Chemin de Garde    deux arbalétriers, une tornade magique pour monter
+ *   2   Les Meurtrières       un arbalétrier, un chevalier, et le geôlier
+ *                             libéré par le bouton (sa clé ouvre la sortie)
  *   3A  La Tour Noire basse ┐
  *   3B  La Tour Noire haute ┘ ascension : arbalétrier et soldat
  *   4   La Salle du Trône     le seigneur du donjon et sa garde → portail
@@ -34,8 +35,10 @@ export function medieval4(): LevelDef {
               { type: 'crossbow', id: 'arbalete-1a', x: 90, y: 90, period: 4, hp: 2 },
               { type: 'crossbow', id: 'arbalete-1b', x: 310, y: 90, period: 4.6, hp: 2 },
               { type: 'cage', bouletId: 'b1', x: 200, y: 90, hp: 2 },
-              { type: 'bumper', x: 130, y: 260, r: 18 },
-              { type: 'bumper', x: 270, y: 260, r: 18 },
+              { type: 'bumper', x: 110, y: 260, r: 18 },
+              { type: 'bumper', x: 290, y: 260, r: 18 },
+              // Tornade magique : elle avale le boulet et le relance vers les créneaux.
+              { type: 'vortex', x: 200, y: 360, out: -90, power: 1250 },
               { type: 'hint', x: 200, y: 460, text: 'Abats les arbalétriers', icon: 'bow' },
             ],
           },
@@ -47,7 +50,7 @@ export function medieval4(): LevelDef {
         kind: 'puzzle',
         ambience: 'dungeon',
         checkpoint: true,
-        puzzles: [{ id: 'p-meurtrieres', kind: 'all', targets: ['arbalete-2', 'geolier', 'chevalier-noir'] }],
+        puzzles: [{ id: 'p-meurtrieres', kind: 'all', targets: ['arbalete-2', 'cle-cachot', 'chevalier-noir'] }],
         rooms: [
           {
             id: '2',
@@ -56,12 +59,15 @@ export function medieval4(): LevelDef {
             spawn: { x: 200, y: 330 },
             elements: [
               { type: 'crossbow', id: 'arbalete-2', x: 320, y: 80, period: 4, hp: 2 },
-              { type: 'guard', id: 'geolier', x: 200, y: 160, dx: 100, period: 5, hp: 4 },
+              // Le geôlier sort du cachot quand on frappe le bouton ; sa clé ouvre l'escalier.
+              { type: 'sideGate', id: 'cachot', side: 'left', y: 200 },
+              { type: 'gateButton', id: 'cachot', x: 300, y: 200 },
+              { type: 'roamer', id: 'geolier', x: 60, y: 100, w: 280, h: 220, hp: 6, speed: 150, gate: 'cachot', key: 'cle-cachot' },
               { type: 'swordsman', id: 'chevalier-noir', x: 200, y: 280, dx: 90, hp: 6 },
               { type: 'cage', bouletId: 'b2', x: 70, y: 90, hp: 2 },
               { type: 'bumper', x: 90, y: 370, r: 16 },
               { type: 'bumper', x: 310, y: 370, r: 16 },
-              { type: 'hint', x: 200, y: 470, text: 'Trois gardiens', icon: 'guard' },
+              { type: 'hint', x: 200, y: 470, text: 'Le geôlier a la clé', icon: 'key' },
             ],
           },
         ],

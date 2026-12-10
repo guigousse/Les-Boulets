@@ -8,7 +8,7 @@ import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
-import { Cage, Coin, Crossbowman, Enemy, Guard, Jammer, Mirror, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex } from './entities';
+import { Cage, Coin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -348,6 +348,17 @@ export class GameSession {
       isHot: () => this.isHot(),
       heatBall: () => this.heatBall(),
       enemyDamage: () => (this.knightPower === 'breaker' ? 2 : 1) * this.run.multiplier * (this.isHot() ? 2 : 1),
+      openGate: (id) => {
+        for (const e of this.runtime.entities) {
+          if (e instanceof SideGate && e.id === id && !e.opening) {
+            e.opening = true;
+            this.sink.sfx('gate', 1);
+            this.shake = Math.min(14, this.shake + 4);
+            this.popup('LA HERSE SE LÈVE !', e.side === 'left' ? 90 : 310, e.y - 40, '#ffd45c');
+          }
+          if (e instanceof Roamer && e.gateId === id) e.release();
+        }
+      },
       pushBall: (vx, vy) => {
         const b = this.ball;
         if (b.frozen) return;
@@ -404,8 +415,8 @@ export class GameSession {
       if (!p.owns(id)) continue;
       const ev = p.hit(id);
       const target = this.runtime.entities.find(
-        (e): e is Target | SunGlyph | Guard | Swordsman | Crossbowman =>
-          (e instanceof Target || e instanceof SunGlyph || e instanceof Enemy) && e.id === id,
+        (e): e is Target | SunGlyph | Guard | Swordsman | Crossbowman | Roamer | KeyPickup =>
+          (e instanceof Target || e instanceof SunGlyph || e instanceof Enemy || e instanceof KeyPickup) && e.id === id,
       );
       const x = target?.x ?? 200;
       const y = target?.y ?? 0;

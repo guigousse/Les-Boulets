@@ -683,6 +683,16 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
       g.closePath();
       g.fill();
       break;
+    case 'key':
+      g.arc(-4, 0, 4, 0, TAU);
+      g.moveTo(0, 0);
+      g.lineTo(9, 0);
+      g.moveTo(6, 0);
+      g.lineTo(6, 4);
+      g.moveTo(9, 0);
+      g.lineTo(9, 3);
+      g.stroke();
+      break;
     case 'bow':
       g.arc(-4, 0, 9, -1.2, 1.2);
       g.moveTo(-0.5, -8.4);

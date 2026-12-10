@@ -28,9 +28,11 @@ function validate(def: LevelDef): void {
   puzzles.add(BOSS_DEFEATED);
   const targets = new Set(
     elements(def).flatMap((e) =>
-      e.type === 'target' || e.type === 'sunGlyph' || e.type === 'guard' || e.type === 'swordsman' || e.type === 'crossbow'
-        ? [e.id]
-        : [],
+      e.type === 'roamer'
+        ? [e.id, ...(e.key ? [e.key] : [])]
+        : e.type === 'target' || e.type === 'sunGlyph' || e.type === 'guard' || e.type === 'swordsman' || e.type === 'crossbow'
+          ? [e.id]
+          : [],
     ),
   );
   for (const s of def.sections) {
@@ -71,6 +73,11 @@ function validate(def: LevelDef): void {
     // Aiguillages et leviers vont par paires.
     const levers = new Set(els.flatMap((e) => (e.type === 'lever' ? [e.id] : [])));
     for (const e of els) if (e.type === 'diverter') expect(levers, `aiguillage ${e.id}`).toContain(e.id);
+    // Herses : chacune a son bouton, et le geôlier qu'elle retient existe.
+    const gates = new Set(els.flatMap((e) => (e.type === 'sideGate' ? [e.id] : [])));
+    const buttons = new Set(els.flatMap((e) => (e.type === 'gateButton' ? [e.id] : [])));
+    for (const g of gates) expect(buttons, `bouton de la herse ${g}`).toContain(g);
+    for (const e of els) if (e.type === 'roamer' && e.gate) expect(gates, `herse du geôlier ${e.id}`).toContain(e.gate);
     // Un brasero ne s'allume qu'au feu : une source de feu dans la section (forge ou dragon).
     if (els.some((e) => e.type === 'target' && e.variant === 'brazier'))
       expect(els.some((e) => e.type === 'forge' || (e.type === 'boss' && e.boss.id === 'dragon')), `feu (${sec.id})`).toBe(true);
@@ -253,6 +260,12 @@ describe('Ère 3 — Citadelle Médiévale', () => {
     expect(has(defs[0]!, 'forge') || has(defs[0]!, 'swordsman') || has(defs[0]!, 'crossbow')).toBe(false);
     expect(has(defs[1]!, 'swordsman') || has(defs[1]!, 'crossbow')).toBe(false);
     expect(has(defs[2]!, 'crossbow')).toBe(false);
+    // Le geôlier à clé, libéré par un bouton, dès le premier niveau.
+    expect(has(defs[0]!, 'roamer') && has(defs[0]!, 'gateButton') && has(defs[0]!, 'sideGate')).toBe(true);
+    // Les mécaniques des ères passées reviennent : boue, portails magiques, tornades.
+    expect(defs.some((d) => has(d, 'quicksand'))).toBe(true);
+    expect(defs.some((d) => has(d, 'mirror'))).toBe(true);
+    expect(defs.some((d) => has(d, 'vortex'))).toBe(true);
     const boss = elements(defs[4]!).find((e) => e.type === 'boss');
     expect(boss?.type === 'boss' && boss.boss.rewardKnight).toBe('aimant');
     expect(KNIGHTS.find((k) => k.id === 'aimant')?.fromBoss).toBe('medieval-5');
@@ -261,7 +274,9 @@ describe('Ère 3 — Citadelle Médiévale', () => {
   test('aucun ennemi dans une énigme chronométrée (un ennemi renversé ne revient pas)', () => {
     for (const def of defs) {
       const once = new Set(
-        elements(def).flatMap((e) => (e.type === 'guard' || e.type === 'swordsman' || e.type === 'crossbow' ? [e.id] : [])),
+        elements(def).flatMap((e) =>
+          e.type === 'guard' || e.type === 'swordsman' || e.type === 'crossbow' ? [e.id] : e.type === 'roamer' ? [e.id, e.key ?? ''] : [],
+        ),
       );
       for (const s of def.sections)
         for (const p of s.puzzles ?? []) if (p.kind === 'timed') for (const t of p.targets) expect(once.has(t), `${p.id} → ${t}`).toBe(false);
