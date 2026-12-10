@@ -15,7 +15,7 @@ export interface HudLayout {
   nudge: { x: number; y: number; r: number };
   /** Bouton RELANCER (à la place de la secousse) quand le canon attend. */
   launch: { x: number; y: number; w: number; h: number } | null;
-  /** Boutons des boosts emportés (colonne de droite). */
+  /** Bouton du canon emporté (en bas à droite), tant qu'il n'a pas tiré. */
   boosts: { id: BoostId; x: number; y: number; r: number }[];
 }
 
@@ -35,7 +35,7 @@ export function hudLayout(w: number, h: number, insets: Insets, launching = fals
     pause: { x: w - 26, y: insets.top + 122, r: 18 },
     nudge: { x: w / 2, y: h - insets.bottom - 40, r: 30 },
     launch: launching ? { x: w / 2, y: h - insets.bottom - 40, w: Math.min(220, w * 0.56), h: 56 } : null,
-    boosts: boosts.map((id, i) => ({ id, x: w - 26, y: insets.top + 172 + i * 48, r: 19 })),
+    boosts: launching ? [] : boosts.map((id, i) => ({ id, x: w - 64 - i * 64, y: h - insets.bottom - 40, r: 25 })),
   };
 }
 
@@ -98,15 +98,6 @@ export function drawHud(
   const top = insets.top + 6;
   const L = hudLayout(w, h, insets, s.awaitingLaunch, boosts.map((b) => b.id));
 
-  // Sablier du temps : voile bleuté sur les bords.
-  if (s.slowTime > 0) {
-    const a = Math.min(1, s.slowTime / 1.5) * 0.35;
-    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
-    g.addColorStop(0, 'rgba(120,200,255,0)');
-    g.addColorStop(1, `rgba(120,200,255,${a})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-  }
   const barH = top + 78;
 
   // Bandeau de pierre sombre + frise dorée.
@@ -157,7 +148,7 @@ export function drawHud(
     const pulse = 1 + s.coinPulse * 1.2;
     drawCoinIcon(ctx, cx, cy, 8 * pulse);
     ctx.textAlign = 'left';
-    outlined(ctx, `${s.run.coins}/${s.coinTotal}`, cx + 12, cy + 1, 15, s.run.coins >= s.coinTotal && s.coinTotal > 0 ? '#7dff8a' : GOLD);
+    outlined(ctx, `${s.run.coins}`, cx + 12, cy + 1, 15, GOLD);
   }
 
   // Médaillon solaire : multiplicateur + timer de combo.
@@ -503,49 +494,6 @@ export function drawBoostIcon(ctx: CanvasRenderingContext2D, id: BoostId, x: num
       drawCoinIcon(ctx, 0, 9, 3.5);
       break;
     }
-    case 'slowmo': {
-      ctx.fillStyle = '#6a4a24';
-      ctx.fillRect(-7, -10, 14, 2.5);
-      ctx.fillRect(-7, 7.5, 14, 2.5);
-      ctx.strokeStyle = '#a6f0ff';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(-5, -8);
-      ctx.lineTo(5, -8);
-      ctx.lineTo(-5, 8);
-      ctx.lineTo(5, 8);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.fillStyle = '#ffd45c';
-      ctx.beginPath();
-      ctx.moveTo(-3, 7.5);
-      ctx.lineTo(3, 7.5);
-      ctx.lineTo(0, 3);
-      ctx.closePath();
-      ctx.fill();
-      break;
-    }
-    case 'freeCheckpoint': {
-      ctx.strokeStyle = '#7dff8a';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-5, 10);
-      ctx.lineTo(-5, -10);
-      ctx.stroke();
-      ctx.fillStyle = '#ffd45c';
-      ctx.beginPath();
-      ctx.moveTo(-4, -10);
-      ctx.lineTo(9, -6);
-      ctx.lineTo(-4, -1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#fff3d0';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(3, 5, 5, -0.5, Math.PI * 1.3);
-      ctx.stroke();
-      break;
-    }
   }
   ctx.restore();
 }
@@ -580,15 +528,9 @@ function drawBoostButton(
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  drawBoostIcon(ctx, v.id, p.x, p.y, 12);
-  if (!v.used) {
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = GOLD;
-    ctx.beginPath();
-    ctx.arc(p.x - p.r + 3, p.y + p.r - 3, 7.5, 0, TAU);
-    ctx.fill();
-    outlined(ctx, String(v.stock), p.x - p.r + 3, p.y + p.r - 2.5, 10, INK, GOLD);
-  }
+  drawBoostIcon(ctx, v.id, p.x, p.y - 4, 13);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  outlined(ctx, 'CANON', p.x, p.y + p.r * 0.55, 10, CREAM);
   ctx.restore();
 }

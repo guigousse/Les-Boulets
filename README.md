@@ -86,19 +86,19 @@ Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ai
 **Pièces et jarres** : chaque niveau contient entre 25 et 40 pièces (35 par niveau, 28 pour un boss), en rangées de 5 placées sur des trajectoires réellement parcourues par le boulet (relevées en simulation, `src/data/coin-layout.ts`) : une rangée par salle sur le chemin le plus fréquent, plus une rangée sur un chemin plus rare. Une **jarre** (vase en Égypte, panier chez les Aztèques) par niveau se brise au premier coup et libère 5 pièces (8 chez un boss).
 - Les pièces réapparaissent à chaque partie ; dans une même partie, une pièce prise ne revient pas après une reprise au checkpoint.
 - Tout ce qui est ramassé est **acquis**, même en cas d'échec (versé au porte-monnaie à la pause, en quittant, à la fin).
-- Record « pièces X / Y » par niveau ; la première fois qu'on les ramasse **toutes** en une partie : +25 pièces.
+- On ne compte pas le taux de pièces ramassées : seul le nombre compte (affiché en jeu et en fin de niveau).
 - Porte-monnaie et stocks de boosts en compteurs croissants (gagnées / dépensées, achetés / utilisés) : la fusion entre appareils garde le maximum de chacun.
 
-**Boutique** (bouton du porte-monnaie, ou « Boutique » en bas des menus et dans la fiche d'un niveau). Tous les boosts en stock sont emportés ; chacun s'utilise **une fois par niveau** au plus, avec les boutons ronds à droite de l'écran (touches 1 à 5 au clavier) :
+**Boutique** (tuile du menu principal ou porte-monnaie). Les boosts se **choisissent dans la fiche du niveau** (« Boosts à emporter », parmi ceux en stock ; le choix est retenu). Il n'y a plus de boutons de boosts en haut à droite.
 
 | Boost | Prix | Effet |
 |---|---|---|
-| Boulet de renfort | 60 | +1 boulet ; sur l'écran « Plus de boulets », continuer sur place |
-| Bouclier du Soleil | 100 | 30 s : une barrière de lumière ferme le trou, le boulet rebondit dessus |
-| Coup de canon | 70 | un canon saisit le boulet là où il est ; la flèche balaie le haut, **TIRER** l'envoie dans sa direction |
-| Aimant à pièces | 40 | 20 s : les pièces proches filent vers le boulet |
-| Sablier du temps | 80 | 10 s au ralenti |
-| Reprise gratuite | 60 | sur l'écran « Plus de boulets » : reprendre au checkpoint sans perdre de score |
+| Bouclier du Soleil | 100 | une barrière de lumière ferme le trou et **sauve le boulet une fois**, sans limite de temps ; retiré du stock quand il sert |
+| Aimant à pièces | 40 | actif **toute la partie** : les pièces proches filent vers le boulet ; retiré du stock au départ |
+| Coup de canon | 70 | un bouton **CANON** en bas à droite, à utiliser quand on veut : le canon saisit le boulet, la flèche balaie le haut, **TIRER** l'envoie dans sa direction ; retiré du stock quand il tire |
+| Boulet de renfort | 60 | proposé seulement sur l'écran « Plus de boulets » : continuer sur place (acheté sur le moment si le stock est vide et le porte-monnaie suffit) |
+
+Le Sablier du temps et la Reprise gratuite ont été retirés : le stock restant est remboursé en pièces au lancement.
 
 **Étoiles, primes et talents** (`src/data/rewards.ts`) : chaque niveau porte **5 étoiles** — le terminer, libérer **tous** ses boulets (cumulés entre les parties), battre son **score à battre** (`scoreGoal` dans `worlds.ts`, calibré par simulation), réussir un **Perfect**, réussir le mode **Chrono**. Le jeu complet en comptera 125 (5 ères × 5 niveaux × 5). Chaque exploit est payé **une fois** en pièces : niveau +20, tous les boulets +25, score +30, Perfect +40, Chrono +30, chaque boulet libéré pour la première fois +10, toute une ère libérée +100 (les exploits d'avant les primes sont payés au lancement). Les étoiles ouvrent des **talents permanents**, étalés sur les 125 étoiles :
 
@@ -120,7 +120,7 @@ Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ai
 
 **Menu** :
 - **Menu principal** : le boulet du joueur (avec son apparence), ses étoiles, ses boulets libérés et ses chevaliers ; un grand bouton **JOUER** (qui rappelle le prochain niveau) ; trois tuiles : **Boutique**, **Vestiaire** (apparence du boulet et chevalier compagnon, en onglets) et **Talents** ; porte-monnaie, aide « ? » et son en haut.
-- **Fiche d'un niveau** : ses boulets, ses 5 étoiles (objectif et prime de chacune), le mode (Classique / Chrono), l'équipement (compagnon et boosts en stock, qui ouvrent le Vestiaire ou la Boutique) et JOUER.
+- **Fiche d'un niveau** : ses boulets, ses 5 étoiles (objectif et prime de chacune), le mode (Classique / Chrono), le compagnon (ouvre le Vestiaire), les boosts à emporter (cochés ici ; un boost sans stock ouvre la Boutique) et JOUER.
 - **Les ères** : une carte illustrée par ère (scène peinte en SVG : temple et soleil aztèques, pyramides, citadelle, cité vapeur, ville néon). Une ère verrouillée est en gris et affiche ses conditions d'ouverture, cochées au fur et à mesure.
 - **Le menu d'une ère** : bandeau illustré, jauge des boulets secourus avec le seuil de l'ère suivante, état du boss, puis la liste des niveaux. Il se place de lui-même sur le prochain niveau à jouer ; après une partie, on y revient directement.
 

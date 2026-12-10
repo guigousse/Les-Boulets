@@ -3,7 +3,7 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { allLevels, findLevel } from '../data/worlds';
-import { coinPositions, levelCoinTotal, ALL_COINS_BONUS } from '../data/coins';
+import { coinPositions, levelCoinTotal } from '../data/coins';
 import { BOOSTS } from '../data/shop';
 import { ROOM_W } from '../data/geometry';
 import { Coin, Jar } from './entities';
@@ -146,7 +146,7 @@ describe('pièces', () => {
 });
 
 describe('porte-monnaie et boutique', () => {
-  test('les pièces sont encaissées, le bonus « toutes les pièces » n’est versé qu’une fois', () => {
+  test('les pièces sont encaissées (plus de bonus « toutes les pièces »)', () => {
     const p = new Progress(new MemoryStorage());
     expect(p.coins).toBe(0);
     p.addCoins(10);
@@ -154,8 +154,8 @@ describe('porte-monnaie et boutique', () => {
     expect(r).toEqual({ collected: 30, bonus: 0, newBest: true });
     expect(p.coins).toBe(30);
     r = p.bankCoins('aztec-1', 50, 50);
-    expect(r.bonus).toBe(ALL_COINS_BONUS);
-    expect(p.coins).toBe(80 + ALL_COINS_BONUS);
+    expect(r.bonus).toBe(0);
+    expect(p.coins).toBe(80);
     r = p.bankCoins('aztec-1', 50, 50);
     expect(r.bonus).toBe(0);
     expect(r.newBest).toBe(false);
@@ -184,48 +184,56 @@ describe('porte-monnaie et boutique', () => {
 });
 
 describe('boosts en jeu', () => {
-  test('chaque boost ne sert qu’une fois par niveau', () => {
-    const s = new GameSession(load('aztec-1'));
-    s.spawnTimer = 0;
-    s.ball.frozen = false;
-    expect(s.useBoost('magnet')).toBe(true);
-    expect(s.useBoost('magnet')).toBe(false);
-    expect(s.canUseBoost('freeCheckpoint')).toBe(false);
-  });
-
-  test('bouclier du soleil : le boulet rebondit au-dessus du trou au lieu d’être perdu', () => {
-    const s = new GameSession(load('aztec-1'));
-    s.useBoost('shield');
-    const b = s.ball;
+  const drop = (s: GameSession) => {
     const oy = s.runtime.rooms[0]!.originY;
     s.spawnTimer = 0;
-    b.frozen = false;
-    b.x = 200;
-    b.y = oy + 600;
-    b.vx = 0;
-    b.vy = 600;
+    s.ball.frozen = false;
+    s.ball.x = 200;
+    s.ball.y = oy + 600;
+    s.ball.vx = 0;
+    s.ball.vy = 600;
     let low = 0;
     for (let i = 0; i < 120; i++) {
       s.update(STEP, idle);
-      low = Math.max(low, b.y - oy);
+      low = Math.max(low, s.ball.y - oy);
     }
+    return low;
+  };
+
+  test('bouclier emporté : sauve le boulet une fois, sans limite de temps, puis est décompté', () => {
+    const spent: string[] = [];
+    const s = new GameSession(load('aztec-1'), undefined, { boosts: ['shield'], onBoostSpent: (id) => spent.push(id) });
+    // Longtemps après le départ, il est toujours là.
+    for (let i = 0; i < 120 * 60; i++) {
+      s.ball.frozen = true;
+      s.update(STEP, idle);
+    }
+    expect(s.run.time).toBeGreaterThan(55);
+    expect(s.shieldCharge).toBe(1);
+    expect(spent).toEqual([]);
+    expect(drop(s)).toBeLessThan(SHIELD_Y + 20);
     expect(s.run.drains).toBe(0);
-    expect(low).toBeLessThan(SHIELD_Y + 20);
+    expect(spent).toEqual(['shield']);
+    // La seconde chute n'est plus sauvée.
+    drop(s);
+    expect(s.run.drains).toBe(1);
     // Sans bouclier, il est perdu.
     const t = new GameSession(load('aztec-1'));
-    t.spawnTimer = 0;
-    t.ball.frozen = false;
-    t.ball.x = 200;
-    t.ball.y = oy + 600;
-    t.ball.vy = 600;
-    for (let i = 0; i < 120; i++) t.update(STEP, idle);
+    drop(t);
     expect(t.run.drains).toBe(1);
   });
 
-  test('coup de canon : la flèche balaie le haut et le tir part dans sa direction', () => {
-    const s = new GameSession(load('aztec-1'));
+  test('coup de canon emporté : bouton disponible tant qu’il n’a pas tiré, flèche et tir orienté', () => {
+    const none = new GameSession(load('aztec-1'));
+    for (let i = 0; i < 200; i++) none.update(STEP, idle);
+    expect(none.canUseBoost('cannon')).toBe(false);
+    const spent: string[] = [];
+    const s = new GameSession(load('aztec-1'), undefined, { boosts: ['cannon'], onBoostSpent: (id) => spent.push(id) });
     for (let i = 0; i < 200; i++) s.update(STEP, idle);
+    expect(s.cannonReady).toBe(true);
     expect(s.useBoost('cannon')).toBe(true);
+    expect(spent).toEqual(['cannon']);
+    expect(s.cannonReady).toBe(false);
     expect(s.awaitingLaunch).toBe(true);
     const aims: number[] = [];
     for (let i = 0; i < 400; i++) {
@@ -239,46 +247,62 @@ describe('boosts en jeu', () => {
     expect(s.launch()).toBe(true);
     expect(s.ball.vx).toBeCloseTo(Math.cos(aim) * AIM_CANNON_SPEED, 0);
     expect(s.ball.vy).toBeCloseTo(Math.sin(aim) * AIM_CANNON_SPEED, 0);
+    for (let i = 0; i < 200; i++) s.update(STEP, idle);
+    expect(s.canUseBoost('cannon')).toBe(false);
   });
 
-  test('aimant : les pièces proches filent vers le boulet', () => {
-    const s = new GameSession(load('aztec-1'));
-    const coin = s.runtime.entities.find((e): e is Coin => e instanceof Coin && s.runtime.rooms[e.room]!.sectionIndex === 0)!;
-    s.useBoost('magnet');
+  test('aimant emporté : actif toute la partie, décompté au départ', () => {
+    const spent: string[] = [];
+    const s = new GameSession(load('aztec-1'), undefined, { boosts: ['magnet'], onBoostSpent: (id) => spent.push(id) });
+    expect(spent).toEqual(['magnet']);
+    for (let i = 0; i < 120 * 90; i++) {
+      s.ball.frozen = true;
+      s.update(STEP, idle);
+    }
+    expect(s.run.time).toBeGreaterThan(85);
+    expect(s.magnetTime).toBeGreaterThan(1000);
+    const coin = s.runtime.entities.find((e): e is Coin => e instanceof Coin && e.alive)!;
     const b = s.ball;
-    s.spawnTimer = 0;
     b.frozen = true;
     b.x = coin.x + 90;
     b.y = coin.y;
-    // Boulet immobile : seul l'aimant rapproche la pièce.
-    (s as unknown as { fixedStep(dt: number, i: InputState): void }).fixedStep(STEP, idle);
+    const step = (s as unknown as { fixedStep(dt: number, i: InputState): void }).fixedStep.bind(s);
+    step(STEP, idle);
     const d0 = Math.hypot(coin.x - b.x, coin.y - b.y);
-    for (let i = 0; i < 20; i++) (s as unknown as { fixedStep(dt: number, i: InputState): void }).fixedStep(STEP, idle);
+    for (let i = 0; i < 20; i++) step(STEP, idle);
     expect(Math.hypot(coin.x - b.x, coin.y - b.y)).toBeLessThan(d0 - 20);
   });
 
-  test('ralenti : le jeu avance deux fois moins vite pendant le boost', () => {
+  test('boulet de renfort : seulement quand on a perdu tous ses boulets', () => {
     const s = new GameSession(load('aztec-1'));
-    s.useBoost('slowmo');
-    const t0 = s.run.time;
-    for (let i = 0; i < 60; i++) s.update(1 / 60, idle);
-    expect(s.run.time - t0).toBeCloseTo(0.5, 1);
-  });
-
-  test('défaite : boulet de renfort pour continuer sur place, ou reprise gratuite sans pénalité', () => {
-    const s = new GameSession(load('aztec-1'));
-    s.run.score = 1000;
+    expect(s.canUseBoost('extraBall')).toBe(false);
     s.status = 'dead';
     expect(s.canUseBoost('extraBall')).toBe(true);
     expect(s.useBoost('extraBall')).toBe(true);
     expect(s.status).toBe('playing');
     expect(s.run.balls).toBe(1);
     expect(s.awaitingLaunch).toBe(true);
-    const t = new GameSession(load('aztec-1'));
-    (t as unknown as { checkpoint: { run: { score: number } } }).checkpoint.run.score = 1000;
-    t.status = 'dead';
-    expect(t.useBoost('freeCheckpoint')).toBe(true);
-    expect(t.status).toBe('playing');
-    expect(t.run.score).toBe(1000);
+  });
+
+  test('choix des boosts : seulement ceux en stock ; ancien stock de sablier et reprise remboursé', () => {
+    const storage = new MemoryStorage();
+    const p = new Progress(storage);
+    p.toggleLoadout('shield');
+    expect(p.loadout()).toEqual([]);
+    p.addCoins(200);
+    p.buy('shield');
+    p.buy('magnet');
+    p.toggleLoadout('magnet');
+    p.toggleLoadout('extraBall');
+    expect(p.loadout().sort()).toEqual(['magnet', 'shield']);
+    p.toggleLoadout('shield');
+    expect(p.loadout()).toEqual(['magnet']);
+    p.useBoost('magnet');
+    expect(p.loadout()).toEqual([]);
+    // Sauvegarde d'avant : 2 sabliers (80) et 1 reprise gratuite (60) en stock.
+    const old = { ...p.data, coinsEarned: 0, coinsSpent: 0, boostsBought: { slowmo: 3, freeCheckpoint: 1 }, boostsUsed: { slowmo: 1 } };
+    storage.setItem('les-boulets-save-v1', JSON.stringify(old));
+    const q = new Progress(storage);
+    expect(q.coins).toBe(2 * 80 + 60);
   });
 });

@@ -17,7 +17,6 @@ import type { StarKind } from '../data/rewards';
 import { drawBoostIcon, formatTime } from '../render/hud';
 import { BOOSTS } from '../data/shop';
 import type { BoostId } from '../data/shop';
-import { levelCoinTotal } from '../data/coins';
 import type { CoinReport } from '../game/progress';
 
 const iconCache = new Map<string, string>();
@@ -40,6 +39,8 @@ function boostIcon(id: BoostId, size = 40): string {
 /** Une boost proposé sur l'écran de défaite. */
 export interface BoostOffer {
   count: number;
+  /** Prix si le stock est vide (achat immédiat). */
+  price?: number;
   use: () => void;
 }
 
@@ -536,7 +537,7 @@ export class Screens {
         item.innerHTML = `
           <img src="${boostIcon(b.id, 44)}" alt="">
           <div class="si-text"><b>${b.name}</b><p>${b.description}</p>
-          <span class="stock ${n ? 'some' : ''}">En stock : ${n}</span>${b.inGame ? '' : ' <span class="stock">· proposé quand on a perdu tous ses boulets</span>'}</div>`;
+          <span class="stock ${n ? 'some' : ''}">En stock : ${n}</span>${b.loadout ? ' <span class="stock">· à choisir avant le niveau</span>' : ' <span class="stock">· proposé quand on a perdu tous ses boulets</span>'}</div>`;
         const buy = button(`<i class="coin"></i>${price}`, `buy ${can ? 'primary' : 'locked'}`, () => {
           if (!this.progress.buy(b.id)) {
             buy.classList.add('shake');
@@ -618,7 +619,7 @@ export class Screens {
       <ul class="goals">${STAR_KINDS.map(
         (k) => `<li class="${st[k] ? 'on' : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${st[k] ? '✓' : `<i class="coin"></i>${PRIZE[k]}`}</em></li>`,
       ).join('')}</ul>
-      <p class="sheet-line">${rec?.bestTime != null ? `⏱ ${formatTime(rec.bestTime)} · ` : ''}<i class="coin"></i> ${this.progress.coinBest(lvl.id)} / ${def ? levelCoinTotal(def) : '?'} pièces</p>`;
+      ${rec?.bestTime != null ? `<p class="sheet-line">Meilleur temps ⏱ ${formatTime(rec.bestTime)}</p>` : ''}`;
 
     const seg = el('div', 'seg');
     for (const m of MODES) {
@@ -642,23 +643,47 @@ export class Screens {
       ),
     );
 
-    // Équipement : compagnon et boosts en stock (tout se change ailleurs).
+    // Équipement : compagnon, et boosts à emporter (cochés ici, achetés à la boutique).
     const knight = knightById(this.progress.data.activeKnight);
-    const owned = BOOSTS.filter((b) => this.progress.boostCount(b.id) > 0);
-    const equip = el('div', 'equip');
     const kb = button(
       knight ? `<img src="${bouletIcon(30, 'happy', knight.color)}" alt=""><span><small>Compagnon</small>${knight.name.replace('Chevalier ', '')}</span>` : '<span class="none-k">∅</span><span><small>Compagnon</small>Aucun</span>',
       'equip-btn',
       () => this.wardrobe(actions, 'knight', () => reopen()),
     );
     if (!this.progress.data.knights.length) kb.disabled = true;
-    const bb = button(
-      `<span class="bag">${owned.length ? owned.map((b) => `<span><img src="${boostIcon(b.id, 26)}" alt=""><em>${this.progress.boostCount(b.id)}</em></span>`).join('') : '<i class="coin big"></i>'}</span><span><small>Boosts</small>${owned.length ? 'En stock' : 'Boutique'}</span>`,
-      'equip-btn',
-      () => this.shop(() => reopen()),
+    card.append(kb);
+    const kit = this.progress.loadout();
+    const boosts = el('div', 'kit');
+    boosts.innerHTML = '<p class="kicker">Boosts à emporter</p>';
+    const row = el('div', 'kit-row');
+    for (const b of BOOSTS.filter((x) => x.loadout)) {
+      const n = this.progress.boostCount(b.id);
+      const on = kit.includes(b.id);
+      row.append(
+        button(
+          `<span class="kit-ic"><img src="${boostIcon(b.id, 34)}" alt=""><em>${n}</em></span><span>${({ shield: 'Bouclier', magnet: 'Aimant', cannon: 'Canon', extraBall: 'Renfort' } as Record<BoostId, string>)[b.id]}</span><i class="tick">${on ? '✓' : n ? '' : '+'}</i>`,
+          `kit-opt ${on ? 'on' : ''} ${n ? '' : 'empty'}`,
+          () => {
+            if (!n) this.shop(() => reopen());
+            else {
+              this.progress.toggleLoadout(b.id);
+              reopen();
+            }
+          },
+        ),
+      );
+    }
+    boosts.append(row);
+    boosts.append(
+      el(
+        'p',
+        'hint small',
+        kit.length
+          ? kit.map((id) => ({ shield: 'Bouclier : sauve le boulet une fois', magnet: 'Aimant : toute la partie', cannon: 'Canon : bouton en bas à droite', extraBall: '' })[id]).join(' · ')
+          : 'Touchez un boost pour l’emporter. L’aimant est décompté au départ ; le bouclier et le canon seulement s’ils servent.',
+      ),
     );
-    equip.append(kb, bb);
-    card.append(equip);
+    card.append(boosts);
 
     const act = el('div', 'actions');
     act.append(button('Retour', 'ghost', () => modal.remove()));
@@ -684,9 +709,8 @@ export class Screens {
     onCheckpoint: () => void,
     onRestart: () => void,
     onQuit: () => void,
-    extra: { extraBall: BoostOffer | null; freeCheckpoint: BoostOffer | null; coins: number } = {
+    extra: { extraBall: BoostOffer | null; coins: number } = {
       extraBall: null,
-      freeCheckpoint: null,
       coins: 0,
     },
   ): void {
@@ -701,13 +725,8 @@ export class Screens {
     const act = el('div', 'actions column');
     if (extra.extraBall) {
       const o = extra.extraBall;
-      act.append(button(`<img class="bi" src="${boostIcon('extraBall', 26)}" alt=""> Boulet de renfort : continuer ici (${o.count})`, 'primary boost-offer', o.use));
-    }
-    if (extra.freeCheckpoint) {
-      const o = extra.freeCheckpoint;
-      act.append(
-        button(`<img class="bi" src="${boostIcon('freeCheckpoint', 26)}" alt=""> Reprise gratuite au ${checkpointLabel} (${o.count})`, 'primary boost-offer', o.use),
-      );
+      const tag = o.price ? `<span class="price"><i class="coin"></i>${o.price}</span>` : `<span class="price">×${o.count}</span>`;
+      act.append(button(`<img class="bi" src="${boostIcon('extraBall', 26)}" alt=""><span>Boulet de renfort<small>${o.price ? 'acheter et continuer ici' : 'continuer ici'}</small></span>${tag}`, 'primary boost-offer', o.use));
     }
     act.append(button(`Reprendre au ${checkpointLabel}`, 'primary', onCheckpoint));
     act.append(button('Recommencer le niveau', '', onRestart));
@@ -782,9 +801,7 @@ export class Screens {
       <p class="count">${opts.boulets} / ${opts.totalBoulets} boulets libérés ${opts.flags.newBoulets ? '<span class="rec">RECORD</span>' : ''}</p>
       ${
         opts.coins
-          ? `<p class="coin-line"><i class="coin"></i> <b>${opts.coins.collected} / ${opts.coins.total}</b> pièces ${opts.coins.newBest ? '<span class="rec">RECORD</span>' : ''}${
-              opts.coins.bonus ? ` <span class="rec">TOUTES ! +${opts.coins.bonus}</span>` : ''
-            } <small>· porte-monnaie : ${fmt(opts.coins.wallet)}</small></p>`
+          ? `<p class="coin-line"><i class="coin"></i> <b>${opts.coins.collected}</b> pièces ramassées <small>· porte-monnaie : ${fmt(opts.coins.wallet)}</small></p>`
           : ''
       }
       <table class="tally">

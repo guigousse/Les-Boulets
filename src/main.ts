@@ -17,6 +17,7 @@ import { drawHud, hudLayout } from './render/hud';
 import type { BoostView, Insets } from './render/hud';
 import { BOOSTS } from './data/shop';
 import type { BoostId } from './data/shop';
+import type { BoostOffer } from './ui/screens';
 import type { CoinReport } from './game/progress';
 import { WorldRenderer } from './render/renderer';
 import { Screens } from './ui/screens';
@@ -86,28 +87,19 @@ const sink: FxSink = {
   haptic: (ms) => navigator.vibrate?.(ms),
 };
 
-/** Boosts montrés en jeu : ceux qu'on possède, et ceux déjà utilisés dans ce niveau. */
+/** Boosts montrés en jeu : le bouton du canon emporté, tant qu'il n'a pas tiré. */
 function boostViews(): BoostView[] {
   const s = session;
-  if (!s) return [];
-  const timers: Partial<Record<BoostId, number>> = {
-    shield: s.shieldTime / 30,
-    magnet: s.magnetTime / 20,
-    slowmo: s.slowTime / 10,
-  };
-  return BOOSTS.filter((b) => b.inGame && (progress.boostCount(b.id) > 0 || s.boostsUsed.has(b.id))).map((b) => ({
-    id: b.id,
-    stock: progress.boostCount(b.id),
-    usable: progress.boostCount(b.id) > 0 && s.canUseBoost(b.id),
-    used: s.boostsUsed.has(b.id),
-    active: Math.max(0, timers[b.id] ?? 0),
-  }));
+  if (!s || !s.cannonReady) return [];
+  return [{ id: 'cannon', stock: 0, usable: s.canUseBoost('cannon'), used: false, active: 0 }];
 }
 
 /** Déclenche un boost : le stock baisse seulement s'il a vraiment servi. */
 function fireBoost(id: BoostId): boolean {
-  if (!session || progress.boostCount(id) <= 0 || !session.canUseBoost(id)) return false;
-  if (!session.useBoost(id)) return false;
+  if (!session || !session.canUseBoost(id)) return false;
+  // Le canon emporté a déjà été choisi : il est retiré du stock quand il tire.
+  if (id === 'cannon') return session.useBoost(id);
+  if (progress.boostCount(id) <= 0 || !session.useBoost(id)) return false;
   progress.useBoost(id);
   return true;
 }
@@ -175,6 +167,8 @@ function start(level: LevelEntry, world: WorldDef, gameMode: GameMode = 'classic
     mode: gameMode,
     perks: progress.perks(),
     skin: progress.activeSkin()?.look ?? null,
+    boosts: progress.loadout(),
+    onBoostSpent: (id) => progress.useBoost(id),
   });
   banked = 0;
   bankedDone = false;
@@ -222,8 +216,15 @@ function gameOver(): void {
     mode = 'playing';
     input.clear();
   };
-  const offer = (id: BoostId) =>
-    progress.boostCount(id) > 0 && !!session?.canUseBoost(id) ? { count: progress.boostCount(id), use: () => fireBoost(id) && back() } : null;
+  // Boulet de renfort : depuis le stock, ou acheté sur place si le porte-monnaie suffit.
+  const renfort = (): BoostOffer | null => {
+    if (!session?.canUseBoost('extraBall')) return null;
+    const n = progress.boostCount('extraBall');
+    if (n > 0) return { count: n, use: () => fireBoost('extraBall') && back() };
+    const price = progress.price('extraBall');
+    if (progress.coins < price) return null;
+    return { count: 0, price, use: () => progress.buy('extraBall') && fireBoost('extraBall') && back() };
+  };
   screens.gameOver(
     label,
     () => {
@@ -232,7 +233,7 @@ function gameOver(): void {
     },
     restart,
     showMenu,
-    { extraBall: offer('extraBall'), freeCheckpoint: offer('freeCheckpoint'), coins: session.run.coins },
+    { extraBall: renfort(), coins: session.run.coins },
   );
 }
 

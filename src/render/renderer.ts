@@ -1825,9 +1825,11 @@ export class WorldRenderer {
 
   /** Bouclier du Soleil : barrière de lumière au-dessus du trou de la salle de base. */
   private drawShield(ctx: CanvasRenderingContext2D, s: GameSession): void {
-    if (s.shieldTime <= 0) return;
-    const fade = Math.min(1, s.shieldTime / 3);
-    const blink = s.shieldTime < 3 ? 0.5 + 0.5 * Math.sin(this.time * 20) : 1;
+    // Bouclier emporté et pas encore servi : barrière calme et plus discrète.
+    const armed = s.shieldTime <= 0 && s.shieldCharge > 0;
+    if (s.shieldTime <= 0 && !armed) return;
+    const fade = armed ? 0.55 + 0.15 * Math.sin(this.time * 3) : Math.min(1, s.shieldTime / 3);
+    const blink = !armed && s.shieldTime < 3 ? 0.5 + 0.5 * Math.sin(this.time * 20) : 1;
     for (const r of s.runtime.rooms) {
       if (!r.isBase) continue;
       const y = r.originY + SHIELD_Y + 6;

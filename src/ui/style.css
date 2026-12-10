@@ -437,3 +437,21 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .knight.on { outline: 2px solid #ffd45c; }
 .talent .ti img { width: 32px; height: 32px; }
 .talent-bar { margin: 4px 0; }
+
+/* Boosts à emporter (fiche de niveau) */
+.sheet .equip-btn { width: 100%; margin-top: 4px; }
+.kit { margin-top: 8px; }
+.kit-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+.btn.kit-opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 13px; border-radius: 12px; }
+.kit-opt .kit-ic { position: relative; }
+.kit-opt img { width: 34px; height: 34px; }
+.kit-opt em { position: absolute; right: -6px; bottom: -2px; font: 11px var(--display); font-style: normal; background: #1a0d05; color: #ffd45c; border-radius: 6px; padding: 0 4px; }
+.kit-opt .tick { position: absolute; top: 3px; right: 6px; font-style: normal; color: #7dff8a; font-size: 16px; }
+.kit-opt.on { border-color: #7dff8a; background: linear-gradient(#2e5a32, #1a3a1e); }
+.kit-opt.empty { opacity: .6; }
+.kit-opt.empty .tick { color: #ffd45c; }
+.kit .hint.small { margin: 4px 0 0; }
+.btn.boost-offer { display: flex; align-items: center; gap: 10px; text-align: left; }
+.boost-offer > span:not(.price) { flex: 1; }
+.boost-offer small { display: block; font: 12px system-ui, sans-serif; font-weight: 700; opacity: .75; text-shadow: none; }
+.boost-offer .price { font: 18px var(--display); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }

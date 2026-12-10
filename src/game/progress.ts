@@ -4,8 +4,7 @@
  */
 import { bossOf, bouletIdsOf, rescueQuota, WORLDS } from '../data/worlds';
 import type { WorldDef } from '../data/types';
-import { ALL_COINS_BONUS } from '../data/coins';
-import { boostById } from '../data/shop';
+import { BOOSTS, boostById, RETIRED_BOOSTS } from '../data/shop';
 import type { BoostId } from '../data/shop';
 import { characterFor } from '../data/boulets';
 import { DISCOUNT, PLANNED_STARS, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS, TREASURE_COINS } from '../data/rewards';
@@ -72,6 +71,8 @@ export interface SaveData {
   rewarded: string[];
   /** Apparence choisie pour la bille (null : le boulet classique). */
   skin: string | null;
+  /** Boosts choisis pour emporter dans les niveaux. */
+  loadout: BoostId[];
 }
 
 /** Ce que rapporte une partie en pièces. */
@@ -141,6 +142,7 @@ export function emptySave(): SaveData {
     boostsUsed: {},
     rewarded: [],
     skin: null,
+    loadout: [],
   };
 }
 
@@ -157,6 +159,20 @@ export class MemoryStorage implements KVStorage {
 /** Perfect : tous les boulets libérés et aucune bille perdue. */
 export function isPerfect(r: LevelResult): boolean {
   return r.boulets >= r.totalBoulets && r.drains === 0;
+}
+
+/** Rembourse le stock des boosts retirés de la boutique (une fois : ils sont marqués utilisés). */
+function refundRetired(d: SaveData): SaveData {
+  const bought = d.boostsBought as Record<string, number>;
+  const used = d.boostsUsed as Record<string, number>;
+  for (const [id, price] of Object.entries(RETIRED_BOOSTS)) {
+    const left = (bought[id] ?? 0) - (used[id] ?? 0);
+    if (left > 0) {
+      d.coinsEarned += left * price;
+      used[id] = bought[id]!;
+    }
+  }
+  return d;
 }
 
 export class Progress {
@@ -176,7 +192,7 @@ export class Progress {
       if (!raw) return emptySave();
       const parsed = JSON.parse(raw) as Partial<SaveData>;
       if (parsed.version !== 1) return emptySave();
-      return { ...emptySave(), ...parsed };
+      return refundRetired({ ...emptySave(), ...parsed });
     } catch {
       return emptySave();
     }
@@ -430,21 +446,15 @@ export class Progress {
 
   /**
    * Encaisse les pièces d'une partie (terminée ou non : elles sont acquises
-   * même en cas d'échec). Verse le bonus « toutes les pièces » une seule fois
-   * par niveau.
+   * même en cas d'échec).
    */
-  bankCoins(levelId: string, collected: number, total: number, already = 0): CoinReport {
+  bankCoins(levelId: string, collected: number, _total = 0, already = 0): CoinReport {
     const best = this.data.coinBest[levelId] ?? 0;
     const newBest = collected > best;
     if (newBest) this.data.coinBest[levelId] = collected;
-    let bonus = 0;
-    if (total > 0 && collected >= total && !this.data.coinAll.includes(levelId)) {
-      this.data.coinAll.push(levelId);
-      bonus = ALL_COINS_BONUS;
-    }
-    this.data.coinsEarned += Math.max(0, collected - already) + bonus;
+    this.data.coinsEarned += Math.max(0, collected - already);
     this.save();
-    return { collected, bonus, newBest };
+    return { collected, bonus: 0, newBest };
   }
 
   /** Met de côté des pièces d'une partie en cours (pause, mise en arrière-plan). */
@@ -476,6 +486,19 @@ export class Progress {
     this.data.boostsBought[id] = (this.data.boostsBought[id] ?? 0) + 1;
     this.save();
     return true;
+  }
+
+  /** Boosts emportés au prochain niveau : ceux choisis et encore en stock. */
+  loadout(): BoostId[] {
+    return this.data.loadout.filter((id) => boostById(id)?.loadout && this.boostCount(id) > 0);
+  }
+
+  /** Coche ou décoche un boost à emporter. */
+  toggleLoadout(id: BoostId): void {
+    if (!BOOSTS.some((b) => b.id === id && b.loadout)) return;
+    const on = this.loadout().includes(id);
+    this.data.loadout = on ? this.data.loadout.filter((x) => x !== id) : [...this.data.loadout.filter((x) => x !== id), id];
+    this.save();
   }
 
   /** Consomme un boost du stock : renvoie false s'il n'y en a plus. */

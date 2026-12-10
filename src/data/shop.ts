@@ -1,67 +1,56 @@
 /**
  * Boutique : les boosts s'achètent avec les pièces ramassées dans les niveaux.
- * On les emporte tous en partie ; chacun s'utilise au plus une fois par niveau.
+ * Avant chaque niveau, le joueur choisit ceux qu'il emporte (fiche du niveau) :
+ * l'aimant sert toute la partie, le bouclier sauve le boulet une fois, le
+ * canon s'active par un bouton en bas à droite. Un boost n'est retiré du
+ * stock que s'il a servi. Le boulet de renfort, lui, se propose quand on a
+ * perdu tous ses boulets.
  */
-export type BoostId = 'extraBall' | 'shield' | 'cannon' | 'magnet' | 'slowmo' | 'freeCheckpoint';
+export type BoostId = 'extraBall' | 'shield' | 'cannon' | 'magnet';
 
 export interface BoostDef {
   id: BoostId;
   name: string;
   description: string;
   price: number;
-  /** Déclenché par un bouton en jeu (sinon : proposé sur l'écran de défaite). */
-  inGame: boolean;
+  /** À choisir avant le niveau (sinon : proposé sur l'écran de défaite). */
+  loadout: boolean;
 }
 
-/** Durées des boosts (s). */
-export const SHIELD_TIME = 30;
-export const MAGNET_TIME = 20;
-export const SLOWMO_TIME = 10;
+/** Boosts retirés de la boutique : le stock restant est remboursé. */
+export const RETIRED_BOOSTS: Record<string, number> = { slowmo: 80, freeCheckpoint: 60 };
+
 /** Rayon d'attraction de l'aimant à pièces. */
 export const MAGNET_RADIUS = 130;
 
 export const BOOSTS: BoostDef[] = [
   {
-    id: 'extraBall',
-    name: 'Boulet de renfort',
-    description: '+1 boulet tout de suite, ou pour continuer quand on a tout perdu.',
-    price: 60,
-    inGame: true,
-  },
-  {
     id: 'shield',
     name: 'Bouclier du Soleil',
-    description: `${SHIELD_TIME} s pendant lesquelles une barrière de lumière ferme le trou : le boulet rebondit dessus.`,
+    description: 'Une barrière de lumière ferme le trou et sauve le boulet une fois, sans limite de temps.',
     price: 100,
-    inGame: true,
-  },
-  {
-    id: 'cannon',
-    name: 'Coup de canon',
-    description: 'Le canon récupère le boulet : une flèche tourne, appuyez sur TIRER pour l’envoyer où vous voulez.',
-    price: 70,
-    inGame: true,
+    loadout: true,
   },
   {
     id: 'magnet',
     name: 'Aimant à pièces',
-    description: `${MAGNET_TIME} s pendant lesquelles les pièces proches filent vers le boulet.`,
+    description: 'Toute la partie, les pièces proches filent vers le boulet.',
     price: 40,
-    inGame: true,
+    loadout: true,
   },
   {
-    id: 'slowmo',
-    name: 'Sablier du temps',
-    description: `${SLOWMO_TIME} s au ralenti, pour viser tranquillement.`,
-    price: 80,
-    inGame: true,
+    id: 'cannon',
+    name: 'Coup de canon',
+    description: 'Un bouton en bas à droite : le canon récupère le boulet quand vous voulez, visez et TIREZ.',
+    price: 70,
+    loadout: true,
   },
   {
-    id: 'freeCheckpoint',
-    name: 'Reprise gratuite',
-    description: 'Quand il ne reste plus de boulets : reprendre au checkpoint sans perdre de score.',
+    id: 'extraBall',
+    name: 'Boulet de renfort',
+    description: 'Quand vous avez perdu tous vos boulets : continuer avec un boulet de plus.',
     price: 60,
-    inGame: false,
+    loadout: false,
   },
 ];
 
