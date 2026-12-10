@@ -177,7 +177,7 @@ src/
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or)
 │   ├── fire.ts        cœur de vie, flammes du combo en feu (pourtour de l'écran, boulet)
-│   └── hud.ts         bandeau qui laisse libre le haut-centre (encoche / Dynamic Island) : vies à gauche et médaillon du combo à droite de l'encoche ; dessous, score et chrono coloré par médaille ; boulets X/Y et pièces ; bannières, SECOUSSE / TIRER et flèches de visée
+│   └── hud.ts         bandeau qui laisse libre le haut-centre (encoche / Dynamic Island) : chrono coloré par médaille à gauche de l'encoche, médaillon du combo à droite ; dessous, vies et pièces à gauche, score contre le médaillon ; boulets X/Y ; bannières, SECOUSSE / TIRER et flèches de visée
 ├── ui/              écrans DOM : ères, menu d'une ère, fiche (étoiles, compagnon, boosts), pause, plus de boulets, célébration ; eras.ts : identité visuelle de chaque ère
 ├── audio/synth.ts   effets sonores synthétisés (Web Audio)
 ├── input/input.ts   tactile multi-pointeurs et clavier
