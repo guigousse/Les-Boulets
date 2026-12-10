@@ -688,7 +688,7 @@ export class Screens {
     const card = modal.querySelector('.card')!;
     card.innerHTML = `
       <img class="sad" src="${bouletIcon(48, 'scared')}" alt="">
-      <h2>Plus de boulets !</h2>
+      <h2>Plus de vies !</h2>
       ${extra.coins ? `<p class="coins-kept"><i class="coin"></i> ${extra.coins} pièces ramassées : elles sont à vous.</p>` : ''}
       <p class="hint">${this.progress.hasTalent('secondWind') ? `Reprendre au <b>${checkpointLabel}</b> : score intact (Second souffle), combo remis à zéro.` : `Reprendre au <b>${checkpointLabel}</b> coûte <b>15 % du score</b> et remet le <b>combo à zéro</b>.`}</p>`;
     const act = el('div', 'actions column');

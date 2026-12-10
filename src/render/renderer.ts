@@ -47,6 +47,8 @@ import { FONT, PALETTES } from './ambience';
 import type { Palette } from './ambience';
 import { characterFor } from '../data/boulets';
 import { drawBoulet } from './boulet';
+import { drawBallFire, drawHeart } from './fire';
+import { fireLevel } from '../game/scoring';
 import type { Mood } from './boulet';
 import { Camera } from './camera';
 import { desertTile, isEgyptLevel, jungleTile, leaf, paintRoom, rng } from './decor';
@@ -1320,13 +1322,18 @@ export class WorldRenderer {
     ctx.beginPath();
     ctx.ellipse(c.x + 3, c.y + 22, 22, 6, 0, 0, TAU);
     ctx.fill();
-    drawBoulet(ctx, c.x + shake, c.y + 2, 13, {
-      mood: Math.hypot(dx, dy) < 120 ? 'happy' : 'captive',
-      lookX: dx,
-      lookY: dy,
-      t: this.time + c.x,
-      character: characterFor(s.def.id, c.bouletId).look,
-    });
+    if (c.life) {
+      // Boulet déjà sauvé : une vie bonus à la place.
+      drawHeart(ctx, c.x + shake + 2, c.y + 2 + Math.sin(this.time * 3 + c.x) * 1.5, 12, true);
+    } else {
+      drawBoulet(ctx, c.x + shake, c.y + 2, 13, {
+        mood: Math.hypot(dx, dy) < 120 ? 'happy' : 'captive',
+        lookX: dx,
+        lookY: dy,
+        t: this.time + c.x,
+        character: characterFor(s.def.id, c.bouletId).look,
+      });
+    }
     const bars = Math.max(2, Math.round(7 * (c.hp / c.maxHp)));
     ctx.strokeStyle = this.egypt ? '#b8874a' : '#2f6a22';
     ctx.lineWidth = 4;
@@ -2410,10 +2417,12 @@ export class WorldRenderer {
 
   private drawBall(ctx: CanvasRenderingContext2D, s: GameSession): void {
     const b = s.ball;
+    const fire = s.status === 'playing' ? fireLevel(s.run.multiplier) : 0;
+    const trailRgb = fire === 2 ? '110,190,255' : fire === 1 ? '255,140,40' : '255,200,120';
     for (let i = 0; i < this.trail.length; i++) {
       const p = this.trail[i]!;
       const k = i / this.trail.length;
-      ctx.fillStyle = `rgba(255,200,120,${k * 0.4})`;
+      ctx.fillStyle = `rgba(${trailRgb},${k * (fire ? 0.7 : 0.4)})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, b.r * (0.35 + k * 0.6), 0, TAU);
       ctx.fill();
@@ -2430,6 +2439,7 @@ export class WorldRenderer {
     else if (speed > 1100) mood = 'fast';
     let scale = 1;
     if (b.frozen && s.spawnTimer > 0) scale = 1 + Math.sin(s.spawnTimer * 20) * 0.15;
+    if (fire) drawBallFire(ctx, b.x, b.y, b.r * scale, b.vx, b.vy, fire, this.time);
     drawBoulet(ctx, b.x, b.y, b.r * scale, {
       vx: b.vx,
       vy: b.vy,

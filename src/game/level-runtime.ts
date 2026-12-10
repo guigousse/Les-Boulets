@@ -119,6 +119,8 @@ export interface RuntimeOptions {
   freed?: ReadonlySet<string>;
   /** Pièces et jarres déjà ramassées pendant la partie : elles ne reviennent pas. */
   taken?: ReadonlySet<string>;
+  /** Boulets déjà sauvés (parties précédentes) : leur cage renferme une vie bonus. */
+  lives?: ReadonlySet<string>;
 }
 
 export class LevelRuntime {
@@ -142,6 +144,7 @@ export class LevelRuntime {
   /** Tous les boulets du niveau (cages + boss). */
   readonly bouletIds: string[] = [];
   private readonly taken: ReadonlySet<string>;
+  private readonly lives: ReadonlySet<string>;
 
   constructor(
     readonly def: LevelDef,
@@ -149,6 +152,7 @@ export class LevelRuntime {
   ) {
     const freed = opts.freed ?? new Set<string>();
     this.taken = opts.taken ?? new Set<string>();
+    this.lives = opts.lives ?? new Set<string>();
     const flat: { room: RoomDef; section: number }[] = [];
     def.sections.forEach((s, si) => s.rooms.forEach((room) => flat.push({ room, section: si })));
 
@@ -267,7 +271,11 @@ export class LevelRuntime {
       }
       case 'cage':
         this.bouletIds.push(el.bouletId);
-        if (!freed.has(el.bouletId)) this.entities.push(new Cage(i, el.x, el.y + oy, el.bouletId, el.hp));
+        if (!freed.has(el.bouletId)) {
+          const cage = new Cage(i, el.x, el.y + oy, el.bouletId, el.hp);
+          cage.life = this.lives.has(el.bouletId);
+          this.entities.push(cage);
+        }
         break;
       case 'crackedWall':
         this.entities.push(new CrackedWall(i, el.x1, el.y1 + oy, el.x2, el.y2 + oy, el.hp));

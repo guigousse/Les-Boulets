@@ -13,7 +13,7 @@ import type { KVStorage } from './game/progress';
 import { GameSession } from './game/session';
 import type { FxSink } from './game/session';
 import { Input } from './input/input';
-import { drawHud, hudLayout } from './render/hud';
+import { BAR_H, drawHud, hudLayout } from './render/hud';
 import type { BoostView, Insets } from './render/hud';
 import { BOOSTS } from './data/shop';
 import type { BoostId } from './data/shop';
@@ -74,7 +74,7 @@ function resize(): void {
   canvas.height = Math.round(cssH * dpr);
   const cs = getComputedStyle(probe);
   insets = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
-  renderer.camera.resize(cssW, cssH, insets.top + 96, insets.bottom + 74);
+  renderer.camera.resize(cssW, cssH, insets.top + 6 + BAR_H + 8, insets.bottom + 74);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -167,6 +167,7 @@ function start(level: LevelEntry, world: WorldDef): void {
     skin: progress.activeSkin()?.look ?? null,
     boosts: progress.loadout(),
     onBoostSpent: (id) => progress.useBoost(id),
+    collected: progress.freedBoulets(level.id),
   });
   banked = 0;
   bankedDone = false;

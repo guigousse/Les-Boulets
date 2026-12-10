@@ -10,7 +10,7 @@ import { level5Boss } from '../data/aztec/level5-boss';
 import { ROOM_W } from '../data/geometry';
 import { Cage, Mirror } from './entities';
 import { CANNON, CANNON_LEN, GameSession, STEP, timeGoal } from './session';
-import { START_BALLS } from './scoring';
+import { COMBO_PER_LEVEL, fireDamage, START_BALLS } from './scoring';
 import { DRAIN_Y } from '../data/geometry';
 import type { InputState } from './session';
 
@@ -258,6 +258,49 @@ describe('simulation de partie', () => {
         }
       }
     }
+  });
+
+  test('boulet déjà sauvé : sa cage renferme une vie bonus', () => {
+    const def = level1();
+    const s = new GameSession(def, undefined, { collected: ['b1'] });
+    const cages = s.runtime.entities.filter((e): e is Cage => e instanceof Cage);
+    const cage = cages.find((c) => c.bouletId === 'b1')!;
+    expect(cage.life).toBe(true);
+    expect(cages.filter((c) => c.life)).toHaveLength(1);
+    cage.hp = 1;
+    const balls = s.run.balls;
+    const b = s.ball;
+    s.spawnTimer = 0;
+    b.frozen = false;
+    b.x = cage.x + 40;
+    b.y = cage.y;
+    b.vx = -600;
+    b.vy = 0;
+    for (let i = 0; i < 30; i++) s.update(STEP, idle);
+    expect(cage.alive).toBe(false);
+    expect(s.run.balls).toBe(balls + 1);
+    expect(s.popups.some((p) => p.text === '+1 VIE')).toBe(true);
+  });
+
+  test('combo en feu : dégâts ×2 à ×5, ×5 à ×10', () => {
+    const def = level1();
+    const s = new GameSession(def);
+    const cage = s.runtime.entities.find((e): e is Cage => e instanceof Cage)!;
+    cage.hp = 10;
+    s.run.combo = 4 * COMBO_PER_LEVEL;
+    expect(s.run.multiplier).toBe(5);
+    const b = s.ball;
+    s.spawnTimer = 0;
+    b.frozen = false;
+    b.x = cage.x + 40;
+    b.y = cage.y;
+    b.vx = -600;
+    b.vy = 0;
+    s.run.comboTimer = 5;
+    for (let i = 0; i < 12 && cage.hp === 10; i++) s.update(STEP, idle);
+    expect(cage.hp).toBe(8);
+    expect(fireDamage(10)).toBe(5);
+    expect(fireDamage(4)).toBe(1);
   });
 
   test('plus de mode : un temps à battre, jamais de fin au temps', () => {

@@ -5,7 +5,16 @@
 export const COMBO_WINDOW = 3;
 export const COMBO_WINDOW_MAX = 6;
 export const COMBO_PER_LEVEL = 8;
-export const MAX_MULTIPLIER = 8;
+export const MAX_MULTIPLIER = 10;
+/** Combo en feu : à ×5 le boulet s'enflamme (dégâts ×2), à ×10 la flamme bleuit (dégâts ×5). */
+export const FIRE_MULT = 5;
+export const BLUE_FIRE_MULT = 10;
+export function fireLevel(mult: number): 0 | 1 | 2 {
+  return mult >= BLUE_FIRE_MULT ? 2 : mult >= FIRE_MULT ? 1 : 0;
+}
+export function fireDamage(mult: number): number {
+  return [1, 2, 5][fireLevel(mult)]!;
+}
 /** Boulets disponibles au départ (et après une reprise au checkpoint). */
 export const START_BALLS = 3;
 export const BOULET_POINTS = 5000;

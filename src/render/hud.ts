@@ -1,7 +1,7 @@
 /**
  * HUD en surimpression (coordonnées écran, px CSS), façon tablette de pierre
- * et or : score, médaillon solaire du multiplicateur avec son timer de combo,
- * réserve de boulets, boulets X/Y, chrono, bannières, bouton de secousse (ou
+ * et or : score, pastille du multiplicateur (flammes à ×5 et ×10), pièces,
+ * vies (cœur), boulets X/Y, temps à battre, bannières, bouton de secousse (ou
  * TIRER et flèches de visée quand le canon attend), pause.
  */
 import type { GameSession } from '../game/session';
@@ -9,6 +9,8 @@ import type { BoostId } from '../data/shop';
 import { FONT } from './ambience';
 import { characterFor } from '../data/boulets';
 import { bouletSprite } from './boulet';
+import { drawEdgeFlames, drawHeart } from './fire';
+import { COMBO_WINDOW, fireLevel } from '../game/scoring';
 
 export interface HudLayout {
   pause: { x: number; y: number; r: number };
@@ -31,10 +33,14 @@ const GOLD = '#f4c34a';
 const INK = '#1a0d05';
 const CREAM = '#fff3d0';
 const TURQ = '#2fc4b2';
+/** Hauteur du bandeau supérieur, sous la marge de sécurité (px CSS). */
+export const BAR_H = 96;
+/** Demi-largeur réservée au centre du haut de l'écran (encoche, Dynamic Island). */
+const ISLAND_HALF = 70;
 
 export function hudLayout(w: number, h: number, insets: Insets, launching = false, boosts: BoostId[] = []): HudLayout {
   return {
-    pause: { x: w - 26, y: insets.top + 122, r: 18 },
+    pause: { x: w - 28, y: insets.top + 6 + BAR_H + 34, r: 19 },
     nudge: { x: w / 2, y: h - insets.bottom - 40, r: 30 },
     launch: launching ? { x: w / 2, y: h - insets.bottom - 40, w: Math.min(170, w * 0.42), h: 60 } : null,
     aim: launching
@@ -103,7 +109,11 @@ export function drawHud(
   const top = insets.top + 6;
   const L = hudLayout(w, h, insets, s.awaitingLaunch, boosts.map((b) => b.id));
 
-  const barH = top + 78;
+  const barH = top + BAR_H;
+
+  // Combo en feu : flammes sur le pourtour de l'écran (sous le bandeau).
+  const fire = s.status === 'playing' ? fireLevel(s.run.multiplier) : 0;
+  if (fire) drawEdgeFlames(ctx, w, h, barH + 8, fire, time);
 
   // Bandeau de pierre sombre + frise dorée.
   const bar = ctx.createLinearGradient(0, 0, 0, barH);
@@ -113,100 +123,97 @@ export function drawHud(
   ctx.fillRect(0, 0, w, barH);
   stepBand(ctx, barH, w);
 
-  // Score.
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'left';
-  outlined(ctx, fmt(s.run.score), 14, top + 2, 30, GOLD);
+  // Le haut-centre de l'écran (encoche / Dynamic Island) reste vide :
+  // ligne 1 = score à gauche, multiplicateur et pièces à droite ;
+  // ligne 2 = vies et boulets à gauche, section et chrono à droite.
+  const side = w / 2 - ISLAND_HALF;
 
-  // Réserve : un boulet par boulet disponible (au-delà de 6, un compteur).
-  const ly = top + 45;
-  const balls = s.run.balls;
-  const shown = Math.min(balls, 6);
-  const low = balls <= 1 && Math.floor(time * 3) % 2 === 0;
-  const own = bouletSprite(10, undefined, { mood: balls <= 1 ? 'scared' : 'idle' });
-  for (let i = 0; i < shown; i++) if (own) ctx.drawImage(own, 12 + i * 19, ly - 10, 20, 20);
+  // Score : la police rétrécit pour ne jamais passer sous l'encoche.
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  outlined(ctx, `×${balls}`, 16 + shown * 19, ly + 1, 15, low ? '#ff6a5a' : CREAM);
-  ctx.textBaseline = 'top';
+  const score = fmt(s.run.score);
+  let size = 30;
+  ctx.font = `${size}px ${FONT}`;
+  const sw = ctx.measureText(score).width;
+  if (sw > side - 18) size = Math.max(16, Math.floor((size * (side - 18)) / sw));
+  const r1 = top + 18;
+  outlined(ctx, score, 14, r1, size, GOLD);
 
-  // Boulets libérés : chacun avec son apparence, en silhouette tant qu'il est captif.
+  // Pièces ramassées, tout à droite.
+  ctx.font = `17px ${FONT}`;
+  const coins = `${s.run.coins}`;
+  const cw = ctx.measureText(coins).width;
+  const pulse = 1 + s.coinPulse * 1.2;
+  const coinX = w - 16 - cw - 14;
+  drawCoinIcon(ctx, coinX, r1, 9 * pulse);
+  outlined(ctx, coins, coinX + 13, r1 + 1, 17, GOLD);
+
+  // Multiplicateur : pastille à gauche des pièces, qui s'enflamme à ×5 puis bleuit à ×10.
+  const mult = s.run.multiplier;
+  if (mult > 1 || s.jamFlash > 0) {
+    // Petit sursaut juste après chaque coup.
+    const pop = 1 + Math.max(0, 0.25 - (COMBO_WINDOW - Math.min(COMBO_WINDOW, s.run.comboTimer))) * 1.2;
+    const mw = 46;
+    const mx = coinX - 16 - mw / 2;
+    const frac = Math.min(1, s.run.comboTimer / 3);
+    const col = s.jamFlash > 0 ? '#ff4d4d' : fire === 2 ? '#6fd2ff' : fire === 1 ? '#ff8a2a' : GOLD;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath();
+    ctx.roundRect(mx - mw / 2, r1 - 15, mw, 30, 15);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Le pourtour se vide avec le temps restant du combo.
+    ctx.strokeStyle = col;
+    ctx.beginPath();
+    ctx.roundRect(mx - mw / 2, r1 - 15, mw * frac, 30, 15);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    outlined(ctx, `×${mult}`, mx, r1 + 1, Math.round(19 * pop), fire ? col : CREAM);
+  }
+
+  // Ligne 2, à gauche : les vies (cœur × nombre).
+  const r2 = top + 52;
+  const balls = s.run.balls;
+  const low = balls <= 1 && Math.floor(time * 3) % 2 === 0;
+  drawHeart(ctx, 26, r2, 10);
+  ctx.textAlign = 'left';
+  outlined(ctx, `×${balls}`, 41, r2 + 1, 17, low ? '#ff6a5a' : CREAM);
+
+  // Boulets du niveau : chacun avec son apparence, en silhouette tant qu'il est captif.
   const ids = s.runtime.bouletIds;
   const total = ids.length;
   const freed = s.run.freed.size;
-  const by = top + 62;
+  const r3 = top + 80;
   ids.forEach((id, i) => {
-    const x = 22 + i * 24;
-    const ok = s.run.freed.has(id);
+    const x = 24 + i * 24;
+    const ok = s.run.freed.has(id) || s.collected.has(id);
     const look = characterFor(s.def.id, id).look;
-    const hop = ok ? Math.max(0, Math.sin(time * 5 + i)) * 2 : 0;
+    const hop = s.run.freed.has(id) ? Math.max(0, Math.sin(time * 5 + i)) * 2 : 0;
     const spr = bouletSprite(13, look, { silhouette: !ok, mood: ok ? 'happy' : 'idle' });
-    if (spr) ctx.drawImage(spr, x - 13, by + 7 - 15 - hop, 26, 26);
+    if (spr) ctx.drawImage(spr, x - 13, r3 - 13 - hop, 26, 26);
   });
-  ctx.textBaseline = 'middle';
-  outlined(ctx, `${freed}/${total}`, 16 + total * 24, by + 8, 15, CREAM);
+  outlined(ctx, `${Math.max(freed, ids.filter((id) => s.collected.has(id) || s.run.freed.has(id)).length)}/${total}`, 16 + total * 24, r3 + 1, 15, CREAM);
 
-  // Pièces ramassées.
-  {
-    const cx = Math.max(w / 2 + 14, w - 190);
-    const cy = by + 8;
-    const pulse = 1 + s.coinPulse * 1.2;
-    drawCoinIcon(ctx, cx, cy, 8 * pulse);
-    ctx.textAlign = 'left';
-    outlined(ctx, `${s.run.coins}`, cx + 12, cy + 1, 15, GOLD);
-  }
-
-  // Médaillon solaire : multiplicateur + timer de combo.
-  const mx = w - 48;
-  const my = top + 36;
-  const mult = s.run.multiplier;
-  const frac = Math.min(1, s.run.comboTimer / 3);
-  ctx.save();
-  ctx.translate(mx, my);
-  ctx.rotate(time * 0.3 * (mult > 1 ? 1 : 0));
-  ctx.fillStyle = mult > 1 ? GOLD : '#8a6a3a';
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a - 0.16) * 26, Math.sin(a - 0.16) * 26);
-    ctx.lineTo(Math.cos(a) * 36, Math.sin(a) * 36);
-    ctx.lineTo(Math.cos(a + 0.16) * 26, Math.sin(a + 0.16) * 26);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
-  ctx.fillStyle = '#2a1a0e';
-  ctx.beginPath();
-  ctx.arc(mx, my, 27, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-  ctx.lineWidth = 5;
-  ctx.stroke();
-  ctx.strokeStyle = s.jamFlash > 0 ? '#ff4d4d' : mult >= 5 ? '#ff7a2a' : TURQ;
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(mx, my, 27, -Math.PI / 2, -Math.PI / 2 + frac * TAU);
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  const pop = 1 + (s.run.comboTimer > 2.7 ? (s.run.comboTimer - 2.7) * 0.9 : 0);
-  outlined(ctx, `×${mult}`, mx, my + 1, Math.round(24 * pop), mult > 1 ? GOLD : CREAM);
-  outlined(ctx, s.run.combo > 0 ? `COMBO ${s.run.combo}` : 'COMBO', mx - 52, my + 22, 12, CREAM);
-
-  // Section / sous-zone + chrono, sur une plaque.
+  // Ligne 2, à droite : section / sous-zone + chrono, sur une plaque.
   const room = s.runtime.rooms[s.currentRoom]!;
   const sec = s.runtime.sections[room.sectionIndex]!;
   const label = `Section ${sec.index + 1}/${s.runtime.sections.length} · ${room.def.label}`;
+  const inTime = s.run.time <= s.timeGoal;
+  const clock = `${formatTime(s.run.time)}${inTime ? ` / ${formatTime(s.timeGoal)}` : ''}`;
   ctx.font = `13px ${FONT}`;
-  const pw = Math.max(ctx.measureText(label).width + 20, 124);
-  const px = w / 2;
+  const pw = Math.max(ctx.measureText(label).width, ctx.measureText(clock).width * 1.08) + 20;
+  const px = w - 10 - pw / 2;
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
-  ctx.roundRect(px - pw / 2, top + 2, pw, 40, 8);
+  ctx.roundRect(px - pw / 2, top + 44, pw, 44, 9);
   ctx.fill();
-  outlined(ctx, label, px, top + 13, 13, CREAM);
+  ctx.textAlign = 'center';
+  outlined(ctx, label, px, top + 57, 13, CREAM);
   // Chrono : vert tant que le temps à battre (étoile) tient, puis doré.
-  const inTime = s.run.time <= s.timeGoal;
-  outlined(ctx, `${formatTime(s.run.time)}${inTime ? ` / ${formatTime(s.timeGoal)}` : ''}`, px, top + 31, 14, inTime ? '#7dff8a' : GOLD);
+  outlined(ctx, clock, px, top + 76, 14, inTime ? '#7dff8a' : GOLD);
+  ctx.textBaseline = 'top';
 
   // Pause.
   ctx.fillStyle = '#2a1a0e';

@@ -132,11 +132,12 @@ Toute l'interface (fonds, boutons, fiches, pause, célébration) prend la palett
 **Identité visuelle** : dalles sculptées, pierres du soleil et méandres aztèques peints dans chaque salle, lianes, torches, jungle en parallaxe, une ambiance colorée par section (aube, jungle, crépuscule, brasier, lagune), têtes de Tlaloc en bumpers, flippers de jade, police *Lilita One*.
 
 ### Règles
-- **Combo** : chaque coup qui rapporte ajoute au combo et relance un timer de 3 s. Le multiplicateur monte d’un cran tous les 8 coups (×8 au maximum).
+- **Combo** : chaque coup qui rapporte ajoute au combo et relance un timer de 3 s. Le multiplicateur monte d’un cran tous les 8 coups (×10 au maximum) ; une pastille ×N à côté des pièces le montre, son contour se vide avec le timer.
+- **Combo en feu** : à **×5**, des flammes orange lèchent le pourtour de l'écran et le boulet s'enflamme : **dégâts ×2** (cages, parois, boucliers ; le boss perd 2 points). À **×10**, les flammes deviennent **bleues** : **dégâts ×5**.
 - **Totem-Compteur** : fragile ; il rapporte +2 au combo et +2 s au timer.
 - **Porteur de Bouclier** : il faut toucher son déclencheur (losange) pour baisser le bouclier pendant 5 s.
 - **Brouilleur** : chargé (rouge), il fait perdre un cran de multiplicateur au contact ; déchargé (bleu), il se brise.
-- **Boulets disponibles** : 3 au départ, +1 pour chaque boulet libéré. Un boulet perdu en coûte un ; un **canon** surgit alors en bas au centre de la salle, entre les flippers. On l'oriente avec les **flèches** de part et d'autre du bouton **TIRER** (un appui bref tourne lentement pour viser finement, maintenir accélère ; 63° au plus de chaque côté de la verticale) ; la trajectoire prévue s'affiche en pointillés avec une cible au premier obstacle. Les flippers ne bougent pas pendant la visée. Quand il n’en reste plus, on peut reprendre au dernier checkpoint (−15 % de score, combo perdu, 3 boulets) ou recommencer le niveau.
+- **Vies** (cœur × nombre dans le bandeau) : 3 au départ, +1 pour chaque boulet libéré. Une **cage dont le boulet a déjà été sauvé** dans une partie précédente ne le montre plus : elle renferme une **vie bonus** (cœur au « + » vert). Une bille perdue coûte une vie ; un **canon** surgit alors en bas au centre de la salle, entre les flippers. On l'oriente avec les **flèches** de part et d'autre du bouton **TIRER** (un appui bref tourne lentement pour viser finement, maintenir accélère ; 63° au plus de chaque côté de la verticale) ; la trajectoire prévue s'affiche en pointillés avec une cible au premier obstacle. Les flippers ne bougent pas pendant la visée. Quand il n’en reste plus, on peut reprendre au dernier checkpoint (−15 % de score, combo perdu, 3 boulets) ou recommencer le niveau.
 - **Temps à battre** : un seul mode de jeu. Le HUD affiche le temps écoulé et le temps à battre, en vert tant qu'on est dedans ; la partie ne s'arrête jamais au temps.
 - **Anti-blocage** : le boulet ne doit jamais rester coincé au point que seule la secousse le sauve.
   - À la sortie du couloir d'entrée, il est dévié vers l'intérieur de la salle : un obstacle plat au-dessus (planche, porte de sable, mur) ne le renvoie plus dans le couloir, qui le relançait en boucle. Si la sortie du plafond est juste au-dessus et ouverte, il file tout droit, sauf s'il est déjà retombé (passage barré).
@@ -175,7 +176,8 @@ src/
 │   ├── renderer.ts    décor procédural mis en cache par salle, entités, flippers, traînée
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or)
-│   └── hud.ts         score, multiplicateur et timer, boulets disponibles, boulets X/Y, temps à battre, bannières, SECOUSSE / TIRER et flèches de visée
+│   ├── fire.ts        cœur de vie, flammes du combo en feu (pourtour de l'écran, boulet)
+│   └── hud.ts         bandeau à deux lignes qui laisse libre le haut-centre (encoche / Dynamic Island) : score, ×N et pièces ; vies, boulets X/Y, section et temps à battre ; bannières, SECOUSSE / TIRER et flèches de visée
 ├── ui/              écrans DOM : ères, menu d'une ère, fiche (étoiles, compagnon, boosts), pause, plus de boulets, célébration ; eras.ts : identité visuelle de chaque ère
 ├── audio/synth.ts   effets sonores synthétisés (Web Audio)
 ├── input/input.ts   tactile multi-pointeurs et clavier

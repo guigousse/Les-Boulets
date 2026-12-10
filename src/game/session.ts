@@ -18,7 +18,7 @@ import type { Perks } from '../data/rewards';
 import type { CharacterLook } from '../data/boulets';
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
 import type { Updraft } from './level-runtime';
-import { RunState } from './scoring';
+import { fireDamage, fireLevel, RunState } from './scoring';
 import type { HitOptions, RunSnapshot } from './scoring';
 import type { LevelResult } from './progress';
 
@@ -86,6 +86,8 @@ export interface SessionOptions {
   boosts?: BoostId[];
   /** Un boost emporté vient de servir (à retirer du stock). */
   onBoostSpent?: (id: BoostId) => void;
+  /** Boulets du niveau déjà sauvés : ils ne reviennent pas, leur cage donne une vie. */
+  collected?: Iterable<string>;
 }
 
 export interface FxSink {
@@ -183,6 +185,8 @@ export class GameSession {
   readonly knightPower: KnightPower | null;
   readonly knightColor: string | null;
   readonly perks: Perks;
+  /** Boulets déjà sauvés lors de parties précédentes. */
+  readonly collected: ReadonlySet<string>;
   readonly skin: CharacterLook | null;
   /** Ange gardien : une chute rattrapée par niveau. */
   guardianLeft = 0;
@@ -215,6 +219,7 @@ export class GameSession {
     opts: SessionOptions = {},
   ) {
     this.perks = opts.perks ?? {};
+    this.collected = new Set(opts.collected ?? []);
     this.skin = opts.skin ?? null;
     this.timeGoal = timeGoal(def);
     if (this.perks.extraBall) this.run.balls += 1;
@@ -241,7 +246,7 @@ export class GameSession {
   }
 
   private build(section: number, freed: ReadonlySet<string>): void {
-    this.runtime = new LevelRuntime(this.def, { startSection: section, freed, taken: this.run.coinIds });
+    this.runtime = new LevelRuntime(this.def, { startSection: section, freed, taken: this.run.coinIds, lives: this.collected });
     this.currentSection = section;
     this.currentRoom = this.runtime.sections[section]?.baseRoom ?? 0;
   }
@@ -254,15 +259,24 @@ export class GameSession {
   private makeHooks(): Hooks {
     return {
       score: (base, x, y, opts?: HitOptions) => {
+        const before = fireLevel(this.run.multiplier);
         const pts = this.run.hit(base, opts);
         this.popup(`+${pts}`, x, y, this.run.multiplier > 1 ? '#ffd45c' : '#ffffff');
+        const fire = fireLevel(this.run.multiplier);
+        if (fire > before) {
+          const b = this.ball;
+          this.popup(fire === 2 ? 'FLAMME BLEUE ! DÉGÂTS ×5' : 'EN FEU ! DÉGÂTS ×2', b.x, b.y - 40, fire === 2 ? '#8fdcff' : '#ffa040');
+          this.sink.fx('gold', b.x, b.y, 18);
+          this.shake = Math.min(14, this.shake + 4);
+          this.sink.haptic?.(30);
+        }
       },
       fx: (kind, x, y, count = 8) => this.sink.fx(kind, x, y, count),
       shake: (a) => (this.shake = Math.min(14, this.shake + a)),
       hitstop: (s) => (this.hitstop = Math.max(this.hitstop, s)),
       sfx: (name, i = 1) => this.sink.sfx(name, i),
       targetHit: (id) => this.onTarget(id),
-      freeBoulet: (id, x, y, knight) => this.onFree(id, x, y, knight),
+      freeBoulet: (id, x, y, knight, life) => this.onFree(id, x, y, knight, life),
       jam: (x, y) => {
         this.run.jam();
         this.jamFlash = 0.5;
@@ -317,7 +331,7 @@ export class GameSession {
         return hg && hg.time > 0 ? hg.left / hg.time : 0;
       },
       ballPos: () => this.ball,
-      damage: () => (this.knightPower === 'breaker' ? 3 : 1),
+      damage: () => (this.knightPower === 'breaker' ? 3 : 1) * fireDamage(this.run.multiplier),
       popup: (text, x, y, color) => this.popup(text, x, y, color),
     };
   }
@@ -386,9 +400,16 @@ export class GameSession {
     }
   }
 
-  private onFree(id: string, x: number, y: number, knight?: string): void {
+  private onFree(id: string, x: number, y: number, knight?: string, life = false): void {
     const pts = this.run.freeBoulet(id);
     if (pts > 0) this.popup(`+${pts}`, x, y - 34, '#ffd45c');
+    if (life) {
+      // Boulet déjà sauvé : sa cage renfermait une vie bonus.
+      this.popup('+1 VIE', x, y - 8, '#7dff8a');
+      this.banner('VIE BONUS !', `${this.run.balls} vies`, 'boulet');
+      this.sink.haptic?.(40);
+      return;
+    }
     this.popup('+1 BOULET', x, y - 8, '#7dff8a');
     const n = this.run.freed.size;
     if (knight) {
@@ -1000,7 +1021,7 @@ export class GameSession {
       return;
     }
     const n = this.run.balls;
-    this.banner('BOULET PERDU !', `${n} boulet${n > 1 ? 's' : ''} restant${n > 1 ? 's' : ''}`, 'warning');
+    this.banner('VIE PERDUE !', `${n} vie${n > 1 ? 's' : ''} restante${n > 1 ? 's' : ''}`, 'warning');
     this.loadCannon();
   }
 

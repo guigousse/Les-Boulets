@@ -54,7 +54,7 @@ export interface Hooks {
   hitstop(seconds: number): void;
   sfx(name: SfxName, intensity?: number): void;
   targetHit(targetId: string): void;
-  freeBoulet(bouletId: string, x: number, y: number, knightId?: string): void;
+  freeBoulet(bouletId: string, x: number, y: number, knightId?: string, life?: boolean): void;
   jam(x: number, y: number): void;
   bossDefeated(boss: BossEntity): void;
   isSolved(puzzleId: string): boolean;
@@ -573,6 +573,8 @@ export class Cage extends Entity {
   readonly kind = 'cage';
   hp: number;
   readonly maxHp: number;
+  /** Boulet déjà sauvé dans une partie précédente : la cage renferme une vie bonus. */
+  life = false;
   constructor(room: number, x: number, y: number, public bouletId: string, hp = 3, public knightId?: string) {
     super(room, x, y);
     this.hp = this.maxHp = hp;
@@ -593,7 +595,7 @@ export class Cage extends Entity {
     h.fx('free', this.x, this.y, 30);
     h.shake(7);
     h.hitstop(0.09);
-    h.freeBoulet(this.bouletId, this.x, this.y, this.knightId);
+    h.freeBoulet(this.bouletId, this.x, this.y, this.knightId, this.life);
   }
 }
 
