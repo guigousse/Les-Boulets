@@ -12,10 +12,12 @@ import { timeGoal } from '../game/session';
 import type { CompletionBreakdown } from '../game/session';
 import { characterFor } from '../data/boulets';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
-import { MEDAL_PRIZE, medalTimes, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
+import { MEDAL_NAME, MEDAL_PRIZE, medalTimes, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
 
 /** Classe CSS de la médaille de l'étoile « temps ». */
 const MEDAL_CLASS = ['', 'bronze', 'silver', 'gold'] as const;
+/** Couleur du prochain palier à viser (après aucune, bronze, argent). */
+const NEXT_CLASS = ['t-bronze', 't-silver', 't-gold'] as const;
 import type { StarKind } from '../data/rewards';
 import { drawBoostIcon, formatTime } from '../render/hud';
 import { BOOSTS } from '../data/shop';
@@ -606,10 +608,15 @@ export class Screens {
       boulets: `Libérer tous les boulets (${freed} / ${ids.length})`,
       score: `Score de ${fmt(lvl.scoreGoal ?? 0)}${rec ? ` <small>· record ${fmt(rec.bestScore)}</small>` : ''}`,
       perfect: 'Terminer sans perdre de vie',
-      time: `Temps : <b class="t-gold">${formatTime(gold, false)}</b> · <b class="t-silver">${formatTime(silver, false)}</b> · <b class="t-bronze">${formatTime(bronze, false)}</b>${rec?.bestTime != null ? ` <small>· record ${formatTime(rec.bestTime)}</small>` : ''}`,
+      // Un palier à la fois : bronze d'abord, puis argent, puis or.
+      time: `${
+        medal >= 3
+          ? 'Chrono : <b class="t-gold">médaille d\'or</b>'
+          : `Terminer en moins de <b class="${NEXT_CLASS[medal as 0 | 1 | 2]}">${formatTime([bronze, silver, gold][medal]!, false)}</b> <small>(${MEDAL_NAME[medal + 1]!.toLowerCase()})</small>`
+      }${rec?.bestTime != null ? ` <small>· record ${formatTime(rec.bestTime)}</small>` : ''}`,
     };
     // Prime restante de l'étoile « temps » : les paliers pas encore atteints.
-    const timeLeftPrize = MEDAL_PRIZE.slice(medal + 1).reduce<number>((a, b) => a + b, 0);
+    const timeLeftPrize = medal >= 3 ? 0 : MEDAL_PRIZE[medal + 1]!;
     card.innerHTML = `
       <p class="kicker">Ère ${world.number} · Niveau ${lvl.number}${lvl.isBoss ? ' · BOSS' : ''}</p>
       <h2>${lvl.name}</h2>
