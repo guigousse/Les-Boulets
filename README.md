@@ -69,6 +69,18 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 
 **Niveau 5 « Le Serpent de Jade »** (boss) : touchez les deux cristaux pour ouvrir sa garde, puis frappez-le. Vaincu, il libère le **Chevalier Brise-Roc**, débloqué pour de bon. Le boss ne s’ouvre qu’une fois **les quatre niveaux du monde terminés**.
 
+**Monde 2 — Désert des Pharaons** (débloqué par le Serpent de Jade vaincu et 9 boulets aztèques secourus). Même principe : chaque niveau introduit **une** mécanique, 4 sections, 3 checkpoints, 4 boulets ; 17 boulets dans l'ère.
+
+| Niveau | Mécanique introduite | Progression |
+|---|---|---|
+| 1. La Porte des Dunes | **sables mouvants** : le boulet s'y enlise (gravité réduite, forte traînée) ; il faut frapper fort pour traverser ou les contourner | Les Dunes → Le Puits de Sable → La Montée des Dunes (2 salles) → La Grande Porte (3 yeux en 16 s) |
+| 2. Les Greniers du Nil | **tourbillons de sable** : ils avalent le boulet, le font tourner deux tours, puis le projettent dans la direction de leur bec doré | L'Aire de Battage → Les Greniers (un tourbillon pour entrer dans le grenier) → Les Silos (2 salles) → La Crue (3 lotus en 18 s) |
+| 3. La Chambre des Scarabées | **rayon de Râ et scarabées-miroirs** : un soleil gravé lance un rayon ; frapper un scarabée le fait pivoter, son dos d'or renvoie le rayon ; un glyphe touché s'allume | Le Premier Rayon → Les Deux Scarabées → Le Puits de Lumière (2 salles) → Le Sanctuaire de Râ (rayon + 2 yeux en 20 s) |
+| 4. L'Obélisque Brisé | **sabliers et portes de sable** : frapper un sablier le retourne ; ses portes s'enfoncent tant que le sable coule (elles ne se referment jamais sur le boulet) | La Chambre du Sablier → La Salle des Portes → Le Fût de l'Obélisque (2 salles) → L'Obélisque (3 yeux en 22 s) |
+| 5. Le Sphinx Mécanique (boss) | allumer les deux ânkhs ouvre son poitrail d'engrenages 7 s ; un tourbillon central renvoie le boulet vers lui | vaincu, il libère le **Chevalier Tonnerre** (onde de choc) |
+
+Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ailé et œil d'Horus, frise de lotus, cartouches, dunes, pyramides et palmiers en parallaxe ; bumpers-masques de lapis, flippers de lapis-lazuli, vases canopes à tête de chacal, cages cloutées d'or. Ambiances : désert, tombeau, Nil, couchant. Les 17 boulets égyptiens ont un nom et une histoire (Neferbou, Ramboulès, Khepri, Bastet, Hatchepsout…).
+
 **Boulets uniques** : chaque boulet captif a son nom, sa silhouette (ronde, haute, large, petite), son pelage, son regard et une tenue du thème de son monde : coiffe de plumes, capuche de jaguar, couronne solaire ou poncho pour les Aztèques, et plus tard némès, capuche de ménestrel, haut-de-forme ou visière. Le catalogue vit dans `src/data/boulets.ts`. Les niveaux à venir reçoivent une apparence générée, propre à leur monde. Ceux qui n'ont pas encore été libérés apparaissent **en silhouette** dans le menu, la fiche du niveau, le HUD et l'écran de fin.
 
 **Menu** : deux écrans.

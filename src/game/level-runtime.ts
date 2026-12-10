@@ -18,6 +18,12 @@ import {
   ExitGate,
   Lever,
   Mirror,
+  Hourglass,
+  SandGate,
+  Scarab,
+  SunGlyph,
+  SunSource,
+  Vortex,
   Jammer,
   Portal,
   ShieldBearer,
@@ -77,6 +83,15 @@ export interface Current {
   room: number;
 }
 
+/** Sables mouvants (monde). */
+export interface Quicksand {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  room: number;
+}
+
 export interface Hint {
   x: number;
   y: number;
@@ -114,6 +129,9 @@ export class LevelRuntime {
   /** État des leviers à plume (false = position de départ des aiguillages). */
   readonly levers = new Map<string, boolean>();
   readonly hints: Hint[] = [];
+  readonly quicksands: Quicksand[] = [];
+  /** Sabliers : temps de sable restant et durée totale, par id. */
+  readonly hourglasses = new Map<string, { left: number; time: number }>();
   /** Tous les boulets du niveau (cages + boss). */
   readonly bouletIds: string[] = [];
 
@@ -266,6 +284,29 @@ export class LevelRuntime {
       case 'lever':
         if (!this.levers.has(el.id)) this.levers.set(el.id, false);
         this.entities.push(new Lever(i, el.x, el.y + oy, el.id));
+        break;
+      case 'quicksand':
+        this.quicksands.push({ x0: el.x, y0: el.y + oy, x1: el.x + el.w, y1: el.y + el.h + oy, room: i });
+        break;
+      case 'vortex':
+        this.entities.push(new Vortex(i, el.x, el.y + oy, el.out, el.power ?? 1250, el.r ?? 34));
+        break;
+      case 'sunbeam':
+        this.entities.push(new SunSource(i, el.x, el.y + oy, el.angle));
+        break;
+      case 'scarab':
+        this.entities.push(new Scarab(i, el.x, el.y + oy, el.angles));
+        break;
+      case 'sunGlyph':
+        this.entities.push(new SunGlyph(i, el.x, el.y + oy, el.id));
+        break;
+      case 'hourglass':
+        if (!this.hourglasses.has(el.id)) this.hourglasses.set(el.id, { left: 0, time: el.time ?? 6 });
+        this.entities.push(new Hourglass(i, el.x, el.y + oy, el.id, el.time ?? 6));
+        break;
+      case 'sandGate':
+        if (!this.hourglasses.has(el.id)) this.hourglasses.set(el.id, { left: 0, time: 6 });
+        this.entities.push(new SandGate(i, el.id, el.x1, el.y1 + oy, el.x2, el.y2 + oy));
         break;
       case 'hint':
         this.hints.push({ x: el.x, y: el.y + oy, text: el.text, icon: el.icon, room: i });

@@ -8,6 +8,11 @@ import { level2 } from './aztec/level2';
 import { level3 } from './aztec/level3';
 import { level4 } from './aztec/level4';
 import { level5Boss } from './aztec/level5-boss';
+import { egypt1 } from './egypt/level1';
+import { egypt2 } from './egypt/level2';
+import { egypt3 } from './egypt/level3';
+import { egypt4 } from './egypt/level4';
+import { egypt5Boss } from './egypt/level5-boss';
 import { levelBouletIds } from './boulets';
 import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
 
@@ -61,7 +66,17 @@ export const WORLDS: WorldDef[] = [
     name: 'Désert des Pharaons',
     era: 'Âge des Sables',
     theme: { stone: '#b89a62', stoneDark: '#5e4a2a', accent: '#3fb6c9', glow: '#9ff0ff', vine: '#8a6a2a', sky: '#3a2a16' },
-    levels: stub('egypt', ['La Porte des Dunes', 'Les Greniers du Nil', 'La Chambre des Scarabées', 'L’Obélisque Brisé', 'Le Sphinx Mécanique']),
+    levels: stub(
+      'egypt',
+      ['La Porte des Dunes', 'Les Greniers du Nil', 'La Chambre des Scarabées', 'L’Obélisque Brisé', 'Le Sphinx Mécanique'],
+      {
+        1: { load: egypt1, introduces: 'Sables mouvants' },
+        2: { load: egypt2, introduces: 'Tourbillons de sable (lanceurs)' },
+        3: { load: egypt3, introduces: 'Rayon de Râ et scarabées-miroirs' },
+        4: { load: egypt4, introduces: 'Sabliers et portes de sable' },
+        5: { load: egypt5Boss, introduces: 'Deuxième boss' },
+      },
+    ),
   },
   {
     id: 'medieval',

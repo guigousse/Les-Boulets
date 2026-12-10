@@ -149,6 +149,101 @@ const C: Record<string, Record<string, BouletCharacter>> = {
       look: { ...fur(0), shape: 'round', furStyle: 'spiky', eyes: 'round', outfit: 'knight', accent: '#d9a441' },
     },
   },
+  'egypt-1': {
+    b1: {
+      name: 'Neferbou',
+      bio: 'Princesse des dunes, ne quitte jamais son némès.',
+      look: { ...fur(0), shape: 'small', furStyle: 'soft', eyes: 'big', outfit: 'nemes', accent: '#3a6ad8' },
+    },
+    b2: {
+      name: 'Ramboulès',
+      bio: 'Se prend pour un pharaon. Personne n’ose le contredire.',
+      look: { ...fur(3), shape: 'wide', furStyle: 'spiky', eyes: 'round', outfit: 'nemes', accent: '#e0b030' },
+    },
+    b3: {
+      name: 'Sétou',
+      bio: 'Gardien du puits de sable, d’humeur toujours égale.',
+      look: { ...fur(4), shape: 'round', furStyle: 'shaggy', eyes: 'sleepy', outfit: 'scarab', accent: '#2fb5a3' },
+    },
+    b4: {
+      name: 'Tiyi',
+      bio: 'Danseuse du désert, fardée jusqu’aux oreilles.',
+      look: { ...fur(5), shape: 'tall', furStyle: 'curly', eyes: 'big', outfit: 'kohl', accent: '#3a6ad8' },
+    },
+  },
+  'egypt-2': {
+    b1: {
+      name: 'Khéops',
+      bio: 'Rêve de bâtir la plus grande pyramide de boulets.',
+      look: { ...fur(1), shape: 'tall', furStyle: 'soft', eyes: 'tiny', outfit: 'nemes', accent: '#2fb5a3' },
+    },
+    b2: {
+      name: 'Hapi',
+      bio: 'Né sur les rives du Nil, il nage mieux qu’il ne roule.',
+      look: { ...fur(2), shape: 'round', furStyle: 'curly', eyes: 'round', outfit: 'scarab', accent: '#3a6ad8' },
+    },
+    b3: {
+      name: 'Nebou',
+      bio: 'Compte les sacs de blé du grenier, un par un.',
+      look: { ...fur(0), shape: 'wide', furStyle: 'shaggy', eyes: 'tiny', outfit: 'kohl', accent: '#e0b030' },
+    },
+    b4: {
+      name: 'Mérit',
+      bio: 'Fleur de lotus, elle sent bon même en cage.',
+      look: { ...fur(3), shape: 'small', furStyle: 'curly', eyes: 'sleepy', outfit: 'kohl', accent: '#2fb5a3' },
+    },
+  },
+  'egypt-3': {
+    b1: {
+      name: 'Khepri',
+      bio: 'Pousse le soleil chaque matin, comme les scarabées.',
+      look: { ...fur(2), shape: 'small', furStyle: 'spiky', eyes: 'big', outfit: 'scarab', accent: '#e0b030' },
+    },
+    b2: {
+      name: 'Ahmosé',
+      bio: 'Astronome royal, lit l’avenir dans les rayons de Râ.',
+      look: { ...fur(4), shape: 'tall', furStyle: 'soft', eyes: 'round', outfit: 'kohl', accent: '#3a6ad8' },
+    },
+    b3: {
+      name: 'Iset',
+      bio: 'Garde les miroirs du temple, toujours bien polie.',
+      look: { ...fur(5), shape: 'round', furStyle: 'soft', eyes: 'tiny', outfit: 'scarab', accent: '#2fb5a3' },
+    },
+    b4: {
+      name: 'Djéser',
+      bio: 'Architecte bougon, il a dessiné cette chambre (et s’y est enfermé).',
+      look: { ...fur(1), shape: 'wide', furStyle: 'curly', eyes: 'sleepy', outfit: 'nemes', accent: '#3a6ad8' },
+    },
+  },
+  'egypt-4': {
+    b1: {
+      name: 'Thoutou',
+      bio: 'Scribe à tête d’ibis, retourne les sabliers par habitude.',
+      look: { ...fur(0), shape: 'tall', furStyle: 'shaggy', eyes: 'big', outfit: 'scarab', accent: '#3a6ad8' },
+    },
+    b2: {
+      name: 'Bastet',
+      bio: 'Mi-boulet, mi-chat, retombe toujours sur ses pattes.',
+      look: { ...fur(3), shape: 'round', furStyle: 'soft', eyes: 'sleepy', outfit: 'kohl', accent: '#e0b030' },
+    },
+    b3: {
+      name: 'Pépi',
+      bio: 'Plus petit des tailleurs d’obélisques, plus grand des râleurs.',
+      look: { ...fur(2), shape: 'small', furStyle: 'shaggy', eyes: 'round', outfit: 'nemes', accent: '#2fb5a3' },
+    },
+    b4: {
+      name: 'Hatchepsout',
+      bio: 'Reine bâtisseuse, elle a gardé sa fausse barbe.',
+      look: { ...fur(5), shape: 'wide', furStyle: 'soft', eyes: 'big', outfit: 'nemes', accent: '#e0b030' },
+    },
+  },
+  'egypt-5': {
+    kb2: {
+      name: 'Chevalier Tonnerre',
+      bio: 'Enchaîné au Sphinx mécanique, sa secousse fait trembler le désert.',
+      look: { ...fur(3), shape: 'wide', furStyle: 'spiky', eyes: 'round', outfit: 'knight', accent: '#5fc6e8' },
+    },
+  },
 };
 
 const NAMES: Record<WorldTheme, string[]> = {

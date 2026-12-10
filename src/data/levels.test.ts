@@ -3,6 +3,11 @@ import { level2 } from './aztec/level2';
 import { level3 } from './aztec/level3';
 import { level4 } from './aztec/level4';
 import { level5Boss } from './aztec/level5-boss';
+import { egypt1 } from './egypt/level1';
+import { egypt2 } from './egypt/level2';
+import { egypt3 } from './egypt/level3';
+import { egypt4 } from './egypt/level4';
+import { egypt5Boss } from './egypt/level5-boss';
 import { KNIGHTS } from './knights';
 import type { ElementDef, LevelDef } from './types';
 import { WORLDS, playableOrder } from './worlds';
@@ -16,7 +21,7 @@ function elements(def: LevelDef): ElementDef[] {
 function validate(def: LevelDef): void {
   const puzzles = new Set(def.sections.flatMap((s) => (s.puzzles ?? []).map((p) => p.id)));
   puzzles.add(BOSS_DEFEATED);
-  const targets = new Set(elements(def).flatMap((e) => (e.type === 'target' ? [e.id] : [])));
+  const targets = new Set(elements(def).flatMap((e) => (e.type === 'target' || e.type === 'sunGlyph' ? [e.id] : [])));
   for (const s of def.sections) {
     for (const p of s.puzzles ?? []) for (const t of p.targets) expect(targets, `${p.id} → ${t}`).toContain(t);
   }
@@ -30,11 +35,11 @@ function validate(def: LevelDef): void {
     for (const e of r.elements) {
       if (e.type === 'door') expect(puzzles).toContain(e.puzzle);
       if (e.type === 'portal' && e.requires) expect(puzzles).toContain(e.requires);
-      if (e.type === 'current') {
+      if (e.type === 'current' || e.type === 'quicksand') {
         expect(e.x).toBeGreaterThanOrEqual(20);
         expect(e.x + e.w).toBeLessThanOrEqual(380);
         expect(e.y).toBeGreaterThanOrEqual(20);
-        if (e.sluice) expect(sluices).toContain(e.sluice);
+        if (e.type === 'current' && e.sluice) expect(sluices).toContain(e.sluice);
       } else if ('x' in e && 'y' in e) {
         expect(e.x).toBeGreaterThan(20);
         expect(e.x).toBeLessThan(380);
@@ -48,6 +53,10 @@ function validate(def: LevelDef): void {
     const els = sec.rooms.flatMap((r) => r.elements);
     const mirrors = new Set(els.flatMap((e) => (e.type === 'mirror' ? [e.id] : [])));
     for (const e of els) if (e.type === 'mirror') expect(mirrors, `${e.id} → ${e.to}`).toContain(e.to);
+    // Portes de sable et sabliers vont par paires.
+    const glasses = new Set(els.flatMap((e) => (e.type === 'hourglass' ? [e.id] : [])));
+    for (const e of els) if (e.type === 'sandGate') expect(glasses, `porte de sable ${e.id}`).toContain(e.id);
+    for (const e of els) if (e.type === 'scarab') expect(els.some((o) => o.type === 'sunbeam'), 'scarabée sans soleil').toBe(true);
     // Aiguillages et leviers vont par paires.
     const levers = new Set(els.flatMap((e) => (e.type === 'lever' ? [e.id] : [])));
     for (const e of els) if (e.type === 'diverter') expect(levers, `aiguillage ${e.id}`).toContain(e.id);
@@ -171,6 +180,34 @@ describe('boss et registre des mondes', () => {
       expect(w.levels).toHaveLength(5);
       expect(w.levels[4]!.isBoss).toBe(true);
     }
-    expect(playableOrder()).toEqual(['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5']);
+    expect(playableOrder()).toEqual(['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5', 'egypt-1', 'egypt-2', 'egypt-3', 'egypt-4', 'egypt-5']);
+  });
+});
+
+describe('Ère 2 — Désert des Pharaons', () => {
+  const defs = [egypt1(), egypt2(), egypt3(), egypt4(), egypt5Boss()];
+
+  test('5 niveaux cohérents, 4 boulets par niveau et 1 pour le boss (17)', () => {
+    let total = 0;
+    defs.forEach((def, i) => {
+      validate(def);
+      const n = new LevelRuntime(def).totalBoulets;
+      expect(n, def.id).toBe(i === 4 ? 1 : 4);
+      total += n;
+      if (i < 4) expect(def.sections.filter((s) => s.checkpoint), def.id).toHaveLength(3);
+    });
+    expect(total).toBe(17);
+  });
+
+  test('chaque niveau présente sa mécanique, le boss libère le Chevalier Tonnerre', () => {
+    const has = (def: LevelDef, t: ElementDef['type']) => elements(def).some((e) => e.type === t);
+    expect(has(defs[0]!, 'quicksand')).toBe(true);
+    expect(has(defs[1]!, 'vortex')).toBe(true);
+    expect(has(defs[2]!, 'scarab') && has(defs[2]!, 'sunGlyph')).toBe(true);
+    expect(has(defs[3]!, 'hourglass') && has(defs[3]!, 'sandGate')).toBe(true);
+    // Une mécanique à la fois : pas de rayon avant le niveau 3, pas de sablier avant le 4.
+    for (const d of defs.slice(0, 2)) expect(has(d, 'scarab') || has(d, 'hourglass')).toBe(false);
+    const boss = elements(defs[4]!).find((e) => e.type === 'boss');
+    expect(boss?.type === 'boss' && boss.boss.rewardKnight).toBe('tonnerre');
   });
 });

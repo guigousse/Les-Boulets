@@ -4,10 +4,10 @@
  */
 import { circle, segment } from '../core/physics';
 import type { CircleCollider, Collider, Contact, SegmentCollider } from '../core/physics';
-import type { BossDef, FlowDir, TargetVariant } from '../data/types';
+import type { BossDef, TargetVariant } from '../data/types';
 import type { HitOptions } from './scoring';
 
-export type FxKind = 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather';
+export type FxKind = 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather' | 'sand';
 
 export type SfxName =
   | 'warp'
@@ -37,7 +37,11 @@ export type SfxName =
   | 'comboLost'
   | 'spawn'
   | 'splash'
-  | 'sluice';
+  | 'sluice'
+  | 'sand'
+  | 'vortex'
+  | 'beam'
+  | 'hourglass';
 
 export interface Hooks {
   score(base: number, x: number, y: number, opts?: HitOptions): void;
@@ -56,6 +60,13 @@ export interface Hooks {
   warp(from: Mirror): void;
   toggleLever(id: string): void;
   leverState(id: string): boolean;
+  /** Le boulet entre dans un tourbillon de sable. */
+  vortex(v: Vortex): void;
+  /** Un sablier est retourné. */
+  flipHourglass(id: string, time: number): void;
+  /** Part de sable restante d'un sablier (0 = vide). */
+  hourglass(id: string): number;
+  ballPos(): { x: number; y: number; r: number };
   /** Multiplicateur de dégâts (Chevalier Brise-Roc). */
   damage(): number;
   popup(text: string, x: number, y: number, color?: string): void;
@@ -319,6 +330,150 @@ export class ShieldTrigger extends Entity {
   }
 }
 
+/** Tourbillon de sable : capteur qui happe le boulet (la session le fait tourner puis le lance). */
+export class Vortex extends Entity {
+  readonly kind = 'vortex';
+  readonly sensor: CircleCollider;
+  /** Direction de sortie (radians). */
+  readonly out: number;
+  /** Repos après une éjection : le boulet qui vient d'en sortir n'est pas repris. */
+  rest = 0;
+  constructor(room: number, x: number, y: number, outDeg: number, public power: number, public r: number) {
+    super(room, x, y);
+    this.out = (outDeg * Math.PI) / 180;
+    this.sensor = this.own(circle(x, y, r * 0.6, { sensor: true }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.rest = Math.max(0, this.rest - dt);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    h.vortex(this);
+  }
+}
+
+/** Soleil de Râ : source du rayon (aucun collider : il est gravé dans le mur). */
+export class SunSource extends Entity {
+  readonly kind = 'sunSource';
+  readonly angle: number;
+  constructor(room: number, x: number, y: number, angleDeg: number) {
+    super(room, x, y);
+    this.angle = (angleDeg * Math.PI) / 180;
+  }
+}
+
+/** Demi-longueur du miroir d'un scarabée (rayon). */
+export const SCARAB_MIRROR = 17;
+
+/** Scarabée-miroir : pivote à chaque coup ; son dos poli renvoie le rayon de Râ. */
+export class Scarab extends Entity {
+  readonly kind = 'scarab';
+  readonly angles: number[];
+  index = 0;
+  /** Orientation actuelle du miroir (radians), animée vers la cible. */
+  angle: number;
+  constructor(room: number, x: number, y: number, anglesDeg: number[]) {
+    super(room, x, y);
+    this.angles = anglesDeg.map((a) => (a * Math.PI) / 180);
+    this.angle = this.angles[0] ?? 0;
+    this.own(circle(x, y, 15, { restitution: 0.5, kick: 360, kickThreshold: 40 }));
+  }
+  get aim(): number {
+    return this.angles[this.index] ?? 0;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    let d = this.aim - this.angle;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    this.angle += Math.sign(d) * Math.min(Math.abs(d), dt * 8);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.3;
+    this.cooldown = 0.45;
+    this.index = (this.index + 1) % Math.max(1, this.angles.length);
+    h.score(200, this.x, this.y - 24);
+    h.sfx('lever');
+    h.fx('gold', this.x, this.y, 8);
+    h.shake(2);
+  }
+}
+
+/** Œil solaire : allumé seulement par le rayon de Râ (pas de collider). */
+export class SunGlyph extends Entity {
+  readonly kind = 'sunGlyph';
+  lit = false;
+  /** Le rayon le touche en ce moment. */
+  beamed = false;
+  constructor(room: number, x: number, y: number, public id: string) {
+    super(room, x, y);
+  }
+}
+
+/** Sablier : un coup le retourne et ouvre les portes de sable qui portent son id. */
+export class Hourglass extends Entity {
+  readonly kind = 'hourglass';
+  /** Rotation visuelle (0 → π quand on le retourne). */
+  turn = 0;
+  constructor(room: number, x: number, y: number, public id: string, public time: number) {
+    super(room, x, y);
+    this.own(circle(x, y, 16, { restitution: 0.5, kick: 340, kickThreshold: 40 }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.turn = Math.max(0, this.turn - dt * 6);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.3;
+    this.cooldown = 0.5;
+    this.turn = Math.PI;
+    h.flipHourglass(this.id, this.time);
+    h.score(200, this.x, this.y - 24);
+    h.sfx('hourglass');
+    h.fx('sand', this.x, this.y, 12);
+    h.shake(2);
+  }
+}
+
+/** Porte de sable : dalle qui s'enfonce tant que son sablier coule. */
+export class SandGate extends Entity {
+  readonly kind = 'sandGate';
+  /** 0 = fermée, 1 = enfoncée. */
+  open = 0;
+  readonly seg: SegmentCollider;
+  constructor(room: number, public id: string, public x1: number, public y1: number, public x2: number, public y2: number) {
+    super(room, (x1 + x2) / 2, (y1 + y2) / 2);
+    // Couchée, elle est à sens unique comme les planches aztèques : fermée,
+    // elle arrête le boulet qui monte mais le laisse toujours retomber.
+    const flat = Math.abs(y2 - y1) < Math.abs(x2 - x1);
+    this.seg = this.own(segment(x1, y1, x2, y2, { thickness: 7, restitution: 0.35, oneWayNormal: flat ? { x: 0, y: 1 } : null }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const want = h.hourglass(this.id) > 0;
+    if (want) {
+      if (this.open === 0) h.sfx('gate', 0.6);
+      this.open = Math.min(1, this.open + dt * 5);
+      this.seg.active = false;
+      return;
+    }
+    if (this.open <= 0) return;
+    // Elle ne se referme pas sur le boulet : elle attend qu'il soit passé.
+    const b = h.ballPos();
+    const dx = this.x2 - this.x1;
+    const dy = this.y2 - this.y1;
+    const l2 = dx * dx + dy * dy;
+    const t = Math.max(0, Math.min(1, ((b.x - this.x1) * dx + (b.y - this.y1) * dy) / l2));
+    const d = Math.hypot(b.x - (this.x1 + dx * t), b.y - (this.y1 + dy * t));
+    if (d < b.r + 12) return;
+    this.open = Math.max(0, this.open - dt * 4);
+    if (this.open === 0) {
+      this.seg.active = true;
+      h.sfx('clank', 0.6);
+    }
+  }
+}
+
 export const JAMMER_CHARGED = 2;
 export const JAMMER_CYCLE = 3.6;
 
@@ -544,6 +699,12 @@ export class BossEntity extends Entity {
 }
 
 export type AnyEntity =
+  | Vortex
+  | SunSource
+  | Scarab
+  | SunGlyph
+  | Hourglass
+  | SandGate
   | Bumper
   | Sling
   | Target

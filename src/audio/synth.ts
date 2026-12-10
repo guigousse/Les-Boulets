@@ -185,6 +185,22 @@ export class Synth {
       case 'spawn':
         this.tone(300, 0.2, 'sine', 0.15, 900);
         break;
+      case 'sand':
+        this.noise(0.35, 0.22 + i * 0.2, 700);
+        this.noise(0.2, 0.12, 2400, 0.05);
+        break;
+      case 'vortex':
+        this.noise(0.8, 0.25, 500);
+        this.tone(140, 0.8, 'sawtooth', 0.06, 520);
+        break;
+      case 'beam':
+        this.arp([1046, 1318, 1568, 2093], 0.05, 'sine', 0.1, 0.3);
+        this.tone(523, 0.5, 'triangle', 0.08, 1046);
+        break;
+      case 'hourglass':
+        this.tone(620, 0.08, 'triangle', 0.12, 420);
+        this.noise(0.6, 0.14, 3200, 0.05);
+        break;
     }
   }
 

@@ -43,6 +43,7 @@ export function offfield(room: RuntimeRoom): Pt[][] {
 
 export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palette): void {
   const rand = rng(room.index * 7919 + rt.def.id.length * 31 + 17);
+  const egypt = isEgyptLevel(rt);
 
   // 1. Jointoiement puis dalles biseautées.
   g.fillStyle = pal.grout;
@@ -86,17 +87,24 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
       g.lineTo(pts[3]![0], pts[3]![1]);
       g.stroke();
       if (rand() < 0.18) crack(g, x + w * rand(), y + rowH * rand(), rand);
-      if (rand() < 0.22) moss(g, x + (rand() < 0.5 ? 2 : w - 2), y + (rand() < 0.5 ? 2 : rowH - 2), pal, rand);
+      if (egypt) {
+        if (rand() < 0.3) hieroglyph(g, x + w / 2, y + rowH / 2, Math.floor(rand() * 6), pal);
+      } else if (rand() < 0.22) moss(g, x + (rand() < 0.5 ? 2 : w - 2), y + (rand() < 0.5 ? 2 : rowH - 2), pal, rand);
       x += w;
     }
   }
 
   // 2. Médaillon en mosaïque.
-  if (room.index % 2 === 0) sunStone(g, 200, 290, 118, pal, rand);
-  else fretMedallion(g, 200, 290, 108, pal, rand);
-
-  // 3. Frise en pyramides à degrés sous le plafond.
-  fretBand(g, 40, CEILING_Y + 6, 320, 16, pal);
+  if (egypt) {
+    if (room.index % 2 === 0) wingedSun(g, 200, 290, pal);
+    else eyeOfHorus(g, 200, 290, pal);
+    lotusBand(g, 40, CEILING_Y + 6, 320, 16, pal);
+  } else {
+    if (room.index % 2 === 0) sunStone(g, 200, 290, 118, pal, rand);
+    else fretMedallion(g, 200, 290, 108, pal, rand);
+    // 3. Frise en pyramides à degrés sous le plafond.
+    fretBand(g, 40, CEILING_Y + 6, 320, 16, pal);
+  }
 
   // 4. Fosse de vidange (salle de base) ou trou vers la sous-zone du dessous.
   const pit = g.createLinearGradient(0, 610, 0, ROOM_H);
@@ -131,8 +139,14 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   }
 
   // 5b. Lierres et racines.
-  for (let i = 0; i < 4; i++) vine(g, 40 + rand() * 320, CEILING_Y + 2, 50 + rand() * 150, pal, rand);
-  for (let i = 0; i < 3; i++) root(g, rand() < 0.5 ? 22 : 378, 90 + rand() * 380, pal, rand);
+  if (egypt) {
+    // Cartouches gravés le long des murs, et sable accumulé dans les coins.
+    for (const x of [34, 366]) cartouche(g, x, 120 + rand() * 60, pal, rand);
+    for (const x of [22, 378]) sandDrift(g, x, 470 + rand() * 30, pal);
+  } else {
+    for (let i = 0; i < 4; i++) vine(g, 40 + rand() * 320, CEILING_Y + 2, 50 + rand() * 150, pal, rand);
+    for (let i = 0; i < 3; i++) root(g, rand() < 0.5 ? 22 : 378, 90 + rand() * 380, pal, rand);
+  }
 
   // 5c. Voile : le décor inerte recule (désaturé, assombri) pour que
   // les éléments de jeu, peints en pleine couleur, ressortent.
@@ -608,6 +622,39 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
       g.lineTo(6, -6);
       g.stroke();
       break;
+    case 'sand':
+      for (const dy of [-4, 1, 6]) {
+        g.moveTo(-7, dy);
+        g.quadraticCurveTo(0, dy - 4, 7, dy);
+      }
+      g.stroke();
+      break;
+    case 'vortex':
+      for (let t = 0; t <= 1; t += 0.1) {
+        const a = t * 9;
+        const rr = 1 + t * 7;
+        if (t === 0) g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      g.stroke();
+      break;
+    case 'sun':
+      g.arc(0, 0, 3.5, 0, TAU);
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * TAU;
+        g.moveTo(Math.cos(a) * 5.5, Math.sin(a) * 5.5);
+        g.lineTo(Math.cos(a) * 8, Math.sin(a) * 8);
+      }
+      g.stroke();
+      break;
+    case 'hourglass':
+      g.moveTo(-5, -7);
+      g.lineTo(5, -7);
+      g.lineTo(-5, 7);
+      g.lineTo(5, 7);
+      g.closePath();
+      g.stroke();
+      break;
     case 'sluice':
       g.arc(0, 0, 6, 0, TAU);
       for (let k = 0; k < 3; k++) {
@@ -619,6 +666,289 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
       break;
   }
   g.restore();
+}
+
+/** Les niveaux de l'ère 2 (désert des pharaons) ont leur propre décor. */
+export function isEgyptLevel(rt: LevelRuntime): boolean {
+  return rt.def.id.startsWith('egypt');
+}
+
+/** Petit hiéroglyphe gravé dans une dalle (en creux). */
+function hieroglyph(g: G, x: number, y: number, kind: number, pal: Palette): void {
+  g.save();
+  g.translate(x, y);
+  g.strokeStyle = 'rgba(40,20,5,0.42)';
+  g.fillStyle = 'rgba(40,20,5,0.42)';
+  g.lineWidth = 2;
+  g.lineCap = 'round';
+  g.beginPath();
+  switch (kind) {
+    case 0: // ânkh
+      g.ellipse(0, -6, 4, 5, 0, 0, TAU);
+      g.moveTo(-7, 0);
+      g.lineTo(7, 0);
+      g.moveTo(0, 0);
+      g.lineTo(0, 12);
+      break;
+    case 1: // eau
+      for (const dy of [-4, 2, 8]) {
+        g.moveTo(-9, dy);
+        for (let k = 0; k < 4; k++) g.lineTo(-9 + k * 6 + 3, dy + (k % 2 ? 3 : -3));
+      }
+      break;
+    case 2: // oiseau
+      g.ellipse(0, 0, 7, 4, -0.3, 0, TAU);
+      g.moveTo(5, -3);
+      g.lineTo(9, -8);
+      g.moveTo(-2, 4);
+      g.lineTo(-2, 10);
+      g.moveTo(2, 4);
+      g.lineTo(2, 10);
+      break;
+    case 3: // roseau
+      g.moveTo(0, 10);
+      g.lineTo(0, -8);
+      g.moveTo(0, -8);
+      g.quadraticCurveTo(6, -6, 4, 0);
+      break;
+    case 4: // œil
+      g.ellipse(0, 0, 8, 4, 0, 0, TAU);
+      g.moveTo(2, 0);
+      g.arc(0, 0, 2, 0, TAU);
+      g.moveTo(-2, 4);
+      g.lineTo(-4, 10);
+      break;
+    default: // soleil
+      g.arc(0, 0, 6, 0, TAU);
+      g.moveTo(1.5, 0);
+      g.arc(0, 0, 1.5, 0, TAU);
+  }
+  g.stroke();
+  g.strokeStyle = 'rgba(255,240,200,0.18)';
+  g.lineWidth = 1;
+  g.translate(1, 1);
+  g.stroke();
+  g.restore();
+  void pal;
+}
+
+/** Disque solaire ailé, au centre de la salle. */
+function wingedSun(g: G, cx: number, cy: number, pal: Palette): void {
+  g.save();
+  g.globalAlpha = 0.85;
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < 4; row++) {
+      const len = 150 - row * 26;
+      const y0 = cy - 14 + row * 11;
+      g.fillStyle = row % 2 ? pal.turquoise : pal.gold;
+      g.beginPath();
+      g.moveTo(cx + side * 30, y0);
+      g.quadraticCurveTo(cx + side * (30 + len * 0.6), y0 - 18 + row * 4, cx + side * (30 + len), y0 - 26 + row * 7);
+      g.lineTo(cx + side * (30 + len - 10), y0 + 9);
+      g.quadraticCurveTo(cx + side * (30 + len * 0.5), y0 + 4, cx + side * 30, y0 + 10);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = pal.grout;
+      g.lineWidth = 1.5;
+      g.stroke();
+    }
+  }
+  // Cobras de part et d'autre du disque.
+  for (const side of [-1, 1]) {
+    g.strokeStyle = pal.gold;
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(cx + side * 22, cy + 26);
+    g.quadraticCurveTo(cx + side * 40, cy + 6, cx + side * 30, cy - 18);
+    g.stroke();
+  }
+  g.fillStyle = pal.red;
+  g.beginPath();
+  g.arc(cx, cy, 30, 0, TAU);
+  g.fill();
+  g.strokeStyle = pal.gold;
+  g.lineWidth = 5;
+  g.stroke();
+  g.fillStyle = 'rgba(255,240,200,0.3)';
+  g.beginPath();
+  g.arc(cx - 8, cy - 8, 12, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+/** Œil d'Horus en mosaïque, dans un cercle de lapis. */
+function eyeOfHorus(g: G, cx: number, cy: number, pal: Palette): void {
+  g.save();
+  g.globalAlpha = 0.85;
+  g.fillStyle = pal.grout;
+  g.beginPath();
+  g.arc(cx, cy, 104, 0, TAU);
+  g.fill();
+  g.strokeStyle = pal.gold;
+  g.lineWidth = 6;
+  g.stroke();
+  g.fillStyle = pal.turquoise;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * TAU;
+    g.beginPath();
+    g.arc(cx + Math.cos(a) * 90, cy + Math.sin(a) * 90, 5, 0, TAU);
+    g.fill();
+  }
+  g.translate(cx, cy);
+  g.strokeStyle = pal.gold;
+  g.lineWidth = 7;
+  g.lineCap = 'round';
+  // Sourcil.
+  g.beginPath();
+  g.moveTo(-58, -36);
+  g.quadraticCurveTo(0, -62, 58, -40);
+  g.stroke();
+  // Œil en amande.
+  g.fillStyle = '#f4e6c0';
+  g.beginPath();
+  g.moveTo(-56, 0);
+  g.quadraticCurveTo(0, -42, 50, -4);
+  g.quadraticCurveTo(0, 30, -56, 0);
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#1a1430';
+  g.beginPath();
+  g.arc(-2, -6, 17, 0, TAU);
+  g.fill();
+  // Larme et spirale.
+  g.beginPath();
+  g.moveTo(-10, 18);
+  g.lineTo(-18, 56);
+  g.moveTo(14, 16);
+  g.quadraticCurveTo(28, 46, 50, 40);
+  g.quadraticCurveTo(62, 30, 50, 22);
+  g.stroke();
+  g.restore();
+}
+
+/** Frise de lotus (alternance bouton / fleur) sous le plafond. */
+function lotusBand(g: G, x: number, y: number, len: number, h: number, pal: Palette): void {
+  g.save();
+  g.globalAlpha = 0.8;
+  g.fillStyle = pal.turquoise;
+  g.fillRect(x, y, len, h);
+  const u = h * 1.4;
+  let k = 0;
+  for (let px = x + u / 2; px < x + len; px += u, k++) {
+    g.fillStyle = k % 2 ? pal.gold : '#f4e6c0';
+    g.beginPath();
+    if (k % 2) {
+      g.ellipse(px, y + h * 0.55, u * 0.22, h * 0.38, 0, 0, TAU);
+    } else {
+      g.moveTo(px, y + h - 2);
+      g.lineTo(px - u * 0.38, y + 3);
+      g.lineTo(px - u * 0.12, y + h * 0.5);
+      g.lineTo(px, y + 2);
+      g.lineTo(px + u * 0.12, y + h * 0.5);
+      g.lineTo(px + u * 0.38, y + 3);
+      g.closePath();
+    }
+    g.fill();
+  }
+  g.globalAlpha = 0.9;
+  g.strokeStyle = pal.gold;
+  g.lineWidth = 1.5;
+  g.strokeRect(x, y, len, h);
+  g.restore();
+}
+
+/** Cartouche royal vertical gravé près d'un mur. */
+function cartouche(g: G, x: number, y: number, pal: Palette, rand: () => number): void {
+  g.save();
+  g.globalAlpha = 0.7;
+  g.strokeStyle = pal.gold;
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.roundRect(x - 11, y, 22, 110, 11);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(x - 12, y + 116);
+  g.lineTo(x + 12, y + 116);
+  g.stroke();
+  for (let i = 0; i < 4; i++) hieroglyph(g, x, y + 16 + i * 26, Math.floor(rand() * 6), pal);
+  g.restore();
+}
+
+/** Petit cône de sable accumulé au pied d'un mur. */
+function sandDrift(g: G, x: number, y: number, pal: Palette): void {
+  const dir = x < ROOM_W / 2 ? 1 : -1;
+  const grad = g.createLinearGradient(0, y - 20, 0, y + 20);
+  grad.addColorStop(0, pal.floorLight);
+  grad.addColorStop(1, pal.floorDark);
+  g.fillStyle = grad;
+  g.globalAlpha = 0.75;
+  g.beginPath();
+  g.moveTo(x, y - 26);
+  g.quadraticCurveTo(x + dir * 20, y + 4, x + dir * 52, y + 20);
+  g.lineTo(x, y + 20);
+  g.closePath();
+  g.fill();
+  g.globalAlpha = 1;
+}
+
+/** Bande de désert (côtés de l'écran) : ciel, pyramides, dunes et palmiers. */
+export function desertTile(pal: Palette, scale: number, seed: number): HTMLCanvasElement {
+  const W = 260;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(W * scale);
+  c.height = Math.ceil(ROOM_H * scale);
+  const g = c.getContext('2d')!;
+  g.scale(scale, scale);
+  const rand = rng(seed);
+  const sky = g.createLinearGradient(0, 0, 0, ROOM_H);
+  sky.addColorStop(0, mix(pal.jungle, '#ffffff', 0.25));
+  sky.addColorStop(1, mix(pal.jungle, '#000000', 0.35));
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, ROOM_H);
+  // Plusieurs bandes de paysage empilées (la tuile se répète verticalement).
+  for (let band = 0; band < 3; band++) {
+    const base = 200 + band * 233;
+    // Pyramides lointaines.
+    for (let i = 0; i < 2; i++) {
+      const px = rand() * W;
+      const ph = 50 + rand() * 50;
+      g.fillStyle = mix(pal.jungleLeaf, pal.jungle, 0.5);
+      poly(g, [[px - ph, base], [px, base - ph], [px + ph, base]]);
+      g.fill();
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      poly(g, [[px, base - ph], [px + ph, base], [px, base]]);
+      g.fill();
+    }
+    // Dunes.
+    for (const [col, dy] of [
+      [pal.jungleLeaf, 0],
+      [pal.jungleLeaf2, 34],
+    ] as const) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, base + dy);
+      for (let x = 0; x <= W; x += 20) g.lineTo(x, base + dy - 12 - Math.sin(x / 40 + band + dy) * 12);
+      g.lineTo(W, base + dy + 120);
+      g.lineTo(0, base + dy + 120);
+      g.closePath();
+      g.fill();
+    }
+    // Palmier.
+    const tx = 30 + rand() * (W - 60);
+    const ty = base + 30;
+    g.strokeStyle = mix(pal.jungle, '#000000', 0.55);
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(tx, ty + 40);
+    g.quadraticCurveTo(tx + 10, ty, tx + 4, ty - 40);
+    g.stroke();
+    g.fillStyle = mix(pal.moss, '#1a4a1a', 0.6);
+    for (let k = 0; k < 6; k++) {
+      const a = Math.PI + (k / 5) * Math.PI;
+      leaf(g, tx + 4 + Math.cos(a) * 14, ty - 40 + Math.sin(a) * 8 + 6, 22, a, mix(pal.moss, '#1a4a1a', 0.6));
+    }
+  }
+  return c;
 }
 
 /** Bande de jungle (côtés de l'écran), mise en cache par palette. */

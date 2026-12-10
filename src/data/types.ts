@@ -7,14 +7,26 @@
 
 export type Side = 'left' | 'right';
 
-export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal' | 'lotus';
+export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal' | 'lotus' | 'ankh' | 'eye';
 
 export type FlowDir = 'up' | 'down' | 'left' | 'right';
 
 /** Ambiance lumineuse d'une section (palette du décor). */
-export type Ambience = 'dawn' | 'jungle' | 'dusk' | 'blaze' | 'lagoon' | 'obsidian' | 'market';
+export type Ambience =
+  | 'dawn'
+  | 'jungle'
+  | 'dusk'
+  | 'blaze'
+  | 'lagoon'
+  | 'obsidian'
+  | 'market'
+  // Égypte.
+  | 'desert'
+  | 'tomb'
+  | 'nile'
+  | 'sunset';
 
-export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch';
+export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass';
 
 export type ElementDef =
   | { type: 'bumper'; x: number; y: number; r?: number }
@@ -55,6 +67,26 @@ export type ElementDef =
   | { type: 'diverter'; id: string; x: number; y: number; len: number; a: number; b: number }
   /** Levier à plume : chaque coup bascule les aiguillages qui portent son id. */
   | { type: 'lever'; id: string; x: number; y: number }
+  /** Sables mouvants (rectangle) : le boulet s'y enlise, freiné et à peine porté. */
+  | { type: 'quicksand'; x: number; y: number; w: number; h: number }
+  /**
+   * Tourbillon de sable : il happe le boulet, le fait tourner puis le projette
+   * dans la direction `out` (degrés, 0 = droite, -90 = haut) à la vitesse `power`.
+   */
+  | { type: 'vortex'; x: number; y: number; out: number; power?: number; r?: number }
+  /** Soleil de Râ : source d'un rayon de lumière tiré dans la direction `angle` (degrés). */
+  | { type: 'sunbeam'; x: number; y: number; angle: number }
+  /**
+   * Scarabée-miroir : il renvoie le rayon de Râ. Chaque coup le fait pivoter
+   * vers l'angle suivant de `angles` (orientation du miroir, degrés).
+   */
+  | { type: 'scarab'; x: number; y: number; angles: number[] }
+  /** Œil solaire : cible d'énigme que seul le rayon de Râ peut allumer. */
+  | { type: 'sunGlyph'; id: string; x: number; y: number }
+  /** Sablier : un coup le retourne ; les portes de sable `id` s'ouvrent tant que le sable coule. */
+  | { type: 'hourglass'; id: string; x: number; y: number; time?: number }
+  /** Porte de sable : dalle qui s'enfonce tant que le sablier `id` coule. */
+  | { type: 'sandGate'; id: string; x1: number; y1: number; x2: number; y2: number }
   /** Plaque gravée d'indice (tutoriel) : pictogramme + quelques mots. */
   | { type: 'hint'; x: number; y: number; text: string; icon: HintIcon };
 
@@ -95,6 +127,7 @@ export interface SectionDef {
 }
 
 export interface BossDef {
+  /** Identifiant (et apparence) : 'serpent-jade', 'sphinx'… */
   id: string;
   name: string;
   hp: number;

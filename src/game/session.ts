@@ -8,7 +8,8 @@ import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
-import { Cage, Jammer, Mirror, MIRROR_RADIUS, ShieldBearer, Target, Totem } from './entities';
+import { Cage, Jammer, Mirror, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex } from './entities';
+import type { AnyEntity } from './entities';
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
 import { RunState } from './scoring';
 import type { HitOptions, RunSnapshot } from './scoring';
@@ -36,6 +37,15 @@ export const CHRONO_FREE_BONUS = 10;
 /** Temps imparti en mode chrono : le temps « par » du niveau. */
 export function chronoLimit(def: LevelDef): number {
   return def.chronoTime ?? def.parTime;
+}
+
+/** Durée d'un tour de tourbillon avant l'éjection (s). */
+const VORTEX_SPIN = 0.85;
+
+/** Un rayon de Râ : sa ligne brisée et l'œil qu'il touche éventuellement. */
+export interface Beam {
+  pts: number[];
+  glyph: string | null;
 }
 
 export interface SessionOptions {
@@ -103,6 +113,11 @@ export class GameSession {
   readonly mode: GameMode;
   /** Mode chrono : temps restant (s), null en mode classique. */
   timeLeft: number | null = null;
+  /** Tourbillon qui tient le boulet. */
+  spinning: { v: Vortex; t: number; a0: number } | null = null;
+  /** Rayons de Râ du pas courant (pour le rendu). */
+  beams: Beam[] = [];
+  private inSand = false;
   currentRoom = 0;
   checkpoint: Checkpoint;
   readonly popups: Popup[] = [];
@@ -188,6 +203,19 @@ export class GameSession {
         this.popup('AIGUILLAGE !', this.ball.x, this.ball.y - 40, '#ffe27a');
       },
       leverState: (id) => this.runtime.levers.get(id) ?? false,
+      vortex: (v) => this.captureVortex(v),
+      flipHourglass: (id, time) => {
+        const hg = this.runtime.hourglasses.get(id);
+        if (!hg) return;
+        hg.time = time;
+        hg.left = time;
+        this.popup('LE SABLE COULE !', this.ball.x, this.ball.y - 40, '#ffe29a');
+      },
+      hourglass: (id) => {
+        const hg = this.runtime.hourglasses.get(id);
+        return hg && hg.time > 0 ? hg.left / hg.time : 0;
+      },
+      ballPos: () => this.ball,
       damage: () => (this.knightPower === 'breaker' ? 3 : 1),
       popup: (text, x, y, color) => this.popup(text, x, y, color),
     };
@@ -239,7 +267,7 @@ export class GameSession {
     for (const p of this.runtime.puzzles.values()) {
       if (!p.owns(id)) continue;
       const ev = p.hit(id);
-      const target = this.runtime.entities.find((e): e is Target => e instanceof Target && e.id === id);
+      const target = this.runtime.entities.find((e): e is Target | SunGlyph => (e instanceof Target || e instanceof SunGlyph) && e.id === id);
       const x = target?.x ?? 200;
       const y = target?.y ?? 0;
       if (ev === 'lit') {
@@ -339,8 +367,11 @@ export class GameSession {
       }
     }
 
+    for (const hg of rt.hourglasses.values()) hg.left = Math.max(0, hg.left - dt);
+    if (this.spinning) this.updateVortex(dt);
     this.applyFields(dt);
     for (const e of rt.entities) if (e.alive) e.update(dt, this.hooks);
+    this.traceBeams();
 
     const { contacts, flippers } = w.step(dt);
     for (const c of contacts) {
@@ -365,7 +396,7 @@ export class GameSession {
         this.sink.sfx('tick', 1 - p.remaining / Math.max(0.01, p.window));
       }
     }
-    for (const e of rt.entities) if (e instanceof Target) e.lit = this.targetLit(e.id);
+    for (const e of rt.entities) if (e instanceof Target || e instanceof SunGlyph) e.lit = this.targetLit(e.id);
 
     if (this.run.tick(dt)) this.sink.sfx('comboLost', 1);
     if (this.timeLeft !== null && this.tickChrono(dt)) return;
@@ -375,6 +406,132 @@ export class GameSession {
     if (this.status !== 'playing') return;
     this.checkDrain();
     this.checkStuck(dt);
+  }
+
+  // ————————————————————————————————————— Égypte
+  /** Le tourbillon happe le boulet : il tourne autour du centre, puis part. */
+  private captureVortex(v: Vortex): void {
+    const b = this.ball;
+    if (this.spinning || b.frozen || v.rest > 0) return;
+    this.spinning = { v, t: 0, a0: Math.atan2(b.y - v.y, b.x - v.x) };
+    b.frozen = true;
+    b.vx = b.vy = 0;
+    v.flash = 0.4;
+    this.sink.sfx('vortex', 1);
+    this.sink.fx('sand', b.x, b.y, 14);
+    this.hooks.score(150, v.x, v.y - 40);
+  }
+
+  private updateVortex(dt: number): void {
+    const s = this.spinning!;
+    const v = s.v;
+    const b = this.ball;
+    s.t += dt;
+    const k = Math.min(1, s.t / VORTEX_SPIN);
+    // Deux tours en se rapprochant du centre, et on finit aligné sur la sortie.
+    const turns = 2;
+    const a = v.out - (1 - k) * turns * Math.PI * 2;
+    const rr = v.r * (0.75 - 0.35 * k);
+    b.x = v.x + Math.cos(a) * rr;
+    b.y = v.y + Math.sin(a) * rr;
+    b.spin += dt * 30;
+    if (k < 1) return;
+    this.spinning = null;
+    b.frozen = false;
+    b.vx = Math.cos(v.out) * v.power;
+    b.vy = Math.sin(v.out) * v.power;
+    v.rest = 0.9;
+    v.flash = 0.4;
+    this.stuckTimer = 0;
+    this.shake = Math.min(14, this.shake + 4);
+    this.sink.sfx('nudge', 0.8);
+    this.sink.fx('sand', b.x, b.y, 18);
+  }
+
+  /** Trace les rayons de Râ : ils rebondissent sur les scarabées et allument les yeux solaires. */
+  private traceBeams(): void {
+    const rt = this.runtime;
+    this.beams = [];
+    const sources = rt.entities.filter((e): e is SunSource => e instanceof SunSource);
+    if (!sources.length) return;
+    const glyphs = rt.entities.filter((e): e is SunGlyph => e instanceof SunGlyph);
+    for (const g of glyphs) g.beamed = false;
+    for (const src of sources) {
+      const room = rt.rooms[src.room]!;
+      let x = src.x;
+      let y = src.y;
+      let dx = Math.cos(src.angle);
+      let dy = Math.sin(src.angle);
+      const pts = [x, y];
+      let glyph: SunGlyph | null = null;
+      let skip: AnyEntity | null = null;
+      for (let bounce = 0; bounce < 8; bounce++) {
+        let best = 1400;
+        let hit: { kind: 'stop' } | { kind: 'mirror'; s: Scarab } | { kind: 'glyph'; g: SunGlyph } = { kind: 'stop' };
+        // Murs de la salle.
+        for (const s of rt.statics) {
+          if (s.room !== src.room) continue;
+          const t = raySeg(x, y, dx, dy, s.ax, s.ay, s.bx, s.by);
+          if (t !== null && t > 0.5 && t < best) {
+            best = t;
+            hit = { kind: 'stop' };
+          }
+        }
+        for (const e of rt.entities) {
+          if (!e.alive || e.room !== src.room || e === skip) continue;
+          if (e instanceof Scarab) {
+            const cx = Math.cos(e.angle) * SCARAB_MIRROR;
+            const cy = Math.sin(e.angle) * SCARAB_MIRROR;
+            const t = raySeg(x, y, dx, dy, e.x - cx, e.y - cy, e.x + cx, e.y + cy);
+            if (t !== null && t > 0.5 && t < best) {
+              best = t;
+              hit = { kind: 'mirror', s: e };
+            }
+            continue;
+          }
+          if (e instanceof SunGlyph) {
+            const t = rayCircle(x, y, dx, dy, e.x, e.y, 14);
+            if (t !== null && t < best) {
+              best = t;
+              hit = { kind: 'glyph', g: e };
+            }
+            continue;
+          }
+          for (const c of e.colliders) {
+            if (!c.active || c.sensor) continue;
+            const t = c.kind === 'circle' ? rayCircle(x, y, dx, dy, c.x, c.y, c.r) : raySeg(x, y, dx, dy, c.ax, c.ay, c.bx, c.by);
+            if (t !== null && t > 0.5 && t < best) {
+              best = t;
+              hit = { kind: 'stop' };
+            }
+          }
+        }
+        x += dx * best;
+        y = Math.max(room.originY, Math.min(room.originY + ROOM_H, y + dy * best));
+        pts.push(x, y);
+        if (hit.kind === 'mirror') {
+          // Réflexion sur le plan du miroir.
+          const nx = -Math.sin(hit.s.angle);
+          const ny = Math.cos(hit.s.angle);
+          const d = dx * nx + dy * ny;
+          dx -= 2 * d * nx;
+          dy -= 2 * d * ny;
+          skip = hit.s;
+          continue;
+        }
+        if (hit.kind === 'glyph') glyph = hit.g;
+        break;
+      }
+      this.beams.push({ pts, glyph: glyph?.id ?? null });
+      if (glyph) {
+        glyph.beamed = true;
+        if (!this.targetLit(glyph.id)) {
+          this.onTarget(glyph.id);
+          this.sink.sfx('beam', 1);
+          this.sink.fx('gold', glyph.x, glyph.y, 16);
+        }
+      }
+    }
   }
 
   /** Un miroir désarmé se réarme dès que le boulet a quitté son disque. */
@@ -480,6 +637,21 @@ export class GameSession {
       this.sink.fx('water', b.x, b.y, 10);
     }
     this.inWater = wet;
+    // Sables mouvants : le boulet s'enlise (freiné, à peine porté par la gravité).
+    let sand = false;
+    for (const q of rt.quicksands) {
+      if (b.x < q.x0 || b.x > q.x1 || b.y < q.y0 || b.y > q.y1) continue;
+      sand = true;
+      const w = rt.world;
+      w.extraAy -= w.gravity * 0.72;
+      w.extraAx -= b.vx * 8;
+      w.extraAy -= b.vy * 8;
+    }
+    if (sand && !this.inSand) {
+      this.sink.sfx('sand', Math.min(1, Math.hypot(b.vx, b.vy) / 1200));
+      this.sink.fx('sand', b.x, b.y, 12);
+    }
+    this.inSand = sand;
     if (this.knightPower === 'magnet') {
       let best: Target | null = null;
       let bestD = 150;
@@ -593,6 +765,7 @@ export class GameSession {
 
   /** Un nouveau boulet arrive par le canon, en bas à gauche de la salle de base. */
   private loadCannon(): void {
+    this.spinning = null;
     const rt = this.runtime;
     const room = rt.rooms[rt.sections[this.currentSection]!.baseRoom]!;
     const b = this.ball;
@@ -612,6 +785,7 @@ export class GameSession {
 
   respawn(): void {
     this.cannon = null;
+    this.spinning = null;
     const sp = this.runtime.spawnFor(this.currentSection);
     const b = this.ball;
     b.x = sp.x;
@@ -670,4 +844,27 @@ export class GameSession {
 
 function easeOut(k: number): number {
   return 1 - Math.pow(1 - k, 3);
+}
+
+/** Distance le long du rayon (unitaire) jusqu'au segment AB, ou null. */
+function raySeg(px: number, py: number, dx: number, dy: number, ax: number, ay: number, bx: number, by: number): number | null {
+  const ex = bx - ax;
+  const ey = by - ay;
+  const den = dx * ey - dy * ex;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((ax - px) * ey - (ay - py) * ex) / den;
+  const u = ((ax - px) * dy - (ay - py) * dx) / den;
+  return t >= 0 && u >= 0 && u <= 1 ? t : null;
+}
+
+/** Distance le long du rayon (unitaire) jusqu'au cercle, ou null. */
+function rayCircle(px: number, py: number, dx: number, dy: number, cx: number, cy: number, r: number): number | null {
+  const fx = px - cx;
+  const fy = py - cy;
+  const b = fx * dx + fy * dy;
+  const c = fx * fx + fy * fy - r * r;
+  const disc = b * b - c;
+  if (disc < 0) return null;
+  const t = -b - Math.sqrt(disc);
+  return t >= 0 ? t : null;
 }
