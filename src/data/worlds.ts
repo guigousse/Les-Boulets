@@ -13,6 +13,11 @@ import { egypt2 } from './egypt/level2';
 import { egypt3 } from './egypt/level3';
 import { egypt4 } from './egypt/level4';
 import { egypt5Boss } from './egypt/level5-boss';
+import { medieval1 } from './medieval/level1';
+import { medieval2 } from './medieval/level2';
+import { medieval3 } from './medieval/level3';
+import { medieval4 } from './medieval/level4';
+import { medieval5Boss } from './medieval/level5-boss';
 import { levelBouletIds } from './boulets';
 import { withCoins } from './coin-layout';
 import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
@@ -87,7 +92,17 @@ export const WORLDS: WorldDef[] = [
     name: 'Citadelle Médiévale',
     era: 'Âge des Bannières',
     theme: { stone: '#7a7f88', stoneDark: '#33363c', accent: '#c0392b', glow: '#ff8a6a', vine: '#4f6b3a', sky: '#1a1d26' },
-    levels: stub('medieval', ['Les Remparts', 'La Forge', 'La Bibliothèque Enchaînée', 'Le Donjon', 'Le Dragon d’Airain']),
+    levels: stub(
+      'medieval',
+      ['Les Remparts', 'La Forge', 'La Bibliothèque Enchaînée', 'Le Donjon', 'Le Dragon d’Airain'],
+      {
+        1: { load: withCoins(medieval1), scoreGoal: 160000, introduces: 'Treuils et ponts-levis' },
+        2: { load: withCoins(medieval2), scoreGoal: 130000, introduces: 'Forge et grilles de fer' },
+        3: { load: withCoins(medieval3), scoreGoal: 90000, introduces: 'Clés et serrures' },
+        4: { load: withCoins(medieval4), scoreGoal: 130000, introduces: 'Gardes en armure' },
+        5: { load: withCoins(medieval5Boss), scoreGoal: 140000, introduces: 'Troisième boss' },
+      },
+    ),
   },
   {
     id: 'steam',

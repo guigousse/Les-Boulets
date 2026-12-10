@@ -7,7 +7,7 @@
 
 export type Side = 'left' | 'right';
 
-export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal' | 'lotus' | 'ankh' | 'eye';
+export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal' | 'lotus' | 'ankh' | 'eye' | 'bell' | 'crest';
 
 export type FlowDir = 'up' | 'down' | 'left' | 'right';
 
@@ -24,9 +24,15 @@ export type Ambience =
   | 'desert'
   | 'tomb'
   | 'nile'
-  | 'sunset';
+  | 'sunset'
+  // Médiéval.
+  | 'rampart'
+  | 'forge'
+  | 'library'
+  | 'dungeon'
+  | 'lair';
 
-export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass';
+export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass' | 'bridge' | 'fire' | 'key' | 'guard';
 
 export type ElementDef =
   | { type: 'bumper'; x: number; y: number; r?: number }
@@ -94,6 +100,24 @@ export type ElementDef =
   | { type: 'hourglass'; id: string; x: number; y: number; time?: number }
   /** Porte de sable : dalle qui s'enfonce tant que le sablier `id` coule. */
   | { type: 'sandGate'; id: string; x1: number; y1: number; x2: number; y2: number }
+  /** Treuil : un coup abaisse les ponts-levis `id` pendant `time` secondes. */
+  | { type: 'winch'; id: string; x: number; y: number; time?: number }
+  /**
+   * Pont-levis : planche articulée en (x, y), longue de `len`. Relevée (angle
+   * `a`, degrés) elle barre le passage ; abaissée (angle `b`) elle le libère,
+   * tant que son treuil tourne. Elle ne se relève jamais sur le boulet.
+   */
+  | { type: 'drawbridge'; id: string; x: number; y: number; len: number; a: number; b: number }
+  /** Forge (rectangle) : le boulet qui la traverse est chauffé à blanc (dégâts ×2). */
+  | { type: 'forge'; x: number; y: number; w: number; h: number }
+  /** Grille de fer : seul un boulet chauffé à la forge la fait céder. */
+  | { type: 'ironGate'; x1: number; y1: number; x2: number; y2: number; hp?: number }
+  /** Clé : le boulet la ramasse en passant et la porte jusqu'à sa serrure. */
+  | { type: 'key'; id: string; x: number; y: number }
+  /** Serrure : frappée avec la bonne clé, elle compte comme une cible `id` allumée. */
+  | { type: 'lock'; id: string; key: string; x: number; y: number }
+  /** Garde en armure : patrouille (±dx) ; vaincu, il compte comme une cible `id`. */
+  | { type: 'guard'; id: string; x: number; y: number; dx: number; period?: number; hp?: number }
   /** Plaque gravée d'indice (tutoriel) : pictogramme + quelques mots. */
   | { type: 'hint'; x: number; y: number; text: string; icon: HintIcon };
 

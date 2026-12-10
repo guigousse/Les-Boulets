@@ -36,6 +36,12 @@ import {
   Hourglass,
   SandGate,
   SCARAB_MIRROR,
+  Winch,
+  Drawbridge,
+  IronGate,
+  KeyItem,
+  Lock,
+  Guard,
 } from '../game/entities';
 import type { AnyEntity } from '../game/entities';
 import type { Current, LevelRuntime, Quicksand, RuntimeRoom } from '../game/level-runtime';
@@ -51,7 +57,7 @@ import { drawBallFire, drawHeart } from './fire';
 import { fireLevel } from '../game/scoring';
 import type { Mood } from './boulet';
 import { Camera } from './camera';
-import { desertTile, isEgyptLevel, jungleTile, leaf, paintRoom, rng } from './decor';
+import { castleTile, desertTile, isEgyptLevel, isMedievalLevel, jungleTile, leaf, paintRoom, rng } from './decor';
 import { Particles } from './particles';
 
 const TAU = Math.PI * 2;
@@ -70,6 +76,7 @@ export class WorldRenderer {
   private lastWarps = 0;
   /** Niveau de l'ère égyptienne : décor et éléments au style des pharaons. */
   private egypt = false;
+  private castle = false;
 
   constructor(private theme: Theme) {}
 
@@ -126,6 +133,7 @@ export class WorldRenderer {
     const rt = session.runtime;
     const cam = this.camera;
     this.egypt = isEgyptLevel(rt);
+    this.castle = isMedievalLevel(rt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0a0806';
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -154,6 +162,7 @@ export class WorldRenderer {
 
     for (const c of rt.currents) if (c.y1 > top && c.y0 < bottom) this.drawCurrent(ctx, rt, c);
     for (const q of rt.quicksands) if (q.y1 > top && q.y0 < bottom) this.drawQuicksand(ctx, q, this.pal(rt, rt.rooms[q.room]!));
+    for (const f of rt.forges) if (f.y1 > top && f.y0 < bottom) this.drawForge(ctx, f);
     for (const r of visible) {
       const pal = this.pal(rt, r);
       this.drawUpdrafts(ctx, rt, r, pal);
@@ -193,11 +202,15 @@ export class WorldRenderer {
 
   private drawJungle(ctx: CanvasRenderingContext2D, room: RuntimeRoom, pal: Palette): void {
     const cam = this.camera;
-    const key = `${this.egypt ? 'desert' : 'jungle'}${pal.jungle}`;
+    const key = `${this.castle ? 'castle' : this.egypt ? 'desert' : 'jungle'}${pal.jungle}`;
     let tile = this.jungleCache.get(key);
     if (!tile) {
       const seed = pal.jungle.length * 97 + pal.jungleLeaf.charCodeAt(3);
-      tile = this.egypt ? desertTile(pal, this.bgScale, seed) : jungleTile(pal, this.bgScale, seed);
+      tile = this.castle
+        ? castleTile(pal, this.bgScale, seed)
+        : this.egypt
+          ? desertTile(pal, this.bgScale, seed)
+          : jungleTile(pal, this.bgScale, seed);
       this.jungleCache.set(key, tile);
     }
     const w = 260;
@@ -472,7 +485,13 @@ export class WorldRenderer {
     if (e instanceof SunGlyph) return this.drawSunGlyph(ctx, e, pal);
     if (e instanceof Hourglass) return this.drawHourglass(ctx, e, s, pal);
     if (e instanceof SandGate) return this.drawSandGate(ctx, e, s, pal);
+    if (e instanceof Winch) return this.drawWinch(ctx, e, s, pal);
+    if (e instanceof Drawbridge) return this.drawDrawbridge(ctx, e, pal);
+    if (e instanceof Lock) return this.drawLock(ctx, e, pal);
     if (!e.alive) return;
+    if (e instanceof IronGate) return this.drawIronGate(ctx, e);
+    if (e instanceof KeyItem) return this.drawKey(ctx, e.x, e.y + Math.sin(this.time * 3 + e.x) * 3, 1, this.time * 0.8);
+    if (e instanceof Guard) return this.drawGuard(ctx, e, pal);
     if (e instanceof Target) return this.drawTarget(ctx, e, pal);
     if (e instanceof Totem) return this.drawTotem(ctx, e, pal);
     if (e instanceof ShieldBearer) return this.drawShieldBearer(ctx, e, pal);
@@ -780,6 +799,7 @@ export class WorldRenderer {
   /** Bumper : tête de pierre sculptée aux yeux-lunettes (esprit de la pluie). */
   private drawBumper(ctx: CanvasRenderingContext2D, b: Bumper, pal: Palette): void {
     if (this.egypt) return this.drawBumperEgypt(ctx, b, pal);
+    if (this.castle) return this.drawBumperCastle(ctx, b, pal);
     const f = b.flash > 0 ? b.flash / 0.18 : 0;
     const r = b.r * (1 + f * 0.14);
     ctx.save();
@@ -1047,6 +1067,78 @@ export class WorldRenderer {
         ctx.fill();
         break;
       }
+      case 'bell': {
+        if (lit) this.glow(ctx, t.x, t.y, 44, 'rgba(255,210,90,0.55)');
+        const swing = lit ? Math.sin(this.time * 9) * 0.25 : t.flash * 2;
+        ctx.save();
+        ctx.translate(t.x, t.y - t.r - 4);
+        // Potence.
+        ctx.strokeStyle = '#4a3020';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-t.r - 4, 0);
+        ctx.lineTo(t.r + 4, 0);
+        ctx.stroke();
+        ctx.rotate(swing);
+        const g = ctx.createLinearGradient(-t.r, 0, t.r, 0);
+        g.addColorStop(0, lit ? '#fff0a0' : '#b8862a');
+        g.addColorStop(0.5, lit ? '#ffd45c' : '#e0a93a');
+        g.addColorStop(1, lit ? '#e0a92e' : '#6a4a14');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(-5, 2);
+        ctx.quadraticCurveTo(-t.r * 0.9, 6, -t.r, t.r * 2);
+        ctx.lineTo(t.r, t.r * 2);
+        ctx.quadraticCurveTo(t.r * 0.9, 6, 5, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#3a2408';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#3a2408';
+        ctx.beginPath();
+        ctx.arc(0, t.r * 2 + 2, 4, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        if (!lit) {
+          ctx.strokeStyle = `rgba(255,220,120,${0.25 + pulse * 0.4})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, t.r + 6, 0, TAU);
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'crest': {
+        if (lit) this.glow(ctx, t.x, t.y, 44, 'rgba(255,120,90,0.5)');
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        const R = t.r + 2;
+        ctx.beginPath();
+        ctx.moveTo(-R, -R);
+        ctx.lineTo(R, -R);
+        ctx.lineTo(R, 0);
+        ctx.quadraticCurveTo(R, R * 0.8, 0, R * 1.2);
+        ctx.quadraticCurveTo(-R, R * 0.8, -R, 0);
+        ctx.closePath();
+        ctx.fillStyle = lit ? '#e0473c' : '#5a3a3a';
+        ctx.fill();
+        ctx.strokeStyle = lit ? '#ffd45c' : `rgba(255,200,120,${0.4 + pulse * 0.4})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = lit ? '#ffd45c' : '#8a6a4a';
+        ctx.beginPath();
+        ctx.moveTo(-R, 2);
+        ctx.lineTo(0, -8);
+        ctx.lineTo(R, 2);
+        ctx.lineTo(R, 8);
+        ctx.lineTo(0, -2);
+        ctx.lineTo(-R, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        break;
+      }
       case 'crystal':
       case 'switch': {
         if (lit) this.glow(ctx, t.x, t.y, 40, 'rgba(120,255,200,0.5)');
@@ -1096,6 +1188,7 @@ export class WorldRenderer {
   /** Totem-Compteur : petit mât peint, coiffé de plumes. */
   private drawTotem(ctx: CanvasRenderingContext2D, t: Totem, pal: Palette): void {
     if (this.egypt) return this.drawCanopic(ctx, t, pal);
+    if (this.castle) return this.drawBrazier(ctx, t, pal);
     const wob = Math.sin(t.t * 3 + t.x) * 0.07;
     ctx.save();
     ctx.translate(t.x, t.y);
@@ -1335,7 +1428,7 @@ export class WorldRenderer {
       });
     }
     const bars = Math.max(2, Math.round(7 * (c.hp / c.maxHp)));
-    ctx.strokeStyle = this.egypt ? '#b8874a' : '#2f6a22';
+    ctx.strokeStyle = this.castle ? '#6a707a' : this.egypt ? '#b8874a' : '#2f6a22';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
     for (let i = 0; i < bars; i++) {
@@ -1346,7 +1439,7 @@ export class WorldRenderer {
       ctx.quadraticCurveTo(x + Math.sin(this.time * 2 + i) * 3, c.y, x, c.y + 22);
       ctx.stroke();
     }
-    ctx.strokeStyle = this.egypt ? pal.gold : '#6b4a24';
+    ctx.strokeStyle = this.egypt || this.castle ? pal.gold : '#6b4a24';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(c.x + shake, c.y, 24, 0, TAU);
@@ -1514,6 +1607,7 @@ export class WorldRenderer {
 
   private drawBoss(ctx: CanvasRenderingContext2D, b: BossEntity, s: GameSession): void {
     if (b.def.id === 'sphinx') return this.drawSphinx(ctx, b, s);
+    if (b.def.id === 'dragon') return this.drawDragon(ctx, b, s);
     const open = s.runtime.isSolved(b.def.vulnerableWhen);
     const hurt = b.hurt > 0;
     ctx.save();
@@ -1578,6 +1672,11 @@ export class WorldRenderer {
       }
     }
     ctx.restore();
+    this.drawBossBar(ctx, b, s, open);
+  }
+
+  /** Jauge de vie du boss, et temps de garde ouverte restant. */
+  private drawBossBar(ctx: CanvasRenderingContext2D, b: BossEntity, s: GameSession, open: boolean): void {
     const w = 120;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(b.x - w / 2, b.y - 82, w, 10);
@@ -1589,6 +1688,478 @@ export class WorldRenderer {
       ctx.fillStyle = '#ffd45c';
       ctx.fillRect(b.x - w / 2 + 2, b.y - 70, (w - 4) * (p.rearmRemaining / total), 3);
     }
+  }
+
+  // ————————————————————————————————————— Ère médiévale
+  /** Bumper médiéval : rondache écartelée à umbo de bronze. */
+  private drawBumperCastle(ctx: CanvasRenderingContext2D, b: Bumper, pal: Palette): void {
+    const f = b.flash > 0 ? b.flash / 0.18 : 0;
+    const r = b.r * (1 + f * 0.14);
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(3, 6, r, r * 0.9, 0, 0, TAU);
+    ctx.fill();
+    for (let q = 0; q < 4; q++) {
+      ctx.fillStyle = q % 2 ? pal.red : pal.turquoise;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, r, (q * Math.PI) / 2, ((q + 1) * Math.PI) / 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = f > 0 ? '#fff6c8' : pal.gold;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 2, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = '#d8d8d8';
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * (r - 2), Math.sin(a) * (r - 2), 1.8, 0, TAU);
+      ctx.fill();
+    }
+    const g = ctx.createRadialGradient(-r * 0.15, -r * 0.15, 1, 0, 0, r * 0.4);
+    g.addColorStop(0, f > 0 ? '#ffffff' : '#ffe8a0');
+    g.addColorStop(1, '#a8742a');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.38, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Totem médiéval : brasero de fer sur une colonne de pierre. */
+  private drawBrazier(ctx: CanvasRenderingContext2D, t: Totem, pal: Palette): void {
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(3, 20, 15, 5, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = t.flash > 0 ? '#ffffff' : pal.wallLight;
+    ctx.strokeStyle = pal.grout;
+    ctx.lineWidth = 2;
+    ctx.fillRect(-9, -4, 18, 24);
+    ctx.strokeRect(-9, -4, 18, 24);
+    ctx.fillRect(-12, 16, 24, 5);
+    ctx.fillStyle = '#3a3e46';
+    ctx.beginPath();
+    ctx.moveTo(-15, -12);
+    ctx.lineTo(15, -12);
+    ctx.lineTo(9, -3);
+    ctx.lineTo(-9, -3);
+    ctx.closePath();
+    ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const fx = -7 + i * 7;
+      const fh = 12 + Math.sin(this.time * 9 + i * 2 + t.x) * 4;
+      ctx.fillStyle = i === 1 ? '#ffd45c' : '#ff7a2a';
+      ctx.beginPath();
+      ctx.moveTo(fx - 5, -12);
+      ctx.quadraticCurveTo(fx, -12 - fh * 1.2, fx + 5, -12);
+      ctx.fill();
+    }
+    ctx.restore();
+    this.glow(ctx, t.x, t.y - 18, 34, 'rgba(255,150,60,0.3)');
+  }
+  /** Treuil : tambour de bois cerclé de fer et sa manivelle. */
+  private drawWinch(ctx: CanvasRenderingContext2D, w: Winch, s: GameSession, pal: Palette): void {
+    const active = s.runtime.hourglasses.get(w.id);
+    const frac = active && active.left > 0 ? active.left / active.time : 0;
+    if (frac > 0) this.glow(ctx, w.x, w.y, 40, 'rgba(255,210,90,0.4)');
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    // Montants.
+    ctx.fillStyle = '#4a3020';
+    ctx.fillRect(-18, -4, 5, 24);
+    ctx.fillRect(13, -4, 5, 24);
+    ctx.rotate(w.spin);
+    ctx.fillStyle = w.flash > 0 ? '#fff2c0' : '#8a5a2a';
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#2a1a0c';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = '#9aa0a8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, TAU);
+    ctx.stroke();
+    // Rayons de la manivelle.
+    ctx.strokeStyle = '#5a3a1a';
+    ctx.lineWidth = 3;
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * TAU;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * 18, Math.sin(a) * 18);
+      ctx.stroke();
+    }
+    ctx.fillStyle = pal.gold;
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    if (frac > 0) {
+      ctx.strokeStyle = '#ffd45c';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, 24, -Math.PI / 2, -Math.PI / 2 + frac * TAU);
+      ctx.stroke();
+    }
+  }
+
+  /** Pont-levis : tablier de planches cerclé de fer, chaînes vers le mur. */
+  private drawDrawbridge(ctx: CanvasRenderingContext2D, d: Drawbridge, pal: Palette): void {
+    const a = d.angle;
+    const ex = d.x + Math.cos(a) * d.len;
+    const ey = d.y + Math.sin(a) * d.len;
+    ctx.save();
+    // Chaînes.
+    ctx.strokeStyle = 'rgba(180,180,190,0.8)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(d.x + Math.cos(a) * d.len * 0.15, d.y - 60);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.translate(d.x, d.y);
+    ctx.rotate(a);
+    ctx.fillStyle = '#7a4e26';
+    ctx.fillRect(0, -7, d.len, 14);
+    ctx.strokeStyle = '#3a220c';
+    ctx.lineWidth = 1.5;
+    for (let x = 12; x < d.len; x += 12) {
+      ctx.beginPath();
+      ctx.moveTo(x, -7);
+      ctx.lineTo(x, 7);
+      ctx.stroke();
+    }
+    ctx.strokeRect(0, -7, d.len, 14);
+    ctx.fillStyle = '#5a5f68';
+    for (const x of [d.len * 0.25, d.len * 0.75]) ctx.fillRect(x - 3, -7, 6, 14);
+    ctx.fillStyle = pal.gold;
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Grille de fer : barreaux, plus rougeoyants à chaque coup chaud. */
+  private drawIronGate(ctx: CanvasRenderingContext2D, g: IronGate): void {
+    const dx = g.seg.bx - g.seg.ax;
+    const dy = g.seg.by - g.seg.ay;
+    const len = Math.hypot(dx, dy);
+    const dmg = 1 - g.hp / g.maxHp;
+    ctx.save();
+    ctx.translate(g.seg.ax, g.seg.ay);
+    ctx.rotate(Math.atan2(dy, dx));
+    const hot = dmg > 0 ? `rgba(255,${120 - dmg * 60},40,${0.5 + dmg * 0.4})` : null;
+    ctx.fillStyle = g.flash > 0 ? '#e8eef8' : '#4a4f58';
+    ctx.fillRect(0, -6, len, 12);
+    ctx.strokeStyle = '#1a1c20';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(0, -6, len, 12);
+    // Rivets et croisillons.
+    ctx.strokeStyle = '#8a909a';
+    ctx.lineWidth = 2;
+    for (let x = 10; x < len; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x - 5, -5);
+      ctx.lineTo(x + 5, 5);
+      ctx.moveTo(x + 5, -5);
+      ctx.lineTo(x - 5, 5);
+      ctx.stroke();
+    }
+    if (hot) {
+      ctx.fillStyle = hot;
+      ctx.fillRect(len * 0.3, -6, len * 0.4, 12);
+    }
+    ctx.restore();
+  }
+
+  /** Clé dorée (au sol ou portée par le boulet). */
+  private drawKey(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, rot: number): void {
+    this.glow(ctx, x, y, 26 * scale, 'rgba(255,220,100,0.45)');
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.rotate(Math.sin(rot) * 0.4 - 0.6);
+    ctx.strokeStyle = '#5a3a08';
+    ctx.fillStyle = '#ffd45c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(-9, 0, 7, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#5a3a08';
+    ctx.beginPath();
+    ctx.arc(-9, 0, 3, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#ffd45c';
+    ctx.fillRect(-2, -2.5, 18, 5);
+    ctx.strokeRect(-2, -2.5, 18, 5);
+    ctx.fillRect(10, 2, 3, 6);
+    ctx.fillRect(14, 2, 3, 4);
+    ctx.restore();
+  }
+
+  /** Serrure : plaque de fer et trou de serrure ; ouverte, elle rayonne. */
+  private drawLock(ctx: CanvasRenderingContext2D, l: Lock, pal: Palette): void {
+    if (l.lit) this.glow(ctx, l.x, l.y, 46, 'rgba(255,210,90,0.55)');
+    ctx.save();
+    ctx.translate(l.x, l.y);
+    ctx.fillStyle = l.flash > 0 ? '#fff2c0' : l.lit ? pal.gold : '#5a5f68';
+    ctx.strokeStyle = '#1a1c20';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-15, -17, 30, 34, 6);
+    ctx.fill();
+    ctx.stroke();
+    // Anse du cadenas.
+    ctx.strokeStyle = l.lit ? '#fff0a0' : '#8a909a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, -17 - (l.lit ? 6 : 0), 9, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#1a1c20';
+    ctx.beginPath();
+    ctx.arc(0, -3, 4.5, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-2.5, -1);
+    ctx.lineTo(2.5, -1);
+    ctx.lineTo(3.5, 9);
+    ctx.lineTo(-3.5, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Garde en armure : heaume, plastron et hallebarde ; ses points de vie en écus. */
+  private drawGuard(ctx: CanvasRenderingContext2D, g: Guard, pal: Palette): void {
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    if (g.hurt > 0) ctx.translate((Math.random() - 0.5) * 4, 0);
+    const steel = g.flash > 0 ? '#ffffff' : '#a8b0bc';
+    // Hallebarde.
+    ctx.strokeStyle = '#5a3a1a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(g.dir * 22, 18);
+    ctx.lineTo(g.dir * 22, -34);
+    ctx.stroke();
+    ctx.fillStyle = '#c8ced8';
+    ctx.beginPath();
+    ctx.moveTo(g.dir * 22, -42);
+    ctx.lineTo(g.dir * 30, -30);
+    ctx.lineTo(g.dir * 22, -26);
+    ctx.closePath();
+    ctx.fill();
+    // Corps (plastron).
+    ctx.fillStyle = steel;
+    ctx.strokeStyle = '#2a2e36';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 17, 15, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = pal.red;
+    ctx.fillRect(-4, -4, 8, 22);
+    // Heaume.
+    ctx.fillStyle = steel;
+    ctx.beginPath();
+    ctx.arc(0, -12, 13, Math.PI, 0);
+    ctx.lineTo(13, -2);
+    ctx.lineTo(-13, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#1a1c20';
+    ctx.fillRect(-9 + g.dir * 2, -12, 18, 3);
+    // Plumet.
+    ctx.fillStyle = pal.red;
+    ctx.beginPath();
+    ctx.ellipse(-g.dir * 4, -27, 4, 8, -g.dir * 0.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    // Points de vie.
+    for (let i = 0; i < g.maxHp; i++) {
+      ctx.fillStyle = i < g.hp ? '#ffd45c' : 'rgba(0,0,0,0.4)';
+      ctx.beginPath();
+      ctx.arc(g.x - (g.maxHp - 1) * 5 + i * 10, g.y + 28, 3.5, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  /** Forge : lit de braises qui rougeoie, flammes dansantes. */
+  private drawForge(ctx: CanvasRenderingContext2D, f: Quicksand): void {
+    const w = f.x1 - f.x0;
+    const h = f.y1 - f.y0;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(f.x0, f.y0, w, h, 12);
+    const g = ctx.createLinearGradient(0, f.y0, 0, f.y1);
+    g.addColorStop(0, '#5a1a0a');
+    g.addColorStop(1, '#ff7a2a');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = '#2a1410';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.clip();
+    const r = rng(Math.round(f.x0 * 7 + f.y0));
+    for (let i = 0; i < w * h * 0.006; i++) {
+      const cx = f.x0 + r() * w;
+      const cy = f.y0 + h * 0.4 + r() * h * 0.6;
+      const k = 0.5 + Math.sin(this.time * 4 + i) * 0.5;
+      ctx.fillStyle = `rgba(255,${150 + k * 90},${40 + k * 60},${0.5 + k * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2 + r() * 3, 0, TAU);
+      ctx.fill();
+    }
+    // Flammes.
+    for (let i = 0; i < 5; i++) {
+      const fx = f.x0 + ((i + 0.5) / 5) * w;
+      const fh = h * (0.45 + Math.sin(this.time * 7 + i * 1.7) * 0.15);
+      ctx.fillStyle = 'rgba(255,170,60,0.75)';
+      ctx.beginPath();
+      ctx.moveTo(fx - 8, f.y1);
+      ctx.quadraticCurveTo(fx - 6, f.y1 - fh * 0.6, fx, f.y1 - fh);
+      ctx.quadraticCurveTo(fx + 6, f.y1 - fh * 0.6, fx + 8, f.y1);
+      ctx.fill();
+    }
+    ctx.restore();
+    this.glow(ctx, f.x0 + w / 2, f.y0 + h / 2, Math.max(w, h) * 0.8, 'rgba(255,120,40,0.35)');
+  }
+
+  /** Le Dragon d'Airain : bronze riveté, ailes déployées ; la gueule s'ouvre quand les cloches sonnent. */
+  private drawDragon(ctx: CanvasRenderingContext2D, b: BossEntity, s: GameSession): void {
+    const open = s.runtime.isSolved(b.def.vulnerableWhen);
+    const hurt = b.hurt > 0;
+    const t = this.time;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    if (hurt) ctx.translate((Math.random() - 0.5) * 6, 0);
+    const bronze = hurt ? '#ffffff' : '#b07a3a';
+    const dark = '#5a3a18';
+    // Ailes.
+    for (const side of [-1, 1]) {
+      const flap = Math.sin(t * 3) * 0.15;
+      ctx.save();
+      ctx.rotate(side * flap);
+      ctx.fillStyle = '#7a4a22';
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(side * 30, -10);
+      ctx.lineTo(side * 120, -60);
+      ctx.lineTo(side * 110, -20);
+      ctx.lineTo(side * 128, 0);
+      ctx.lineTo(side * 100, 10);
+      ctx.lineTo(side * 108, 34);
+      ctx.lineTo(side * 40, 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#c8924a';
+      ctx.lineWidth = 2;
+      for (const [x, y] of [[120, -60], [128, 0], [108, 34]] as const) {
+        ctx.beginPath();
+        ctx.moveTo(side * 34, 0);
+        ctx.lineTo(side * x, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // Corps.
+    const g = ctx.createRadialGradient(-12, -14, 6, 0, 0, 52);
+    g.addColorStop(0, hurt ? '#ffffff' : '#e8b060');
+    g.addColorStop(1, bronze);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 48, 42, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Écailles rivetées.
+    ctx.fillStyle = 'rgba(90,58,24,0.6)';
+    for (let row = 0; row < 3; row++)
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.arc(i * 14 + (row % 2) * 7, 14 + row * 10, 3, 0, TAU);
+        ctx.fill();
+      }
+    // Cornes.
+    ctx.fillStyle = '#e8d8b0';
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 14, -30);
+      ctx.quadraticCurveTo(side * 34, -52, side * 30, -66);
+      ctx.quadraticCurveTo(side * 26, -48, side * 6, -34);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Yeux.
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = open ? '#ff5a3a' : '#ffd45c';
+      ctx.beginPath();
+      ctx.ellipse(side * 18, -14, 9, 6, side * 0.3, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.fillRect(side * 18 - 1.5, -19, 3, 10);
+    }
+    // Gueule : fermée par une mâchoire de bronze, ouverte sur le brasier.
+    if (open) {
+      ctx.fillStyle = '#3a0a06';
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 26, 16 + Math.sin(t * 10) * 2, 0, 0, TAU);
+      ctx.fill();
+      const fire = ctx.createRadialGradient(0, 18, 2, 0, 18, 20);
+      fire.addColorStop(0, '#fff0a0');
+      fire.addColorStop(0.5, '#ff8a2a');
+      fire.addColorStop(1, 'rgba(255,60,20,0)');
+      ctx.fillStyle = fire;
+      ctx.beginPath();
+      ctx.arc(0, 18, 18 + Math.sin(t * 12) * 2, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#f4ecd8';
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 9 - 4, 4);
+        ctx.lineTo(i * 9, 12);
+        ctx.lineTo(i * 9 + 4, 4);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = '#8a5a24';
+      ctx.fillRect(-28, 8, 56, 20);
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-28, 8, 56, 20);
+      ctx.fillStyle = '#d8a050';
+      for (let x = -22; x <= 22; x += 11) {
+        ctx.beginPath();
+        ctx.arc(x, 18, 2.5, 0, TAU);
+        ctx.fill();
+      }
+      // Fumée des naseaux.
+      ctx.fillStyle = 'rgba(200,200,200,0.35)';
+      for (const side of [-1, 1]) {
+        const k = (t * 0.8 + (side > 0 ? 0.5 : 0)) % 1;
+        ctx.beginPath();
+        ctx.arc(side * (8 + k * 10), -2 - k * 26, 3 + k * 6, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    this.drawBossBar(ctx, b, s, open);
   }
 
   // ————————————————————————————————————— Ère égyptienne
@@ -2337,17 +2908,7 @@ export class WorldRenderer {
       ctx.stroke();
     }
     ctx.restore();
-    const w = 120;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(b.x - w / 2, b.y - 82, w, 10);
-    ctx.fillStyle = '#e0473c';
-    ctx.fillRect(b.x - w / 2 + 2, b.y - 80, (w - 4) * (b.hp / b.def.hp), 6);
-    const p = s.runtime.puzzles.get(b.def.vulnerableWhen);
-    if (open && p) {
-      const total = p.def.kind === 'timed' ? (p.def.rearmAfter ?? 1) : 1;
-      ctx.fillStyle = '#ffd45c';
-      ctx.fillRect(b.x - w / 2 + 2, b.y - 70, (w - 4) * (p.rearmRemaining / total), 3);
-    }
+    this.drawBossBar(ctx, b, s, open);
   }
 
   /** Flipper en jade cerclé d'or. */
@@ -2440,6 +3001,11 @@ export class WorldRenderer {
     let scale = 1;
     if (b.frozen && s.spawnTimer > 0) scale = 1 + Math.sin(s.spawnTimer * 20) * 0.15;
     if (fire) drawBallFire(ctx, b.x, b.y, b.r * scale, b.vx, b.vy, fire, this.time);
+    if (s.heat > 0) {
+      const k = Math.min(1, s.heat / 2);
+      this.glow(ctx, b.x, b.y, b.r + 22 + Math.sin(this.time * 14) * 3, `rgba(255,120,40,${0.75 * k})`);
+      if (Math.random() < 0.35 * k) this.particles.emit('ember', b.x, b.y, 1);
+    }
     drawBoulet(ctx, b.x, b.y, b.r * scale, {
       vx: b.vx,
       vy: b.vy,
@@ -2451,6 +3017,10 @@ export class WorldRenderer {
       knightColor: s.knightColor ?? undefined,
       character: s.skin ?? undefined,
     });
+    if (s.key) {
+      const a = this.time * 4;
+      this.drawKey(ctx, b.x + Math.cos(a) * (b.r + 14), b.y + Math.sin(a) * (b.r + 14), 0.7, a);
+    }
     if (b.frozen && s.spawnTimer > 0) {
       ctx.strokeStyle = `rgba(255,212,92,${s.spawnTimer})`;
       ctx.lineWidth = 3;

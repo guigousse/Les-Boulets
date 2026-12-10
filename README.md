@@ -82,6 +82,18 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 
 Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ailé et œil d'Horus, frise de lotus, cartouches, dunes, pyramides et palmiers en parallaxe ; bumpers-masques de lapis, flippers de lapis-lazuli, vases canopes à tête de chacal, cages cloutées d'or. Ambiances : désert, tombeau, Nil, couchant. Les 17 boulets égyptiens ont un nom et une histoire (Neferbou, Ramboulès, Khepri, Bastet, Hatchepsout…).
 
+**Monde 3 — Citadelle Médiévale** (débloqué par le Sphinx vaincu et 9 boulets égyptiens secourus). Même principe : une mécanique par niveau, 4 sections, 3 checkpoints, 4 boulets ; 17 boulets dans l'ère.
+
+| Niveau | Mécanique introduite | Progression |
+|---|---|---|
+| 1. Les Remparts | **treuils et ponts-levis** : frapper un treuil abaisse les ponts-levis qui portent son nom le temps que la chaîne se déroule ; relevés, ils arrêtent le boulet qui monte mais le laissent toujours retomber | Le Chemin de Ronde → La Barbacane (2 treuils, 2 tours) → La Tour de Guet (2 salles) → La Porte du Château (3 cloches en 22 s) |
+| 2. La Forge | **forge et grilles de fer** : traverser les braises chauffe le boulet à blanc 6 s (dégâts ×2) ; seul un boulet chauffé tord les grilles de fer, froid il rebondit dessus (« TROP FROID ! ») | Le Foyer → L'Enclume (2 grilles) → La Cheminée (2 salles) → Le Grand Soufflet (3 blasons en 22 s) |
+| 3. La Bibliothèque Enchaînée | **clés et serrures** : le boulet ramasse la clé au passage (elle tourne autour de lui) et l'emporte jusqu'à la serrure du même nom ; une clé à la fois, et perdue avec le boulet elle retourne à sa place | La Salle de Lecture → Les Rayonnages (2 clés) → L'Escalier à Vis (treuil + clé, 2 salles) → Le Scriptorium (serrure + 2 blasons) |
+| 4. Le Donjon | **gardes en armure** : ils patrouillent et renvoient le boulet ; 3 coups pour en renverser un (moins avec un boulet chauffé ou en combo de feu) ; un garde renversé compte pour l'énigme | Le Corps de Garde → Les Oubliettes (garde + clé) → La Tour Noire (2 gardes, 2 salles) → La Salle du Trône (garde, forge, grille) |
+| 5. Le Dragon d'Airain (boss) | sonner les deux cloches en moins de 7 s ouvre sa gueule ; une forge au centre chauffe le boulet pour frapper double | vaincu, il libère le **Chevalier Aimant** |
+
+Décor du château : pierre de taille, blasons à chevron et rosaces de vitrail, frise de créneaux, bannières à fleur de lys et torches, tours et remparts en parallaxe ; bumpers-rondaches, braseros, cages de fer. Ambiances : remparts, forge, bibliothèque, donjon, antre du dragon. Les 17 boulets médiévaux ont un nom et une histoire (Perceboule, Dame Ysolde, Maître Enclume, Frère Grimoire, Prince Cachot…).
+
 **Boulets uniques** : chaque boulet captif a son nom, sa silhouette (ronde, haute, large, petite), son pelage, son regard et une tenue du thème de son monde : coiffe de plumes, capuche de jaguar, couronne solaire ou poncho pour les Aztèques, et plus tard némès, capuche de ménestrel, haut-de-forme ou visière. Le catalogue vit dans `src/data/boulets.ts`. Les niveaux à venir reçoivent une apparence générée, propre à leur monde. Ceux qui n'ont pas encore été libérés apparaissent **en silhouette** dans le menu, la fiche du niveau, le HUD et l'écran de fin.
 
 **Pièces et jarres** : chaque niveau contient entre 25 et 40 pièces (35 par niveau, 28 pour un boss), en rangées de 5 placées sur des trajectoires réellement parcourues par le boulet (relevées en simulation, `src/data/coin-layout.ts`) : une rangée par salle sur le chemin le plus fréquent, plus une rangée sur un chemin plus rare. Une **jarre** (vase en Égypte, panier chez les Aztèques) par niveau se brise au premier coup et libère 5 pièces (8 chez un boss).

@@ -244,6 +244,101 @@ const C: Record<string, Record<string, BouletCharacter>> = {
       look: { ...fur(3), shape: 'wide', furStyle: 'spiky', eyes: 'round', outfit: 'knight', accent: '#5fc6e8' },
     },
   },
+  'medieval-1': {
+    b1: {
+      name: 'Perceboule',
+      bio: 'Guetteur des remparts, il sonne la cloche au moindre nuage.',
+      look: { ...fur(0), shape: 'tall', furStyle: 'soft', eyes: 'round', outfit: 'hood', accent: '#2f7a3a' },
+    },
+    b2: {
+      name: 'Dame Ysolde',
+      bio: 'Châtelaine têtue, elle a juré de ne jamais lever le pont pour personne.',
+      look: { ...fur(5), shape: 'round', furStyle: 'curly', eyes: 'big', outfit: 'crown', accent: '#c0392b' },
+    },
+    b3: {
+      name: 'Triboulet',
+      bio: 'Bouffon des créneaux, il jongle avec les boulets de catapulte.',
+      look: { ...fur(1), shape: 'small', furStyle: 'spiky', eyes: 'big', outfit: 'jester', accent: '#7a4ad8' },
+    },
+    b4: {
+      name: 'Gauvin',
+      bio: 'Archer du chemin de ronde, toujours une flèche d’avance.',
+      look: { ...fur(2), shape: 'wide', furStyle: 'shaggy', eyes: 'sleepy', outfit: 'hood', accent: '#6a4a2a' },
+    },
+  },
+  'medieval-2': {
+    b1: {
+      name: 'Maître Enclume',
+      bio: 'Forgeron bourru, il bat le fer tant qu’il est chaud.',
+      look: { ...fur(2), shape: 'wide', furStyle: 'shaggy', eyes: 'tiny', outfit: 'hood', accent: '#3a3a3a' },
+    },
+    b2: {
+      name: 'Braisette',
+      bio: 'Souffle sur les braises plus fort que le grand soufflet.',
+      look: { ...fur(3), shape: 'small', furStyle: 'spiky', eyes: 'round', outfit: 'jester', accent: '#e0701a' },
+    },
+    b3: {
+      name: 'Roi Tisonnier',
+      bio: 'Il s’est forgé lui-même sa couronne, un peu de travers.',
+      look: { ...fur(4), shape: 'round', furStyle: 'soft', eyes: 'sleepy', outfit: 'crown', accent: '#ffc23a' },
+    },
+    b4: {
+      name: 'Escarbille',
+      bio: 'Apprentie de la forge, elle a les moustaches roussies.',
+      look: { ...fur(1), shape: 'tall', furStyle: 'curly', eyes: 'big', outfit: 'hood', accent: '#a83a1a' },
+    },
+  },
+  'medieval-3': {
+    b1: {
+      name: 'Frère Grimoire',
+      bio: 'Moine copiste, il a enluminé dix mille pages et une moustache.',
+      look: { ...fur(4), shape: 'round', furStyle: 'soft', eyes: 'tiny', outfit: 'hood', accent: '#5a3e2a' },
+    },
+    b2: {
+      name: 'Mahaut',
+      bio: 'Reine des énigmes, elle cache une clé dans chaque livre.',
+      look: { ...fur(5), shape: 'tall', furStyle: 'curly', eyes: 'round', outfit: 'crown', accent: '#4a8a6a' },
+    },
+    b3: {
+      name: 'Plumeau',
+      bio: 'Bouffon bibliothécaire : il range les livres par couleur de chapeau.',
+      look: { ...fur(0), shape: 'small', furStyle: 'shaggy', eyes: 'big', outfit: 'jester', accent: '#3a6ad8' },
+    },
+    b4: {
+      name: 'Dame Encre',
+      bio: 'Elle écrit l’histoire des boulets, à la plume d’oie.',
+      look: { ...fur(3), shape: 'wide', furStyle: 'soft', eyes: 'sleepy', outfit: 'hood', accent: '#2a2a5a' },
+    },
+  },
+  'medieval-4': {
+    b1: {
+      name: 'Bertrand',
+      bio: 'Prisonnier modèle, il a creusé un tunnel… vers le donjon d’à côté.',
+      look: { ...fur(1), shape: 'wide', furStyle: 'spiky', eyes: 'round', outfit: 'hood', accent: '#5a5a6a' },
+    },
+    b2: {
+      name: 'Prince Cachot',
+      bio: 'Héritier enfermé depuis si longtemps qu’il a oublié son royaume.',
+      look: { ...fur(2), shape: 'tall', furStyle: 'soft', eyes: 'sleepy', outfit: 'crown', accent: '#3a5a8a' },
+    },
+    b3: {
+      name: 'Grelot',
+      bio: 'Ses clochettes ont réveillé tous les gardes du donjon.',
+      look: { ...fur(5), shape: 'round', furStyle: 'curly', eyes: 'big', outfit: 'jester', accent: '#c0392b' },
+    },
+    b4: {
+      name: 'Guenièvre',
+      bio: 'Reine des oubliettes, elle connaît chaque passage secret.',
+      look: { ...fur(4), shape: 'small', furStyle: 'shaggy', eyes: 'round', outfit: 'crown', accent: '#7a4ad8' },
+    },
+  },
+  'medieval-5': {
+    kb3: {
+      name: 'Chevalier Aimant',
+      bio: 'Enchaîné au Dragon d’Airain, il attire à lui tout ce qui brille.',
+      look: { ...fur(0), shape: 'wide', furStyle: 'soft', eyes: 'round', outfit: 'knight', accent: '#c46ae0' },
+    },
+  },
 };
 
 const NAMES: Record<WorldTheme, string[]> = {

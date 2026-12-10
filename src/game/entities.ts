@@ -7,7 +7,7 @@ import type { CircleCollider, Collider, Contact, SegmentCollider } from '../core
 import type { BossDef, TargetVariant } from '../data/types';
 import type { HitOptions } from './scoring';
 
-export type FxKind = 'coin' | 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather' | 'sand';
+export type FxKind = 'coin' | 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather' | 'sand' | 'ember';
 
 export type SfxName =
   | 'warp'
@@ -45,7 +45,12 @@ export type SfxName =
   | 'coin'
   | 'jar'
   | 'shield'
-  | 'boost';
+  | 'boost'
+  | 'winch'
+  | 'forge'
+  | 'key'
+  | 'unlock'
+  | 'armor';
 
 export interface Hooks {
   score(base: number, x: number, y: number, opts?: HitOptions): void;
@@ -78,6 +83,14 @@ export interface Hooks {
   coin(c: Coin): void;
   /** Une jarre se brise. */
   jar(j: Jar): void;
+  /** Le boulet sort de la forge, chauffé à blanc. */
+  isHot(): boolean;
+  /** Clé que porte le boulet (id), ou null. */
+  heldKey(): string | null;
+  /** Le boulet ramasse une clé. */
+  takeKey(k: KeyItem): void;
+  /** Le boulet ouvre une serrure avec la clé qu'il porte. */
+  useKey(lock: Lock): void;
 }
 
 /** Rayon du disque d'un miroir d'obsidienne. */
@@ -749,7 +762,212 @@ export class BossEntity extends Entity {
   }
 }
 
+// ————————————————————————————————————— Médiéval
+
+/** Treuil : un coup abaisse les ponts-levis reliés, le temps qu'il se déroule. */
+export class Winch extends Entity {
+  readonly kind = 'winch';
+  /** Rotation visuelle de la manivelle. */
+  spin = 0;
+  constructor(room: number, x: number, y: number, public id: string, public time: number) {
+    super(room, x, y);
+    this.own(circle(x, y, 16, { restitution: 0.5, kick: 340, kickThreshold: 40 }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    if (h.hourglass(this.id) > 0) this.spin += dt * 3;
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.3;
+    this.cooldown = 0.5;
+    h.flipHourglass(this.id, this.time);
+    h.score(200, this.x, this.y - 24);
+    h.sfx('winch');
+    h.fx('spark', this.x, this.y, 8);
+    h.shake(2);
+  }
+}
+
+/** Pont-levis : relevé il barre le passage ; abaissé (treuil) il le libère. */
+export class Drawbridge extends Entity {
+  readonly kind = 'drawbridge';
+  /** 0 = relevé (fermé), 1 = abaissé. */
+  open = 0;
+  readonly seg: SegmentCollider;
+  constructor(room: number, x: number, y: number, public id: string, public len: number, public a: number, public b: number) {
+    super(room, x, y);
+    // Couché, il est à sens unique : il arrête le boulet qui monte mais le
+    // laisse toujours retomber (on n'est jamais enfermé).
+    const flat = Math.abs(Math.sin(a)) < 0.5;
+    this.seg = this.own(
+      segment(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, {
+        thickness: 7,
+        restitution: 0.35,
+        oneWayNormal: flat ? { x: 0, y: 1 } : null,
+      }),
+    );
+  }
+  get angle(): number {
+    return this.a + (this.b - this.a) * this.open;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    if (h.hourglass(this.id) > 0) {
+      if (this.open === 0) h.sfx('gate', 0.7);
+      this.open = Math.min(1, this.open + dt * 3);
+      this.seg.active = false;
+      return;
+    }
+    if (this.open <= 0) return;
+    // Il ne se relève pas sur le boulet : il attend qu'il soit passé.
+    const b = h.ballPos();
+    const ex = this.x + Math.cos(this.a) * this.len;
+    const ey = this.y + Math.sin(this.a) * this.len;
+    const dx = ex - this.x;
+    const dy = ey - this.y;
+    const t = Math.max(0, Math.min(1, ((b.x - this.x) * dx + (b.y - this.y) * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(b.x - (this.x + dx * t), b.y - (this.y + dy * t)) < b.r + 14) return;
+    this.open = Math.max(0, this.open - dt * 2.5);
+    if (this.open === 0) {
+      this.seg.active = true;
+      h.sfx('clank', 0.7);
+      h.shake(2);
+    }
+  }
+}
+
+/** Grille de fer : rien ne la fait plier, sauf un boulet chauffé à la forge. */
+export class IronGate extends Entity {
+  readonly kind = 'ironGate';
+  hp: number;
+  readonly maxHp: number;
+  readonly seg: SegmentCollider;
+  constructor(room: number, x1: number, y1: number, x2: number, y2: number, hp = 2) {
+    super(room, (x1 + x2) / 2, (y1 + y2) / 2);
+    this.hp = this.maxHp = hp;
+    // Couchée, elle est à sens unique comme les dalles : jamais on n'est
+    // enfermé dessus.
+    const flat = Math.abs(y2 - y1) < Math.abs(x2 - x1);
+    this.seg = this.own(segment(x1, y1, x2, y2, { thickness: 6, restitution: 0.4, oneWayNormal: flat ? { x: 0, y: 1 } : null }));
+  }
+  override onHit(c: Contact, h: Hooks): void {
+    if (c.impact < 120) return;
+    this.flash = 0.2;
+    if (!h.isHot()) {
+      h.sfx('clank', 0.8);
+      h.fx('spark', this.x, this.y, 6);
+      if (this.cooldown <= 0) h.popup('TROP FROID !', this.x, this.y - 26, '#9fd4ff');
+      this.cooldown = 0.6;
+      return;
+    }
+    this.hp -= 1;
+    h.fx('ember', this.x, this.y, 14);
+    if (this.hp > 0) {
+      h.sfx('crack');
+      h.shake(3);
+      return;
+    }
+    this.kill();
+    h.score(900, this.x, this.y, { comboGain: 2 });
+    h.sfx('break');
+    h.fx('ember', this.x, this.y, 30);
+    h.shake(7);
+    h.hitstop(0.07);
+  }
+}
+
+/** Clé : ramassée au passage, elle suit le boulet jusqu'à sa serrure. */
+export class KeyItem extends Entity {
+  readonly kind = 'key';
+  readonly sensor: CircleCollider;
+  constructor(room: number, x: number, y: number, public id: string) {
+    super(room, x, y);
+    this.sensor = this.own(circle(x, y, 16, { sensor: true }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    if (h.heldKey()) return;
+    h.takeKey(this);
+  }
+  /** La clé revient à sa place (boulet perdu avant d'ouvrir la serrure). */
+  restore(): void {
+    this.alive = true;
+    this.sensor.active = true;
+  }
+}
+
+/** Serrure : frappée avec la bonne clé, elle s'ouvre (cible d'énigme). */
+export class Lock extends Entity {
+  readonly kind = 'lock';
+  lit = false;
+  constructor(room: number, x: number, y: number, public id: string, public key: string) {
+    super(room, x, y);
+    this.own(circle(x, y, 17, { restitution: 0.5, kick: 320, kickThreshold: 40 }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.25;
+    if (this.lit) return;
+    if (h.heldKey() === this.key) {
+      h.useKey(this);
+      return;
+    }
+    this.cooldown = 0.6;
+    h.sfx('clank', 0.6);
+    h.popup('IL FAUT LA CLÉ', this.x, this.y - 28, '#ffd45c');
+  }
+}
+
+/** Garde en armure : patrouille ; il faut plusieurs coups pour le renverser. */
+export class Guard extends Entity {
+  readonly kind = 'guard';
+  hp: number;
+  readonly maxHp: number;
+  readonly body: CircleCollider;
+  private readonly x0: number;
+  hurt = 0;
+  /** Sens de marche (pour le rendu). */
+  dir = 1;
+  constructor(room: number, x: number, y: number, public id: string, public dx: number, public period: number, hp: number) {
+    super(room, x, y);
+    this.x0 = x;
+    this.hp = this.maxHp = hp;
+    this.body = this.own(circle(x, y, 19, { restitution: 0.5, kick: 460 }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.hurt = Math.max(0, this.hurt - dt);
+    const nx = this.x0 + Math.sin((this.t / this.period) * Math.PI * 2) * this.dx;
+    this.body.vx = (nx - this.x) / Math.max(dt, 1e-6);
+    if (Math.abs(nx - this.x) > 1e-4) this.dir = nx > this.x ? 1 : -1;
+    this.x = this.body.x = nx;
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.2;
+    this.cooldown = 0.3;
+    this.hurt = 0.3;
+    this.hp -= h.damage();
+    h.sfx('armor');
+    h.fx('spark', this.x, this.y, 10);
+    if (this.hp > 0) {
+      h.score(250, this.x, this.y - 30);
+      h.shake(3);
+      return;
+    }
+    this.kill();
+    h.score(1500, this.x, this.y - 30, { comboGain: 3 });
+    h.fx('stone', this.x, this.y, 20);
+    h.shake(7);
+    h.hitstop(0.08);
+    h.targetHit(this.id);
+  }
+}
+
 export type AnyEntity =
+  | Winch
+  | Drawbridge
+  | IronGate
+  | KeyItem
+  | Lock
+  | Guard
   | Coin
   | Jar
   | Vortex

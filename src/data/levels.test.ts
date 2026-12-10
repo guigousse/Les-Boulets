@@ -8,6 +8,11 @@ import { egypt2 } from './egypt/level2';
 import { egypt3 } from './egypt/level3';
 import { egypt4 } from './egypt/level4';
 import { egypt5Boss } from './egypt/level5-boss';
+import { medieval1 } from './medieval/level1';
+import { medieval2 } from './medieval/level2';
+import { medieval3 } from './medieval/level3';
+import { medieval4 } from './medieval/level4';
+import { medieval5Boss } from './medieval/level5-boss';
 import { KNIGHTS } from './knights';
 import type { ElementDef, LevelDef } from './types';
 import { WORLDS, playableOrder } from './worlds';
@@ -21,7 +26,11 @@ function elements(def: LevelDef): ElementDef[] {
 function validate(def: LevelDef): void {
   const puzzles = new Set(def.sections.flatMap((s) => (s.puzzles ?? []).map((p) => p.id)));
   puzzles.add(BOSS_DEFEATED);
-  const targets = new Set(elements(def).flatMap((e) => (e.type === 'target' || e.type === 'sunGlyph' ? [e.id] : [])));
+  const targets = new Set(
+    elements(def).flatMap((e) =>
+      e.type === 'target' || e.type === 'sunGlyph' || e.type === 'lock' || e.type === 'guard' ? [e.id] : [],
+    ),
+  );
   for (const s of def.sections) {
     for (const p of s.puzzles ?? []) for (const t of p.targets) expect(targets, `${p.id} → ${t}`).toContain(t);
   }
@@ -60,6 +69,13 @@ function validate(def: LevelDef): void {
     // Aiguillages et leviers vont par paires.
     const levers = new Set(els.flatMap((e) => (e.type === 'lever' ? [e.id] : [])));
     for (const e of els) if (e.type === 'diverter') expect(levers, `aiguillage ${e.id}`).toContain(e.id);
+    // Ponts-levis et treuils, serrures et clés vont par paires.
+    const winches = new Set(els.flatMap((e) => (e.type === 'winch' ? [e.id] : [])));
+    for (const e of els) if (e.type === 'drawbridge') expect(winches, `pont-levis ${e.id}`).toContain(e.id);
+    const keys = new Set(els.flatMap((e) => (e.type === 'key' ? [e.id] : [])));
+    for (const e of els) if (e.type === 'lock') expect(keys, `serrure ${e.id}`).toContain(e.key);
+    // Une grille de fer ne se brise qu'avec une forge dans la section.
+    if (els.some((e) => e.type === 'ironGate')) expect(els.some((e) => e.type === 'forge'), `forge (${sec.id})`).toBe(true);
   }
   const last = rooms[rooms.length - 1]!;
   expect(last.exit).toBeUndefined();
@@ -180,7 +196,8 @@ describe('boss et registre des mondes', () => {
       expect(w.levels).toHaveLength(5);
       expect(w.levels[4]!.isBoss).toBe(true);
     }
-    expect(playableOrder()).toEqual(['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5', 'egypt-1', 'egypt-2', 'egypt-3', 'egypt-4', 'egypt-5']);
+    expect(playableOrder()).toEqual(['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5', 'egypt-1', 'egypt-2', 'egypt-3', 'egypt-4', 'egypt-5',
+      'medieval-1', 'medieval-2', 'medieval-3', 'medieval-4', 'medieval-5']);
   });
 });
 
@@ -209,5 +226,44 @@ describe('Ère 2 — Désert des Pharaons', () => {
     for (const d of defs.slice(0, 2)) expect(has(d, 'scarab') || has(d, 'hourglass')).toBe(false);
     const boss = elements(defs[4]!).find((e) => e.type === 'boss');
     expect(boss?.type === 'boss' && boss.boss.rewardKnight).toBe('tonnerre');
+  });
+});
+
+describe('Ère 3 — Citadelle Médiévale', () => {
+  const defs = [medieval1(), medieval2(), medieval3(), medieval4(), medieval5Boss()];
+
+  test('5 niveaux cohérents, 4 boulets par niveau et 1 pour le boss (17)', () => {
+    let total = 0;
+    defs.forEach((def, i) => {
+      validate(def);
+      const n = new LevelRuntime(def).totalBoulets;
+      expect(n, def.id).toBe(i === 4 ? 1 : 4);
+      total += n;
+      if (i < 4) expect(def.sections.filter((s) => s.checkpoint), def.id).toHaveLength(3);
+    });
+    expect(total).toBe(17);
+  });
+
+  test('chaque niveau présente sa mécanique, le boss libère le Chevalier Aimant', () => {
+    const has = (def: LevelDef, t: ElementDef['type']) => elements(def).some((e) => e.type === t);
+    expect(has(defs[0]!, 'winch') && has(defs[0]!, 'drawbridge')).toBe(true);
+    expect(has(defs[1]!, 'forge') && has(defs[1]!, 'ironGate')).toBe(true);
+    expect(has(defs[2]!, 'key') && has(defs[2]!, 'lock')).toBe(true);
+    expect(has(defs[3]!, 'guard')).toBe(true);
+    // Une mécanique à la fois : pas de forge avant le 2, pas de clé avant le 3, pas de garde avant le 4.
+    expect(has(defs[0]!, 'forge') || has(defs[0]!, 'key') || has(defs[0]!, 'guard')).toBe(false);
+    expect(has(defs[1]!, 'key') || has(defs[1]!, 'guard')).toBe(false);
+    expect(has(defs[2]!, 'guard')).toBe(false);
+    const boss = elements(defs[4]!).find((e) => e.type === 'boss');
+    expect(boss?.type === 'boss' && boss.boss.rewardKnight).toBe('aimant');
+    expect(KNIGHTS.find((k) => k.id === 'aimant')?.fromBoss).toBe('medieval-5');
+  });
+
+  test('aucune serrure ni aucun garde dans une énigme chronométrée (rien ne se réarme)', () => {
+    for (const def of defs) {
+      const once = new Set(elements(def).flatMap((e) => (e.type === 'lock' || e.type === 'guard' ? [e.id] : [])));
+      for (const s of def.sections)
+        for (const p of s.puzzles ?? []) if (p.kind === 'timed') for (const t of p.targets) expect(once.has(t), `${p.id} → ${t}`).toBe(false);
+    }
   });
 });

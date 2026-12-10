@@ -200,7 +200,29 @@ export class Synth {
       case 'hourglass':
         this.tone(620, 0.08, 'triangle', 0.12, 420);
         this.noise(0.6, 0.14, 3200, 0.05);
-        break;      case 'coin': {
+        break;
+      case 'winch':
+        this.arp([300, 340, 300, 340, 380], 0.04, 'square', 0.07, 0.05);
+        this.noise(0.3, 0.15, 1400);
+        break;
+      case 'forge':
+        this.noise(0.5, 0.3, 400);
+        this.tone(180, 0.4, 'sawtooth', 0.08, 90);
+        break;
+      case 'key':
+        this.arp([1318, 1760, 2093], 0.05, 'triangle', 0.12, 0.15);
+        break;
+      case 'unlock':
+        this.tone(400, 0.06, 'square', 0.12, 260);
+        this.noise(0.1, 0.25, 2000, 0.05);
+        this.arp([784, 988, 1175, 1568], 0.06, 'triangle', 0.12, 0.2);
+        break;
+      case 'armor':
+        this.tone(1100, 0.1, 'square', 0.12, 700);
+        this.tone(1700, 0.08, 'triangle', 0.1);
+        this.noise(0.12, 0.25, 3200);
+        break;
+      case 'coin': {
         // Tintement qui monte quand on enchaîne les pièces.
         const f = 988 * (0.85 + i * 0.75);
         this.tone(f, 0.06, 'square', 0.06);

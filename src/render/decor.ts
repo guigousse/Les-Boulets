@@ -44,6 +44,7 @@ export function offfield(room: RuntimeRoom): Pt[][] {
 export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palette): void {
   const rand = rng(room.index * 7919 + rt.def.id.length * 31 + 17);
   const egypt = isEgyptLevel(rt);
+  const castle = isMedievalLevel(rt);
 
   // 1. Jointoiement puis dalles biseautées.
   g.fillStyle = pal.grout;
@@ -87,7 +88,9 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
       g.lineTo(pts[3]![0], pts[3]![1]);
       g.stroke();
       if (rand() < 0.18) crack(g, x + w * rand(), y + rowH * rand(), rand);
-      if (egypt) {
+      if (castle) {
+        if (rand() < 0.1) moss(g, x + (rand() < 0.5 ? 2 : w - 2), y + rowH - 2, pal, rand);
+      } else if (egypt) {
         if (rand() < 0.3) hieroglyph(g, x + w / 2, y + rowH / 2, Math.floor(rand() * 6), pal);
       } else if (rand() < 0.22) moss(g, x + (rand() < 0.5 ? 2 : w - 2), y + (rand() < 0.5 ? 2 : rowH - 2), pal, rand);
       x += w;
@@ -95,7 +98,11 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   }
 
   // 2. Médaillon en mosaïque.
-  if (egypt) {
+  if (castle) {
+    if (room.index % 2 === 0) heraldicShield(g, 200, 290, pal, room.index);
+    else roseWindow(g, 200, 290, pal);
+    crenelBand(g, 40, CEILING_Y + 6, 320, 16, pal);
+  } else if (egypt) {
     if (room.index % 2 === 0) wingedSun(g, 200, 290, pal);
     else eyeOfHorus(g, 200, 290, pal);
     lotusBand(g, 40, CEILING_Y + 6, 320, 16, pal);
@@ -139,7 +146,11 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   }
 
   // 5b. Lierres et racines.
-  if (egypt) {
+  if (castle) {
+    // Bannières aux murs et torches.
+    for (const x of [38, 362]) banner(g, x, CEILING_Y + 30 + rand() * 40, pal, rand);
+    for (const x of [34, 366]) torch(g, x, 300 + rand() * 120, pal);
+  } else if (egypt) {
     // Cartouches gravés le long des murs, et sable accumulé dans les coins.
     for (const x of [34, 366]) cartouche(g, x, 120 + rand() * 60, pal, rand);
     for (const x of [22, 378]) sandDrift(g, x, 470 + rand() * 30, pal);
@@ -655,6 +666,47 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
       g.closePath();
       g.stroke();
       break;
+    case 'bridge':
+      g.moveTo(-7, 6);
+      g.lineTo(-7, -2);
+      g.lineTo(7, -7);
+      g.moveTo(-7, 6);
+      g.lineTo(7, 6);
+      g.moveTo(-3, -1);
+      g.lineTo(-3, 6);
+      g.stroke();
+      break;
+    case 'fire':
+      g.moveTo(0, -8);
+      g.quadraticCurveTo(7, -1, 5, 4);
+      g.quadraticCurveTo(3, 8, 0, 8);
+      g.quadraticCurveTo(-3, 8, -5, 4);
+      g.quadraticCurveTo(-6, 0, -2, -3);
+      g.quadraticCurveTo(-1, 1, 1, 1);
+      g.closePath();
+      g.fill();
+      break;
+    case 'key':
+      g.arc(-3.5, -3.5, 3.5, 0, TAU);
+      g.moveTo(-1, -1);
+      g.lineTo(7, 7);
+      g.moveTo(4, 4);
+      g.lineTo(6.5, 1.5);
+      g.stroke();
+      break;
+    case 'guard':
+      g.moveTo(-6, -2);
+      g.quadraticCurveTo(-6, -8, 0, -8);
+      g.quadraticCurveTo(6, -8, 6, -2);
+      g.lineTo(6, 7);
+      g.lineTo(-6, 7);
+      g.closePath();
+      g.moveTo(-6, 0);
+      g.lineTo(6, 0);
+      g.moveTo(0, 0);
+      g.lineTo(0, 7);
+      g.stroke();
+      break;
     case 'sluice':
       g.arc(0, 0, 6, 0, TAU);
       for (let k = 0; k < 3; k++) {
@@ -666,6 +718,252 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
       break;
   }
   g.restore();
+}
+
+/** Les niveaux de l'ère 3 (citadelle médiévale) ont leur propre décor. */
+export function isMedievalLevel(rt: LevelRuntime): boolean {
+  return rt.def.id.startsWith('medieval');
+}
+
+/** Blason sculpté : écu à chevron et lion stylisé. */
+function heraldicShield(g: G, cx: number, cy: number, pal: Palette, seed: number): void {
+  g.save();
+  g.globalAlpha = 0.85;
+  const W = 92;
+  const H = 112;
+  const shape = (): void => {
+    g.beginPath();
+    g.moveTo(cx - W / 2, cy - H / 2);
+    g.lineTo(cx + W / 2, cy - H / 2);
+    g.lineTo(cx + W / 2, cy);
+    g.quadraticCurveTo(cx + W / 2, cy + H * 0.38, cx, cy + H / 2);
+    g.quadraticCurveTo(cx - W / 2, cy + H * 0.38, cx - W / 2, cy);
+    g.closePath();
+  };
+  // Lambrequins de part et d'autre.
+  for (const side of [-1, 1]) {
+    g.fillStyle = pal.red;
+    g.beginPath();
+    g.moveTo(cx + side * 30, cy - H / 2 + 4);
+    g.bezierCurveTo(cx + side * 90, cy - 70, cx + side * 100, cy + 10, cx + side * 70, cy + 50);
+    g.bezierCurveTo(cx + side * 80, cy, cx + side * 60, cy - 30, cx + side * 30, cy - 30);
+    g.closePath();
+    g.fill();
+  }
+  shape();
+  g.fillStyle = seed % 4 === 0 ? pal.turquoise : pal.red;
+  g.fill();
+  g.save();
+  shape();
+  g.clip();
+  // Chevron d'or.
+  g.fillStyle = pal.gold;
+  g.beginPath();
+  g.moveTo(cx - W / 2, cy + 18);
+  g.lineTo(cx, cy - 22);
+  g.lineTo(cx + W / 2, cy + 18);
+  g.lineTo(cx + W / 2, cy + 36);
+  g.lineTo(cx, cy - 4);
+  g.lineTo(cx - W / 2, cy + 36);
+  g.closePath();
+  g.fill();
+  // Trois besants.
+  for (const [dx, dy] of [[-24, -36], [24, -36], [0, 32]] as const) {
+    g.beginPath();
+    g.arc(cx + dx, cy + dy, 8, 0, TAU);
+    g.fill();
+  }
+  g.restore();
+  shape();
+  g.strokeStyle = pal.gold;
+  g.lineWidth = 4;
+  g.stroke();
+  // Heaume au sommet.
+  g.fillStyle = pal.wallLight;
+  g.beginPath();
+  g.arc(cx, cy - H / 2 - 6, 16, Math.PI, 0);
+  g.lineTo(cx + 16, cy - H / 2 + 4);
+  g.lineTo(cx - 16, cy - H / 2 + 4);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = pal.grout;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(cx - 10, cy - H / 2 - 6);
+  g.lineTo(cx + 10, cy - H / 2 - 6);
+  g.stroke();
+  g.restore();
+}
+
+/** Rosace de vitrail. */
+function roseWindow(g: G, cx: number, cy: number, pal: Palette): void {
+  g.save();
+  g.globalAlpha = 0.85;
+  const R = 100;
+  g.fillStyle = pal.grout;
+  g.beginPath();
+  g.arc(cx, cy, R + 8, 0, TAU);
+  g.fill();
+  const cols = [pal.turquoise, pal.red, pal.gold, pal.water];
+  for (let k = 0; k < 12; k++) {
+    const a0 = (k / 12) * TAU;
+    const a1 = ((k + 1) / 12) * TAU;
+    g.fillStyle = cols[k % cols.length]!;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a0) * 34, cy + Math.sin(a0) * 34);
+    g.arc(cx, cy, R, a0, a1);
+    g.lineTo(cx + Math.cos(a1) * 34, cy + Math.sin(a1) * 34);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = pal.grout;
+    g.lineWidth = 3;
+    g.stroke();
+    // Petit lobe.
+    const am = (a0 + a1) / 2;
+    g.fillStyle = cols[(k + 2) % cols.length]!;
+    g.beginPath();
+    g.arc(cx + Math.cos(am) * 70, cy + Math.sin(am) * 70, 10, 0, TAU);
+    g.fill();
+    g.stroke();
+  }
+  g.fillStyle = pal.gold;
+  g.beginPath();
+  g.arc(cx, cy, 30, 0, TAU);
+  g.fill();
+  g.strokeStyle = pal.grout;
+  g.lineWidth = 3;
+  g.stroke();
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * TAU;
+    g.fillStyle = pal.red;
+    g.beginPath();
+    g.ellipse(cx + Math.cos(a) * 15, cy + Math.sin(a) * 15, 9, 5, a, 0, TAU);
+    g.fill();
+  }
+  // Lueur colorée.
+  const glow = g.createRadialGradient(cx, cy, 10, cx, cy, R + 40);
+  glow.addColorStop(0, `rgba(${pal.light},0.25)`);
+  glow.addColorStop(1, `rgba(${pal.light},0)`);
+  g.fillStyle = glow;
+  g.beginPath();
+  g.arc(cx, cy, R + 40, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+/** Frise de créneaux sous le plafond. */
+function crenelBand(g: G, x: number, y: number, len: number, h: number, pal: Palette): void {
+  g.save();
+  g.fillStyle = pal.wallDark;
+  g.fillRect(x, y + h * 0.55, len, h * 0.45);
+  const step = 26;
+  for (let px = x; px < x + len; px += step) {
+    g.fillStyle = pal.wallLight;
+    g.fillRect(px + 2, y, step / 2, h * 0.6);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(px + 2 + step / 2 - 3, y, 3, h * 0.6);
+  }
+  g.restore();
+}
+
+/** Bannière suspendue, pointe en queue d'aronde. */
+function banner(g: G, x: number, y: number, pal: Palette, rand: () => number): void {
+  g.save();
+  const w = 24;
+  const h = 110 + rand() * 40;
+  const col = rand() < 0.5 ? pal.red : pal.turquoise;
+  g.strokeStyle = pal.gold;
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(x - w / 2 - 4, y);
+  g.lineTo(x + w / 2 + 4, y);
+  g.stroke();
+  g.fillStyle = col;
+  g.beginPath();
+  g.moveTo(x - w / 2, y);
+  g.lineTo(x + w / 2, y);
+  g.lineTo(x + w / 2, y + h);
+  g.lineTo(x, y + h - 14);
+  g.lineTo(x - w / 2, y + h);
+  g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(0,0,0,0.22)';
+  g.fillRect(x + w / 2 - 6, y, 6, h - 4);
+  // Fleur de lys stylisée.
+  g.fillStyle = pal.gold;
+  const fy = y + h * 0.42;
+  g.beginPath();
+  g.ellipse(x, fy - 6, 3.5, 8, 0, 0, TAU);
+  g.ellipse(x - 6, fy, 3, 6, -0.7, 0, TAU);
+  g.ellipse(x + 6, fy, 3, 6, 0.7, 0, TAU);
+  g.fill();
+  g.fillRect(x - 7, fy + 4, 14, 3);
+  g.restore();
+}
+
+/** Torche murale (flamme statique ; la lueur est peinte dans le décor). */
+function torch(g: G, x: number, y: number, pal: Palette): void {
+  g.save();
+  const glow = g.createRadialGradient(x, y - 14, 2, x, y - 14, 60);
+  glow.addColorStop(0, 'rgba(255,190,90,0.45)');
+  glow.addColorStop(1, 'rgba(255,150,60,0)');
+  g.fillStyle = glow;
+  g.beginPath();
+  g.arc(x, y - 14, 60, 0, TAU);
+  g.fill();
+  g.fillStyle = pal.wallDark;
+  g.fillRect(x - 3, y - 6, 6, 22);
+  g.fillStyle = '#ff9a2a';
+  g.beginPath();
+  g.moveTo(x, y - 26);
+  g.quadraticCurveTo(x + 8, y - 12, x + 4, y - 6);
+  g.lineTo(x - 4, y - 6);
+  g.quadraticCurveTo(x - 8, y - 12, x, y - 26);
+  g.fill();
+  g.fillStyle = '#ffe27a';
+  g.beginPath();
+  g.ellipse(x, y - 11, 2.5, 5, 0, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+/** Arrière-plan : tours et remparts lointains sous un ciel crépusculaire. */
+export function castleTile(pal: Palette, scale: number, seed: number): HTMLCanvasElement {
+  const W = 260;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(W * scale);
+  c.height = Math.ceil(ROOM_H * scale);
+  const g = c.getContext('2d')!;
+  g.scale(scale, scale);
+  const rand = rng(seed);
+  const sky = g.createLinearGradient(0, 0, 0, ROOM_H);
+  sky.addColorStop(0, mix(pal.jungle, '#ffffff', 0.2));
+  sky.addColorStop(1, mix(pal.jungle, '#000000', 0.3));
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, ROOM_H);
+  for (let band = 0; band < 3; band++) {
+    const base = 210 + band * 233;
+    // Tours lointaines au toit pointu.
+    for (let i = 0; i < 3; i++) {
+      const tx = rand() * W;
+      const tw = 18 + rand() * 14;
+      const th = 60 + rand() * 70;
+      g.fillStyle = pal.jungleLeaf;
+      g.fillRect(tx - tw / 2, base - th, tw, th + 40);
+      g.fillStyle = pal.jungleLeaf2;
+      poly(g, [[tx - tw / 2 - 4, base - th], [tx, base - th - 30], [tx + tw / 2 + 4, base - th]]);
+      g.fill();
+      g.fillStyle = 'rgba(255,210,120,0.55)';
+      g.fillRect(tx - 2, base - th + 16, 4, 8);
+    }
+    // Rempart crénelé.
+    g.fillStyle = mix(pal.jungleLeaf, pal.jungle, 0.3);
+    g.fillRect(0, base, W, 120);
+    for (let x = 0; x < W; x += 20) g.fillRect(x, base - 10, 11, 10);
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let x = 6; x < W; x += 34) g.fillRect(x, base + 24, 4, 12);
+  }
+  return c;
 }
 
 /** Les niveaux de l'ère 2 (désert des pharaons) ont leur propre décor. */

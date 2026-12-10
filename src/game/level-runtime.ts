@@ -34,6 +34,12 @@ import {
   Sluice,
   Target,
   Totem,
+  Winch,
+  Drawbridge,
+  IronGate,
+  KeyItem,
+  Lock,
+  Guard,
 } from './entities';
 import type { AnyEntity } from './entities';
 import { PuzzleState } from './puzzles';
@@ -139,6 +145,8 @@ export class LevelRuntime {
   readonly levers = new Map<string, boolean>();
   readonly hints: Hint[] = [];
   readonly quicksands: Quicksand[] = [];
+  /** Forges : zones qui chauffent le boulet. */
+  readonly forges: Quicksand[] = [];
   /** Sabliers : temps de sable restant et durée totale, par id. */
   readonly hourglasses = new Map<string, { left: number; time: number }>();
   /** Tous les boulets du niveau (cages + boss). */
@@ -337,6 +345,29 @@ export class LevelRuntime {
       case 'sandGate':
         if (!this.hourglasses.has(el.id)) this.hourglasses.set(el.id, { left: 0, time: 6 });
         this.entities.push(new SandGate(i, el.id, el.x1, el.y1 + oy, el.x2, el.y2 + oy));
+        break;
+      case 'winch':
+        if (!this.hourglasses.has(el.id)) this.hourglasses.set(el.id, { left: 0, time: el.time ?? 6 });
+        this.entities.push(new Winch(i, el.x, el.y + oy, el.id, el.time ?? 6));
+        break;
+      case 'drawbridge':
+        if (!this.hourglasses.has(el.id)) this.hourglasses.set(el.id, { left: 0, time: 6 });
+        this.entities.push(new Drawbridge(i, el.x, el.y + oy, el.id, el.len, (el.a * Math.PI) / 180, (el.b * Math.PI) / 180));
+        break;
+      case 'forge':
+        this.forges.push({ x0: el.x, y0: el.y + oy, x1: el.x + el.w, y1: el.y + el.h + oy, room: i });
+        break;
+      case 'ironGate':
+        this.entities.push(new IronGate(i, el.x1, el.y1 + oy, el.x2, el.y2 + oy, el.hp));
+        break;
+      case 'key':
+        this.entities.push(new KeyItem(i, el.x, el.y + oy, el.id));
+        break;
+      case 'lock':
+        this.entities.push(new Lock(i, el.x, el.y + oy, el.id, el.key));
+        break;
+      case 'guard':
+        this.entities.push(new Guard(i, el.x, el.y + oy, el.id, el.dx, el.period ?? 5, el.hp ?? 3));
         break;
       case 'hint':
         this.hints.push({ x: el.x, y: el.y + oy, text: el.text, icon: el.icon, room: i });
