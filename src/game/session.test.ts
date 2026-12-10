@@ -9,7 +9,7 @@ import { level4 } from '../data/aztec/level4';
 import { level5Boss } from '../data/aztec/level5-boss';
 import { ROOM_W } from '../data/geometry';
 import { Cage, Mirror } from './entities';
-import { CANNON, chronoLimit, CHRONO_FREE_BONUS, GameSession, STEP } from './session';
+import { CANNON, CANNON_LEN, chronoLimit, CHRONO_FREE_BONUS, GameSession, STEP } from './session';
 import { START_BALLS } from './scoring';
 import { DRAIN_Y } from '../data/geometry';
 import type { InputState } from './session';
@@ -213,7 +213,7 @@ describe('simulation de partie', () => {
     expect(s.mirrorBlur).toBeGreaterThan(0);
   });
 
-  test('boulet perdu : le canon apparaît, attend RELANCER, puis tire', () => {
+  test('boulet perdu : le canon apparaît en bas au centre, attend TIRER, puis tire', () => {
     const s = new GameSession(level1());
     s.spawnTimer = 0;
     const room = s.runtime.rooms[0]!;
@@ -248,7 +248,7 @@ describe('simulation de partie', () => {
       for (const sec of s.runtime.sections) {
         const room = s.runtime.rooms[sec.baseRoom]!;
         const x = CANNON.x;
-        const y = CANNON.y + room.originY;
+        const y = CANNON.y - CANNON_LEN + room.originY;
         for (const e of s.runtime.entities) {
           if (e.room !== room.index) continue;
           for (const c of e.colliders) {

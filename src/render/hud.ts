@@ -2,7 +2,7 @@
  * HUD en surimpression (coordonnées écran, px CSS), façon tablette de pierre
  * et or : score, médaillon solaire du multiplicateur avec son timer de combo,
  * réserve de boulets, boulets X/Y, chrono, bannières, bouton de secousse (ou
- * RELANCER quand le canon attend), pause.
+ * TIRER et flèches de visée quand le canon attend), pause.
  */
 import type { GameSession } from '../game/session';
 import type { BoostId } from '../data/shop';
@@ -13,8 +13,10 @@ import { bouletSprite } from './boulet';
 export interface HudLayout {
   pause: { x: number; y: number; r: number };
   nudge: { x: number; y: number; r: number };
-  /** Bouton RELANCER (à la place de la secousse) quand le canon attend. */
+  /** Bouton TIRER (à la place de la secousse) quand le canon attend. */
   launch: { x: number; y: number; w: number; h: number } | null;
+  /** Flèches de visée de part et d'autre de TIRER (gauche, droite). */
+  aim: { x: number; y: number; r: number; dir: -1 | 1 }[];
   /** Bouton du canon emporté (en bas à droite), tant qu'il n'a pas tiré. */
   boosts: { id: BoostId; x: number; y: number; r: number }[];
 }
@@ -34,7 +36,10 @@ export function hudLayout(w: number, h: number, insets: Insets, launching = fals
   return {
     pause: { x: w - 26, y: insets.top + 122, r: 18 },
     nudge: { x: w / 2, y: h - insets.bottom - 40, r: 30 },
-    launch: launching ? { x: w / 2, y: h - insets.bottom - 40, w: Math.min(220, w * 0.56), h: 56 } : null,
+    launch: launching ? { x: w / 2, y: h - insets.bottom - 40, w: Math.min(170, w * 0.42), h: 60 } : null,
+    aim: launching
+      ? ([-1, 1] as const).map((dir) => ({ x: w / 2 + dir * (Math.min(170, w * 0.42) / 2 + 44), y: h - insets.bottom - 40, r: 30, dir }))
+      : [],
     boosts: launching ? [] : boosts.map((id, i) => ({ id, x: w - 64 - i * 64, y: h - insets.bottom - 40, r: 25 })),
   };
 }
@@ -219,7 +224,10 @@ export function drawHud(
   ctx.fillRect(L.pause.x - 6, L.pause.y - 7, 4.5, 14);
   ctx.fillRect(L.pause.x + 1.5, L.pause.y - 7, 4.5, 14);
 
-  if (L.launch) drawLaunchButton(ctx, L.launch, time, s.cannon?.aim !== undefined ? 'TIRER' : 'RELANCER');
+  if (L.launch) {
+    drawLaunchButton(ctx, L.launch, time, 'TIRER');
+    for (const a of L.aim) drawAimArrow(ctx, a, time);
+  }
   L.boosts.forEach((p, i) => drawBoostButton(ctx, p, boosts[i]!, time));
   // Secousse : disque de pierre cerclé d'or.
   const n = L.nudge;
@@ -253,7 +261,7 @@ export function drawHud(
   outlined(ctx, 'SECOUSSE', n.x, n.y + 1, 11, ready ? CREAM : '#8a7a5a');
   }
 
-  if (showTouchHints) {
+  if (showTouchHints && !L.launch) {
     ctx.globalAlpha = 0.45 + Math.sin(time * 4) * 0.2;
     outlined(ctx, '◀', 40, h - insets.bottom - 40, 30, CREAM);
     outlined(ctx, '▶', w - 40, h - insets.bottom - 40, 30, CREAM);
@@ -299,6 +307,45 @@ function drawLaunchButton(ctx: CanvasRenderingContext2D, b: { x: number; y: numb
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   outlined(ctx, label, 0, 1, 24, CREAM);
+  ctx.restore();
+}
+
+/** Flèche ronde de visée du canon (maintenir pour tourner plus vite). */
+function drawAimArrow(ctx: CanvasRenderingContext2D, a: { x: number; y: number; r: number; dir: -1 | 1 }, time: number): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.arc(a.x + 2, a.y + 4, a.r, 0, TAU);
+  ctx.fill();
+  const g = ctx.createRadialGradient(a.x - 8, a.y - 10, 4, a.x, a.y, a.r);
+  g.addColorStop(0, '#6a4a28');
+  g.addColorStop(1, '#2a1a0e');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(a.x, a.y, a.r, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  // Flèche courbe : elle tourne le fût dans ce sens.
+  const d = a.dir;
+  const nudge = Math.sin(time * 5) * 1.5;
+  ctx.translate(a.x + d * nudge, a.y + 2);
+  ctx.strokeStyle = CREAM;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 10, 15, -Math.PI / 2 - 0.9, -Math.PI / 2 + 0.9);
+  ctx.stroke();
+  const tx = Math.cos(-Math.PI / 2 + d * 0.9) * 15;
+  const ty = 10 + Math.sin(-Math.PI / 2 + d * 0.9) * 15;
+  ctx.fillStyle = CREAM;
+  ctx.beginPath();
+  ctx.moveTo(tx + d * 7, ty + 3);
+  ctx.lineTo(tx - d * 4, ty - 7);
+  ctx.lineTo(tx - d * 3, ty + 8);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 

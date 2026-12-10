@@ -1,6 +1,6 @@
 /**
  * Entrées : tactile (moitié gauche/droite de l'écran = flipper gauche/droit,
- * bouton central = secousse, ou RELANCER quand le canon attend) et clavier
+ * bouton central = secousse, ou TIRER quand le canon attend, flèches de visée de part et d'autre) et clavier
  * pour tester sur ordinateur (Espace : secousse ou tir du canon).
  */
 import type { InputState } from '../game/session';
@@ -19,7 +19,7 @@ export class Input {
   usedTouch = false;
   enabled = false;
   onPause: () => void = () => {};
-  /** Appui sur RELANCER : déclenché dès le toucher, même très bref. */
+  /** Appui sur TIRER : déclenché dès le toucher, même très bref. */
   onLaunch: () => void = () => {};
   onFirstGesture: () => void = () => {};
   /** Appui sur un bouton de boost (ou touches 1 à 5). */

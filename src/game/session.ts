@@ -31,11 +31,22 @@ const WARP_CHAIN_MAX = 4;
 const WARP_CHAIN_WINDOW = 2;
 const WARP_BLUR = 1.5;
 
-/** Canon de relance : bouche du fût (coordonnées locales de la salle de base) et tir. */
-export const CANNON = { x: 70, y: 392, vx: 380, vy: -1250 };
-/** Coup de canon (boost) : vitesse du tir et balayage de la flèche autour de la verticale. */
+/**
+ * Canon (relance et boost) : il surgit en bas au centre de la salle, pivot
+ * entre les flippers (coordonnées locales), bouche à CANNON_LEN au-dessus. Le joueur l'oriente avec les
+ * flèches (gauche / droite) puis TIRE.
+ */
+export const CANNON = { x: 200, y: 600 };
+/** Distance du pivot (socle) à la bouche, où attend le boulet. */
+export const CANNON_LEN = 44;
+/** Vitesse du tir. */
 export const AIM_CANNON_SPEED = 1400;
-export const AIM_CANNON_SWEEP = 1.25;
+/** Écart maximal de la visée de part et d'autre de la verticale. */
+export const AIM_CANNON_SWEEP = 1.1;
+/** Rotation du fût : lente au premier appui (visée fine), puis plus rapide. */
+export const CANNON_TURN_SLOW = 0.5;
+export const CANNON_TURN_FAST = 1.6;
+export const CANNON_TURN_RAMP = 0.3;
 /** Bouclier du Soleil : hauteur de la barrière qui ferme le trou (salle de base). */
 export const SHIELD_Y = 648;
 /** Durée de l'entrée en scène du canon (s). */
@@ -140,7 +151,7 @@ export class GameSession {
   mirrorBlur = 0;
   /** Canon de relance : présent après un boulet perdu, jusqu'au tir. */
   /** Canon : de relance (tir fixe) ou coup de canon (boost, `aim` = angle de la flèche). */
-  cannon: { t: number; fired: number; x: number; y: number; aim?: number } | null = null;
+  cannon: { t: number; fired: number; x: number; y: number; aim: number; hold: number } | null = null;
   /** Boosts utilisés pendant ce niveau (chacun une fois au plus). */
   readonly boostsUsed = new Set<BoostId>();
   /** Temps restant des boosts à durée (s). */
@@ -445,17 +456,17 @@ export class GameSession {
     this.rearmMirrors(dt);
 
     for (const f of w.flippers) {
-      const pressed = f.side === 'left' ? input.left : input.right;
+      const pressed = (f.side === 'left' ? input.left : input.right) && !this.awaitingLaunch;
       if (pressed && !f.pressed && rt.flipperRoom.get(f) === this.currentRoom) this.sink.sfx('flipper', 1);
       f.pressed = pressed;
     }
 
-    // Secousse, ou tir du canon quand il attend (bouton RELANCER).
+    // Secousse, ou tir du canon quand il attend (bouton TIRER).
     this.nudgeCharge = Math.min(1, this.nudgeCharge + (dt / NUDGE_RECHARGE) * (this.perks.quickNudge ? QUICK_NUDGE_FACTOR : 1));
     const pressed = input.nudge && !this.prevNudge;
     this.prevNudge = input.nudge;
     if (this.cannon) {
-      this.updateCannon(dt);
+      this.updateCannon(dt, input);
       if (pressed) this.launch();
     } else if (pressed) {
       if (this.spinning) this.ejectVortex();
@@ -679,54 +690,57 @@ export class GameSession {
     return true;
   }
 
-  private updateCannon(dt: number): void {
+  private updateCannon(dt: number, input: InputState): void {
     const c = this.cannon!;
     c.t += dt;
     const b = this.ball;
-    // Coup de canon : la flèche balaie le haut, le boulet attend dans la gueule.
-    if (c.aim !== undefined && c.fired < 0) {
-      c.aim = -Math.PI / 2 + Math.sin(c.t * 1.7) * AIM_CANNON_SWEEP;
-      b.x = c.x;
-      b.y = c.y;
-      return;
-    }
-    // Le boulet attend dans la gueule du canon, qui glisse depuis le bord gauche.
     if (c.fired < 0) {
+      // Visée : flèche gauche / droite (ou moitiés de l'écran), lente puis rapide.
+      const turn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      if (turn !== 0 && c.t >= CANNON_INTRO * 0.6) {
+        c.hold += dt;
+        const speed = c.hold < CANNON_TURN_RAMP ? CANNON_TURN_SLOW : CANNON_TURN_FAST;
+        c.aim = Math.max(-Math.PI / 2 - AIM_CANNON_SWEEP, Math.min(-Math.PI / 2 + AIM_CANNON_SWEEP, c.aim + turn * speed * dt));
+      } else c.hold = 0;
+      // Le boulet attend dans la gueule du canon, qui surgit du bas.
       const k = Math.min(1, c.t / CANNON_INTRO);
-      const slide = (1 - easeOut(k)) * 90;
-      b.x = c.x - slide * 0.46;
-      b.y = c.y + slide * 0.89;
+      const slide = (1 - easeOut(k)) * 110;
+      const m = this.cannonMouth();
+      b.x = m.x;
+      b.y = m.y + slide;
     } else if (c.t - c.fired > 1.2) {
       this.cannon = null;
     }
   }
 
-  /** Le canon tire le boulet en attente (bouton RELANCER). */
+  /** Le canon tire le boulet en attente (bouton TIRER), dans la direction visée. */
   launch(): boolean {
     const c = this.cannon;
     if (!c || c.fired >= 0 || this.status !== 'playing' || c.t < CANNON_INTRO * 0.6) return false;
     const b = this.ball;
-    b.x = c.x;
-    b.y = c.y;
-    if (c.aim !== undefined) {
-      b.vx = Math.cos(c.aim) * AIM_CANNON_SPEED;
-      b.vy = Math.sin(c.aim) * AIM_CANNON_SPEED;
-    } else {
-      b.vx = CANNON.vx;
-      b.vy = CANNON.vy;
-    }
+    const m = this.cannonMouth();
+    b.x = m.x;
+    b.y = m.y;
+    b.vx = Math.cos(c.aim) * AIM_CANNON_SPEED;
+    b.vy = Math.sin(c.aim) * AIM_CANNON_SPEED;
     b.frozen = false;
     c.fired = c.t;
     this.stuckTimer = 0;
     this.shake = Math.min(14, this.shake + 7);
     this.sink.sfx('nudge', 1);
-    this.sink.fx('stone', c.x, c.y, 16);
-    this.sink.fx('spark', c.x, c.y, 10);
+    this.sink.fx('stone', m.x, m.y, 16);
+    this.sink.fx('spark', m.x, m.y, 10);
     this.sink.haptic?.(30);
     return true;
   }
 
-  /** Le canon attend qu'on appuie sur RELANCER. */
+  /** Bouche du canon : là où attend le boulet, selon la visée. */
+  cannonMouth(): { x: number; y: number } {
+    const c = this.cannon!;
+    return { x: c.x + Math.cos(c.aim) * CANNON_LEN, y: c.y + Math.sin(c.aim) * CANNON_LEN };
+  }
+
+  /** Le canon attend qu’on appuie sur TIRER. */
   get awaitingLaunch(): boolean {
     return !!this.cannon && this.cannon.fired < 0;
   }
@@ -1015,23 +1029,70 @@ export class GameSession {
     this.loadCannon();
   }
 
-  /** Un nouveau boulet arrive par le canon, en bas à gauche de la salle de base. */
+  /** Un nouveau boulet arrive par le canon, en bas au centre de la salle de base. */
   private loadCannon(): void {
     this.spinning = null;
     this.laneExits = [];
     const rt = this.runtime;
     const room = rt.rooms[rt.sections[this.currentSection]!.baseRoom]!;
+    this.placeCannon(room);
+  }
+
+  /** La bouche du canon est-elle dégagée à cet endroit ? */
+  private cannonClear(x: number, y: number, r = BALL_RADIUS + 8): boolean {
+    for (const c of this.runtime.world.colliders) {
+      if (c.sensor) continue;
+      if (c.kind === 'circle') {
+        if (Math.hypot(c.x - x, c.y - y) < c.r + r) return false;
+      } else {
+        const dx = c.bx - c.ax;
+        const dy = c.by - c.ay;
+        const l2 = dx * dx + dy * dy || 1;
+        const k = Math.max(0, Math.min(1, ((x - c.ax) * dx + (y - c.ay) * dy) / l2));
+        if (Math.hypot(c.ax + dx * k - x, c.ay + dy * k - y) < c.thickness + r) return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Trajectoire prévue du tir (aide à la visée) : chute libre depuis la
+   * bouche jusqu'au premier obstacle, ou 0,6 s au plus.
+   */
+  aimPreview(): { pts: { x: number; y: number }[]; hit: boolean } {
+    const c = this.cannon;
+    if (!c || c.fired >= 0) return { pts: [], hit: false };
+    const g = this.runtime.world.gravity;
+    const m = this.cannonMouth();
+    let x = m.x;
+    let y = m.y;
+    let vx = Math.cos(c.aim) * AIM_CANNON_SPEED;
+    let vy = Math.sin(c.aim) * AIM_CANNON_SPEED;
+    const pts: { x: number; y: number }[] = [];
+    const h = 1 / 240;
+    for (let i = 1; i <= 144; i++) {
+      vy += g * h;
+      x += vx * h;
+      y += vy * h;
+      if (i > 6 && !this.cannonClear(x, y, BALL_RADIUS)) return { pts, hit: true };
+      if (i % 4 === 0) pts.push({ x, y });
+    }
+    return { pts, hit: false };
+  }
+
+  /** Installe le canon (vide, visée droite vers le haut) en bas au centre d'une salle. */
+  private placeCannon(room: { index: number; originY: number }): void {
     const b = this.ball;
     const x = CANNON.x;
     const y = CANNON.y + room.originY;
     b.x = x;
-    b.y = y;
+    b.y = y - CANNON_LEN;
     b.vx = 0;
     b.vy = 0;
     b.frozen = true;
     this.spawnTimer = 0;
     this.stuckTimer = 0;
-    this.cannon = { t: 0, fired: -1, x, y };
+    this.cannon = { t: 0, fired: -1, x, y, aim: -Math.PI / 2, hold: 0 };
     this.currentRoom = room.index;
     this.sink.sfx('spawn', 1);
   }
@@ -1097,11 +1158,13 @@ export class GameSession {
       case 'cannon':
         this.cannonReady = false;
         this.onBoostSpent('cannon');
-        b.frozen = true;
-        b.vx = b.vy = 0;
-        this.cannon = { t: CANNON_INTRO, fired: -1, x: b.x, y: b.y, aim: -Math.PI / 2 };
-        this.currentRoom = this.runtime.roomAt(b.y).index;
-        this.sink.sfx('spawn', 1);
+        {
+          // En bas au centre de la salle où il est, sinon de la salle de base.
+          const here = this.runtime.roomAt(b.y);
+          const base = this.runtime.rooms[this.runtime.sections[this.currentSection]!.baseRoom]!;
+          this.spinning = null;
+          this.placeCannon(this.cannonClear(CANNON.x, here.originY + CANNON.y - CANNON_LEN) ? here : base);
+        }
         break;
     }
     return true;

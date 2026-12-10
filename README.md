@@ -26,7 +26,8 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 | Flipper gauche | toucher la moitié gauche | ← · A · Z · Q · Maj gauche |
 | Flipper droit | toucher la moitié droite | → · L · M · P · Maj droite |
 | Secousse (*nudge*, recharge 4 s) | bouton SECOUSSE | Espace · ↑ · W |
-| Tir du canon après un boulet perdu | bouton RELANCER | Espace · ↑ · W · Entrée |
+| Viser avec le canon | flèches de part et d'autre de TIRER (maintenir = plus vite) | ← / → (ou A / L) |
+| Tir du canon | bouton TIRER | Espace · ↑ · W · Entrée |
 | Pause | bouton ❚❚ | Échap |
 
 ## Contenu du prototype
@@ -95,7 +96,7 @@ Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ai
 |---|---|---|
 | Bouclier du Soleil | 100 | une barrière de lumière ferme le trou et **sauve le boulet une fois**, sans limite de temps ; retiré du stock quand il sert |
 | Aimant à pièces | 40 | actif **toute la partie** : les pièces proches filent vers le boulet ; retiré du stock au départ |
-| Coup de canon | 70 | un bouton **CANON** en bas à droite, à utiliser quand on veut : le canon saisit le boulet, la flèche balaie le haut, **TIRER** l'envoie dans sa direction ; retiré du stock quand il tire |
+| Coup de canon | 70 | un bouton **CANON** en bas à droite, à utiliser quand on veut : le canon surgit en bas au centre de la salle (ou de la salle de base si la place est prise) avec le boulet, on le vise avec les flèches, **TIRER** l'envoie ; retiré du stock quand il tire |
 | Boulet de renfort | 60 | proposé seulement sur l'écran « Plus de boulets » : continuer sur place (acheté sur le moment si le stock est vide et le porte-monnaie suffit) |
 
 Le Sablier du temps et la Reprise gratuite ont été retirés : le stock restant est remboursé en pièces au lancement.
@@ -135,7 +136,7 @@ Toute l'interface (fonds, boutons, fiches, pause, célébration) prend la palett
 - **Totem-Compteur** : fragile ; il rapporte +2 au combo et +2 s au timer.
 - **Porteur de Bouclier** : il faut toucher son déclencheur (losange) pour baisser le bouclier pendant 5 s.
 - **Brouilleur** : chargé (rouge), il fait perdre un cran de multiplicateur au contact ; déchargé (bleu), il se brise.
-- **Boulets disponibles** : 3 au départ, +1 pour chaque boulet libéré. Un boulet perdu en coûte un ; un **canon** surgit alors en bas à gauche de la salle et attend qu’on appuie sur **RELANCER** pour catapulter le suivant. Quand il n’en reste plus, on peut reprendre au dernier checkpoint (−15 % de score, combo perdu, 3 boulets) ou recommencer le niveau.
+- **Boulets disponibles** : 3 au départ, +1 pour chaque boulet libéré. Un boulet perdu en coûte un ; un **canon** surgit alors en bas au centre de la salle, entre les flippers. On l'oriente avec les **flèches** de part et d'autre du bouton **TIRER** (un appui bref tourne lentement pour viser finement, maintenir accélère ; 63° au plus de chaque côté de la verticale) ; la trajectoire prévue s'affiche en pointillés avec une cible au premier obstacle. Les flippers ne bougent pas pendant la visée. Quand il n’en reste plus, on peut reprendre au dernier checkpoint (−15 % de score, combo perdu, 3 boulets) ou recommencer le niveau.
 - **Modes de jeu** (choisis dans la fiche du niveau) :
   - **Classique** : le niveau à son rythme.
   - **Chrono** (ouvert une fois le niveau terminé) : atteindre le portail avant la fin du temps imparti (le temps « par » du niveau, ou `chronoTime`). Chaque boulet libéré rend 10 s. Meilleur temps enregistré à part. `?mode=chrono` le lance directement avec `?level=`.
@@ -176,7 +177,7 @@ src/
 │   ├── renderer.ts    décor procédural mis en cache par salle, entités, flippers, traînée
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or)
-│   └── hud.ts         score, multiplicateur et timer, boulets disponibles, boulets X/Y, chrono, bannières, SECOUSSE / RELANCER
+│   └── hud.ts         score, multiplicateur et timer, boulets disponibles, boulets X/Y, chrono, bannières, SECOUSSE / TIRER et flèches de visée
 ├── ui/              écrans DOM : ères, menu d'une ère, fiche (mode et chevalier), pause, plus de boulets, temps écoulé, célébration ; eras.ts : identité visuelle de chaque ère
 ├── audio/synth.ts   effets sonores synthétisés (Web Audio)
 ├── input/input.ts   tactile multi-pointeurs et clavier

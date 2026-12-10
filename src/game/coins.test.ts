@@ -8,7 +8,7 @@ import { BOOSTS } from '../data/shop';
 import { ROOM_W } from '../data/geometry';
 import { Coin, Jar } from './entities';
 import { MemoryStorage, Progress } from './progress';
-import { AIM_CANNON_SPEED, GameSession, SHIELD_Y, STEP } from './session';
+import { AIM_CANNON_SPEED, AIM_CANNON_SWEEP, CANNON, CANNON_TURN_SLOW, GameSession, SHIELD_Y, STEP } from './session';
 import type { InputState } from './session';
 
 const idle: InputState = { left: false, right: false, nudge: false };
@@ -235,14 +235,22 @@ describe('boosts en jeu', () => {
     expect(spent).toEqual(['cannon']);
     expect(s.cannonReady).toBe(false);
     expect(s.awaitingLaunch).toBe(true);
-    const aims: number[] = [];
-    for (let i = 0; i < 400; i++) {
-      s.update(STEP, idle);
-      aims.push(s.cannon!.aim!);
-    }
-    expect(Math.min(...aims)).toBeLessThan(-Math.PI / 2 - 1);
-    expect(Math.max(...aims)).toBeGreaterThan(-Math.PI / 2 + 1);
-    expect(aims.every((a) => Math.sin(a) < 0)).toBe(true);
+    // Il attend, visée droite vers le haut, en bas au centre de la salle.
+    for (let i = 0; i < 120; i++) s.update(STEP, idle);
+    expect(s.cannon!.aim).toBeCloseTo(-Math.PI / 2);
+    expect(s.cannon!.x).toBe(CANNON.x);
+    // Flèche gauche : lente au début (visée fine), puis plus rapide ; butée.
+    s.update(STEP, { ...idle, left: true });
+    const fine = -Math.PI / 2 - s.cannon!.aim;
+    expect(fine).toBeCloseTo(CANNON_TURN_SLOW * STEP, 5);
+    for (let i = 0; i < 600; i++) s.update(STEP, { ...idle, left: true });
+    expect(s.cannon!.aim).toBeCloseTo(-Math.PI / 2 - AIM_CANNON_SWEEP);
+    for (let i = 0; i < 120; i++) s.update(STEP, { ...idle, right: true });
+    expect(s.cannon!.aim).toBeGreaterThan(-Math.PI / 2);
+    // Les flippers ne bougent pas pendant la visée ; le boulet est dans la bouche.
+    expect(s.runtime.world.flippers.every((f) => !f.pressed)).toBe(true);
+    const m = s.cannonMouth();
+    expect(Math.hypot(s.ball.x - m.x, s.ball.y - m.y)).toBeLessThan(0.01);
     const aim = s.cannon!.aim!;
     expect(s.launch()).toBe(true);
     expect(s.ball.vx).toBeCloseTo(Math.cos(aim) * AIM_CANNON_SPEED, 0);

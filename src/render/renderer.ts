@@ -39,7 +39,7 @@ import {
 } from '../game/entities';
 import type { AnyEntity } from '../game/entities';
 import type { Current, LevelRuntime, Quicksand, RuntimeRoom } from '../game/level-runtime';
-import { CANNON, CANNON_INTRO, SHIELD_Y } from '../game/session';
+import { CANNON_INTRO, CANNON_LEN, SHIELD_Y } from '../game/session';
 import { HOLE_X0, HOLE_X1 } from '../data/geometry';
 import { MAGNET_RADIUS } from '../data/shop';
 import type { GameSession } from '../game/session';
@@ -168,7 +168,7 @@ export class WorldRenderer {
     for (const f of rt.world.flippers) if (f.py > top && f.py < bottom) this.drawFlipper(ctx, f);
 
     this.drawShield(ctx, session);
-    if (session.cannon) this.drawCannon(ctx, session.cannon);
+    if (session.cannon) this.drawCannon(ctx, session);
     this.drawBall(ctx, session);
     if (session.magnetTime > 0) this.drawMagnet(ctx, session);
     this.particles.draw(ctx);
@@ -485,51 +485,59 @@ export class WorldRenderer {
    * Canon de relance : fût de bronze cerclé d'or sur un affût de jade. Il glisse
    * depuis le bas à gauche, attend le tir, recule, puis repart.
    */
-  private drawCannon(ctx: CanvasRenderingContext2D, c: { t: number; fired: number; x: number; y: number; aim?: number }): void {
-    const ang = c.aim ?? Math.atan2(CANNON.vy, CANNON.vx);
-    if (c.aim !== undefined && c.fired < 0) this.drawAimDots(ctx, c.x, c.y, c.aim, 30);
+  /**
+   * Canon (relance et boost) : un fût qui pivote sur un socle en bas au
+   * centre de la salle ; la trajectoire prévue s'affiche pendant la visée.
+   */
+  private drawCannon(ctx: CanvasRenderingContext2D, s: GameSession): void {
+    const c = s.cannon!;
+    const S = 1.3;
+    const ang = c.aim;
     const ux = Math.cos(ang);
     const uy = Math.sin(ang);
-    let slide: number;
+    let drop: number;
     let recoil = 0;
     if (c.fired < 0) {
       const k = Math.min(1, c.t / CANNON_INTRO);
-      slide = (1 - (1 - Math.pow(1 - k, 3))) * 90;
+      drop = (1 - (1 - Math.pow(1 - k, 3))) * 110;
     } else {
       const tf = c.t - c.fired;
-      recoil = tf < 0.25 ? Math.sin((tf / 0.25) * Math.PI) * 10 : 0;
-      slide = tf > 0.6 ? Math.pow(Math.min(1, (tf - 0.6) / 0.6), 2) * 120 : 0;
+      recoil = tf < 0.25 ? Math.sin((tf / 0.25) * Math.PI) * 12 : 0;
+      drop = tf > 0.6 ? Math.pow(Math.min(1, (tf - 0.6) / 0.6), 2) * 140 : 0;
     }
-    const back = slide + recoil;
-    const mx = c.x - ux * back;
-    const my = c.y - uy * back;
-    const waiting = c.fired < 0 && c.t >= CANNON_INTRO;
+    const waiting = c.fired < 0 && c.t >= CANNON_INTRO * 0.6;
+    if (waiting) this.drawAimPath(ctx, s);
+    // Pivot sur le socle ; la bouche (et le boulet) à CANNON_LEN dans l'axe.
+    const px = c.x - ux * recoil;
+    const py = c.y + drop - uy * recoil;
+    const mx = px + ux * CANNON_LEN;
+    const my = py + uy * CANNON_LEN;
     ctx.save();
-    if (waiting) this.glow(ctx, mx, my, 34 + Math.sin(this.time * 6) * 6, 'rgba(255,210,90,0.35)');
-    // Affût (reste horizontal) avec sa roue.
-    const px = mx - ux * 40;
-    const py = my - uy * 40;
+    if (waiting) this.glow(ctx, mx, my, 40 + Math.sin(this.time * 6) * 6, 'rgba(255,210,90,0.35)');
+    // Socle fixe.
+    const by = c.y + drop;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
-    ctx.ellipse(px + 4, py + 22, 30, 7, 0, 0, TAU);
+    ctx.ellipse(c.x + 4, by + 26, 46, 9, 0, 0, TAU);
     ctx.fill();
     ctx.fillStyle = '#1f7a5c';
     ctx.strokeStyle = '#0c2e22';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(px - 28, py + 16);
-    ctx.lineTo(px + 18, py + 16);
-    ctx.lineTo(px + 8, py - 6);
-    ctx.lineTo(px - 18, py - 6);
+    ctx.moveTo(c.x - 44, by + 26);
+    ctx.lineTo(c.x + 44, by + 26);
+    ctx.lineTo(c.x + 28, by - 2);
+    ctx.lineTo(c.x - 28, by - 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#f4c34a';
-    for (let k = 0; k < 3; k++) ctx.fillRect(px - 16 + k * 10, py + 5, 5, 5);
-    // Fût.
+    for (let k = 0; k < 5; k++) ctx.fillRect(c.x - 31 + k * 14, by + 12, 6, 6);
+    // Fût, de la culasse (derrière le pivot) à la bouche.
     ctx.save();
     ctx.translate(mx, my);
     ctx.rotate(ang);
+    ctx.scale(S, S);
     const g = ctx.createLinearGradient(0, -14, 0, 14);
     g.addColorStop(0, '#d9a25a');
     g.addColorStop(0.45, '#8a5a24');
@@ -538,50 +546,40 @@ export class WorldRenderer {
     ctx.strokeStyle = '#1a0d05';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(-54, -14);
-    ctx.lineTo(-4, -11);
-    ctx.lineTo(-4, 11);
-    ctx.lineTo(-54, 14);
-    ctx.arc(-54, 0, 14, Math.PI / 2, -Math.PI / 2);
+    ctx.moveTo(-46, -13);
+    ctx.lineTo(-4, -10);
+    ctx.lineTo(-4, 10);
+    ctx.lineTo(-46, 13);
+    ctx.arc(-46, 0, 13, Math.PI / 2, -Math.PI / 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Bagues dorées et bouche.
     ctx.fillStyle = '#f4c34a';
-    for (const bx of [-44, -24]) ctx.fillRect(bx, -14, 5, 28);
+    for (const bx of [-40, -20]) ctx.fillRect(bx, -13, 5, 26);
     ctx.beginPath();
-    ctx.roundRect(-6, -15, 9, 30, 3);
+    ctx.roundRect(-6, -14, 9, 28, 3);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#120a04';
     ctx.beginPath();
-    ctx.ellipse(3, 0, 3, 10, 0, 0, TAU);
+    ctx.ellipse(3, 0, 3, 9, 0, 0, TAU);
     ctx.fill();
-    // Méandre gravé.
-    ctx.strokeStyle = 'rgba(255,230,160,0.45)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-36, 6);
-    ctx.lineTo(-36, -4);
-    ctx.lineTo(-30, -4);
-    ctx.lineTo(-30, 2);
-    ctx.stroke();
     ctx.restore();
-    // Roue.
+    // Tourillon (roue dorée) au pivot.
     ctx.fillStyle = '#6a3e1a';
     ctx.strokeStyle = '#1a0d05';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(px - 2, py + 14, 11, 0, TAU);
+    ctx.arc(px, py, 13, 0, TAU);
     ctx.fill();
     ctx.stroke();
     ctx.strokeStyle = '#f4c34a';
     ctx.lineWidth = 2;
     for (let k = 0; k < 3; k++) {
-      const a = (k * Math.PI) / 3 + back * 0.08;
+      const a = (k * Math.PI) / 3 + ang;
       ctx.beginPath();
-      ctx.moveTo(px - 2 + Math.cos(a) * 9, py + 14 + Math.sin(a) * 9);
-      ctx.lineTo(px - 2 - Math.cos(a) * 9, py + 14 - Math.sin(a) * 9);
+      ctx.moveTo(px + Math.cos(a) * 10, py + Math.sin(a) * 10);
+      ctx.lineTo(px - Math.cos(a) * 10, py - Math.sin(a) * 10);
       ctx.stroke();
     }
     // Fumée au tir.
@@ -593,10 +591,47 @@ export class WorldRenderer {
         for (let k = 0; k < 4; k++) {
           const d = 14 + tf * (60 + k * 25);
           ctx.beginPath();
-          ctx.arc(c.x + ux * d + Math.sin(k * 2.1) * 8, c.y + uy * d + Math.cos(k * 1.7) * 8, 7 + tf * 22, 0, TAU);
+          ctx.arc(c.x + ux * (CANNON_LEN + d) + Math.sin(k * 2.1) * 8, c.y + uy * (CANNON_LEN + d) + Math.cos(k * 1.7) * 8, 7 + tf * 22, 0, TAU);
           ctx.fill();
         }
       }
+    }
+    ctx.restore();
+  }
+
+  /** Trajectoire prévue du canon : pointillés jusqu'au premier obstacle, cible à l'impact. */
+  private drawAimPath(ctx: CanvasRenderingContext2D, s: GameSession): void {
+    const { pts, hit } = s.aimPreview();
+    if (!pts.length) return;
+    ctx.save();
+    ctx.fillStyle = '#fff6c8';
+    pts.forEach((p, i) => {
+      if (i < 2) return;
+      const k = 1 - i / pts.length;
+      ctx.globalAlpha = 0.35 + k * 0.6;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.2 + k * 1.8, 0, TAU);
+      ctx.fill();
+    });
+    const end = pts[pts.length - 1]!;
+    ctx.globalAlpha = 1;
+    if (hit) {
+      const pulse = 1 + Math.sin(this.time * 8) * 0.15;
+      ctx.strokeStyle = '#ffd45c';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(end.x, end.y, 11 * pulse, 0, TAU);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(end.x - 16 * pulse, end.y);
+      ctx.lineTo(end.x - 6, end.y);
+      ctx.moveTo(end.x + 6, end.y);
+      ctx.lineTo(end.x + 16 * pulse, end.y);
+      ctx.moveTo(end.x, end.y - 16 * pulse);
+      ctx.lineTo(end.x, end.y - 6);
+      ctx.moveTo(end.x, end.y + 6);
+      ctx.lineTo(end.x, end.y + 16 * pulse);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -1681,35 +1716,6 @@ export class WorldRenderer {
   }
 
   /** Pointillés de visée (coup de canon). */
-  private drawAimDots(ctx: CanvasRenderingContext2D, x: number, y: number, aim: number, from: number): void {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(aim);
-    ctx.fillStyle = '#fff6c8';
-    for (let d = from; d < from + 150; d += 16) {
-      const k = 1 - (d - from) / 150;
-      ctx.globalAlpha = 0.25 + k * 0.65;
-      ctx.beginPath();
-      ctx.arc(d, 0, 2 + k * 2, 0, TAU);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#ffd45c';
-    ctx.strokeStyle = '#3a2208';
-    ctx.lineWidth = 3;
-    ctx.lineJoin = 'round';
-    const tip = from + 168;
-    ctx.beginPath();
-    ctx.moveTo(tip, 0);
-    ctx.lineTo(tip - 18, -12);
-    ctx.lineTo(tip - 13, 0);
-    ctx.lineTo(tip - 18, 12);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.fill();
-    ctx.restore();
-  }
-
   /** Pièce d'or qui tourne sur elle-même, frappée de l'emblème de l'ère. */
   private drawCoin(ctx: CanvasRenderingContext2D, c: Coin): void {
     const spin = Math.cos(this.time * 4 + c.x * 0.05 + c.y * 0.03);
