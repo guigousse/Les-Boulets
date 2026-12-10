@@ -13,7 +13,7 @@ import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
 import type { BoostId } from '../data/shop';
-import { CHRONO_TALENT_TIME, COIN_SENSE_RADIUS, FANFARE_SHIELD, LONG_COMBO_TIME, QUICK_NUDGE_FACTOR } from '../data/rewards';
+import { COIN_SENSE_RADIUS, FANFARE_SHIELD, LONG_COMBO_TIME, QUICK_NUDGE_FACTOR } from '../data/rewards';
 import type { Perks } from '../data/rewards';
 import type { CharacterLook } from '../data/boulets';
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
@@ -52,14 +52,9 @@ export const SHIELD_Y = 648;
 /** Durée de l'entrée en scène du canon (s). */
 export const CANNON_INTRO = 0.55;
 
-/** Modes de jeu d'un niveau. */
-export type GameMode = 'classic' | 'chrono';
-/** Secondes rendues par un boulet libéré en mode chrono. */
-export const CHRONO_FREE_BONUS = 10;
-
-/** Temps imparti en mode chrono : le temps « par » du niveau. */
-export function chronoLimit(def: LevelDef): number {
-  return def.chronoTime ?? def.parTime;
+/** Temps à battre (étoile) : `timeGoal` du niveau, sinon son temps « par ». */
+export function timeGoal(def: LevelDef): number {
+  return def.timeGoal ?? def.parTime;
 }
 
 /** Durée d'un tour de tourbillon avant l'éjection (s). */
@@ -83,7 +78,6 @@ export interface Beam {
 
 export interface SessionOptions {
   knightId?: string | null;
-  mode?: GameMode;
   /** Talents débloqués par les étoiles. */
   perks?: Perks;
   /** Apparence de la bille. */
@@ -122,7 +116,7 @@ export interface Checkpoint {
   run: RunSnapshot;
 }
 
-export type SessionStatus = 'playing' | 'dead' | 'timeout' | 'complete';
+export type SessionStatus = 'playing' | 'dead' | 'complete';
 
 export interface InputState {
   left: boolean;
@@ -162,9 +156,8 @@ export class GameSession {
   /** Canon emporté, pas encore tiré (bouton en bas à droite). */
   cannonReady = false;
   private readonly onBoostSpent: (id: BoostId) => void;
-  readonly mode: GameMode;
-  /** Mode chrono : temps restant (s), null en mode classique. */
-  timeLeft: number | null = null;
+  /** Temps à battre pour l'étoile (s). */
+  readonly timeGoal: number;
   /** Tourbillon qui tient le boulet. */
   /**
    * Boulet retenu dans un tourbillon : il y reste jusqu'à ce que le joueur
@@ -221,11 +214,10 @@ export class GameSession {
     private readonly sink: FxSink = noFx,
     opts: SessionOptions = {},
   ) {
-    this.mode = opts.mode ?? 'classic';
     this.perks = opts.perks ?? {};
     this.skin = opts.skin ?? null;
-    if (this.mode === 'chrono') this.timeLeft = chronoLimit(def) + (this.perks.chronoTime ? CHRONO_TALENT_TIME : 0);
-    else if (this.perks.extraBall) this.run.balls += 1;
+    this.timeGoal = timeGoal(def);
+    if (this.perks.extraBall) this.run.balls += 1;
     if (this.perks.guardian) this.guardianLeft = 1;
     if (this.perks.longCombo) this.run.comboBonus = LONG_COMBO_TIME;
     if (this.perks.fanfare) this.shieldTime = FANFARE_SHIELD;
@@ -312,10 +304,11 @@ export class GameSession {
         this.coinPulse = 0.25;
       },
       jar: (j) => {
-        this.run.coins += j.coins;
+        const jar = this.perks.richJars ? j.coins * 2 : j.coins;
+        this.run.coins += jar;
         this.run.coinIds.add(j.id);
         this.run.score += 10 * j.coins;
-        this.popup(`+${j.coins} PIÈCES`, j.x, j.y - 26, '#ffd45c');
+        this.popup(`+${jar} PIÈCES`, j.x, j.y - 26, "#ffd45c");
         this.sink.sfx('coin', 1);
         this.coinPulse = 0.4;
       },
@@ -397,10 +390,6 @@ export class GameSession {
     const pts = this.run.freeBoulet(id);
     if (pts > 0) this.popup(`+${pts}`, x, y - 34, '#ffd45c');
     this.popup('+1 BOULET', x, y - 8, '#7dff8a');
-    if (this.timeLeft !== null && pts > 0) {
-      this.timeLeft += CHRONO_FREE_BONUS;
-      this.popup(`+${CHRONO_FREE_BONUS} s`, x, y + 18, '#7ff0ff');
-    }
     const n = this.run.freed.size;
     if (knight) {
       this.knightsFreed.push(knight);
@@ -515,7 +504,6 @@ export class GameSession {
     for (const e of rt.entities) if (e instanceof Target || e instanceof SunGlyph) e.lit = this.targetLit(e.id);
 
     if (this.run.tick(dt)) this.sink.sfx('comboLost', 1);
-    if (this.timeLeft !== null && this.tickChrono(dt)) return;
 
     this.trackRoom();
     this.checkPortal(contacts.map((c) => c.collider.owner));
@@ -675,19 +663,6 @@ export class GameSession {
       if (!(e instanceof Mirror) || e.armed) continue;
       if (Math.hypot(b.x - e.x, b.y - e.y) > reach || this.mirrorRest > 0.6) e.armed = true;
     }
-  }
-
-  /** Mode chrono : décompte ; renvoie `true` quand le temps est écoulé. */
-  private tickChrono(dt: number): boolean {
-    const before = this.timeLeft!;
-    this.timeLeft = Math.max(0, before - dt);
-    if (this.timeLeft <= 10 && Math.ceil(this.timeLeft) !== Math.ceil(before)) this.sink.sfx('tick', 1 - this.timeLeft / 10);
-    if (this.timeLeft > 0) return false;
-    this.status = 'timeout';
-    this.ball.frozen = true;
-    this.cannon = null;
-    this.sink.sfx('fail', 1);
-    return true;
   }
 
   private updateCannon(dt: number, input: InputState): void {
@@ -1192,7 +1167,8 @@ export class GameSession {
     const base = this.run.score;
     const timeBonus = Math.max(0, Math.round((this.def.parTime - this.run.time) * 25));
     const bouletBonus = this.run.freed.size * 2500;
-    const perfect = this.run.freed.size >= rt.totalBoulets && this.run.drains === 0;
+    // Perfect : niveau terminé sans perdre de vie.
+    const perfect = this.run.drains === 0;
     const perfectBonus = perfect ? 10000 : 0;
     this.completion = { base, timeBonus, bouletBonus, perfectBonus, total: base + timeBonus + bouletBonus + perfectBonus };
     this.sink.sfx('portal', 1);
@@ -1208,7 +1184,6 @@ export class GameSession {
       totalBoulets: this.runtime.totalBoulets,
       drains: this.run.drains,
       knightsFreed: [...this.knightsFreed],
-      mode: this.mode,
       coins: this.run.coins,
       coinsTotal: this.coinTotal,
     };

@@ -11,7 +11,7 @@ import { Progress } from './game/progress';
 import { connectCloudSave } from './game/cloud-save';
 import type { KVStorage } from './game/progress';
 import { GameSession } from './game/session';
-import type { FxSink, GameMode } from './game/session';
+import type { FxSink } from './game/session';
 import { Input } from './input/input';
 import { drawHud, hudLayout } from './render/hud';
 import type { BoostView, Insets } from './render/hud';
@@ -51,7 +51,7 @@ const input = new Input(canvas);
 
 let mode: Mode = 'menu';
 let session: GameSession | null = null;
-let current: { level: LevelEntry; world: WorldDef; mode: GameMode } | null = null;
+let current: { level: LevelEntry; world: WorldDef } | null = null;
 let cssW = 0;
 let cssH = 0;
 let dpr = 1;
@@ -133,14 +133,13 @@ input.onPause = () => {
 };
 
 const menuActions = {
-  play: (level: LevelEntry, world: WorldDef, gameMode: GameMode) => start(level, world, gameMode),
+  play: (level: LevelEntry, world: WorldDef) => start(level, world),
   toggleMute: () => {
     progress.setMuted(!progress.data.muted);
     synth.muted = progress.data.muted;
   },
   isWorldUnlocked: (id: string) => dev || progress.isWorldUnlocked(id),
   isUnlocked: (id: string) => dev || progress.isUnlocked(id),
-  isChronoUnlocked: (id: string) => dev || progress.isChronoUnlocked(id),
 };
 
 /** Menu : l'écran des ères, ou directement l'ère qu'on vient de jouer. */
@@ -154,17 +153,16 @@ function showMenu(): void {
   else screens.home(menuActions);
 }
 
-function start(level: LevelEntry, world: WorldDef, gameMode: GameMode = 'classic'): void {
+function start(level: LevelEntry, world: WorldDef): void {
   if (!level.load) return;
   bankFinal();
   synth.unlock();
-  current = { level, world, mode: gameMode };
+  current = { level, world };
   screens.setEra(world.id);
   renderer.setTheme(world.theme);
   renderer.reset();
   session = new GameSession(level.load(), sink, {
     knightId: progress.data.activeKnight,
-    mode: gameMode,
     perks: progress.perks(),
     skin: progress.activeSkin()?.look ?? null,
     boosts: progress.loadout(),
@@ -172,8 +170,7 @@ function start(level: LevelEntry, world: WorldDef, gameMode: GameMode = 'classic
   });
   banked = 0;
   bankedDone = false;
-  if (gameMode === 'chrono') session.banner('MODE CHRONO', 'Atteignez le portail avant la fin du temps !', 'checkpoint');
-  else if (level.introduces && !progress.record(level.id)?.completed) session.banner('NOUVEAU !', level.introduces, 'checkpoint');
+  if (level.introduces && !progress.record(level.id)?.completed) session.banner('NOUVEAU !', level.introduces, 'checkpoint');
   if (dev) (window as unknown as { __boulets: unknown }).__boulets = { session };
   screens.clear();
   mode = 'playing';
@@ -195,7 +192,7 @@ function pause(): void {
 }
 
 function restart(): void {
-  if (current) start(current.level, current.world, current.mode);
+  if (current) start(current.level, current.world);
 }
 
 function resume(): void {
@@ -237,15 +234,6 @@ function gameOver(): void {
   );
 }
 
-function timeUp(): void {
-  if (!session) return;
-  mode = 'over';
-  input.clear();
-  screens.timeUp(session.run.freed.size, session.runtime.totalBoulets, restart, () => {
-    if (current) start(current.level, current.world, 'classic');
-  }, showMenu);
-}
-
 function celebrate(): void {
   if (!session || !current || !session.completion) return;
   mode = 'celebrate';
@@ -267,9 +255,8 @@ function celebrate(): void {
     flags,
     knights: result.knightsFreed,
     coins: coins ? { ...coins, total: session.coinTotal, wallet: progress.coins } : null,
-    chrono: session.timeLeft !== null ? { left: session.timeLeft, best: progress.chronoBest(lvl.level.id) ?? result.time } : null,
     onContinue: showMenu,
-    onReplay: () => start(lvl.level, lvl.world, lvl.mode),
+    onReplay: () => start(lvl.level, lvl.world),
     tick: () => synth.countTick(),
   });
 }
@@ -283,7 +270,6 @@ function frame(now: number): void {
       session.update(dt, input.state);
       hintTimer = Math.max(0, hintTimer - dt);
       if (session.status === 'dead') gameOver();
-      if (session.status === 'timeout') timeUp();
       if (session.status === 'complete') {
         if (celebrateTimer < 0) celebrateTimer = 1.1;
         celebrateTimer -= dt;
@@ -312,8 +298,7 @@ document.addEventListener('visibilitychange', () => {
 // Accès direct : ?level=aztec-1
 const direct = new URLSearchParams(location.search).get('level');
 const found = direct ? findLevel(direct) : undefined;
-const directMode: GameMode = new URLSearchParams(location.search).get('mode') === 'chrono' ? 'chrono' : 'classic';
-if (found?.level.load && (dev || progress.isUnlocked(found.level.id))) start(found.level, found.world, directMode);
+if (found?.level.load && (dev || progress.isUnlocked(found.level.id))) start(found.level, found.world);
 else showMenu();
 requestAnimationFrame(frame);
 

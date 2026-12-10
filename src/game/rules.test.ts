@@ -128,19 +128,16 @@ describe('progression persistante', () => {
     });
   });
 
-  test('mode chrono : ouvert après le niveau, meilleur temps gardé et fusionné', () => {
+  test('étoile « temps » en partie classique, anciens records Chrono conservés', () => {
     const store = new MemoryStorage();
     const p = new Progress(store);
-    expect(p.isChronoUnlocked('aztec-1')).toBe(false);
-    expect(p.submit(result()).newChrono).toBe(false);
-    expect(p.isChronoUnlocked('aztec-1')).toBe(true);
-    expect(p.chronoBest('aztec-1')).toBeUndefined();
-    expect(p.submit(result({ mode: 'chrono', time: 170 })).newChrono).toBe(true);
-    expect(p.submit(result({ mode: 'chrono', time: 190 })).newChrono).toBe(false);
-    expect(new Progress(store).chronoBest('aztec-1')).toBe(170);
-    p.merge({ ...emptySave(), chrono: { 'aztec-1': 160, 'aztec-2': 200 } });
-    expect(p.chronoBest('aztec-1')).toBe(160);
-    expect(p.chronoBest('aztec-2')).toBe(200);
+    p.submit(result({ time: 10 ** 6 }));
+    expect(p.stars('aztec-1').time).toBe(false);
+    p.submit(result({ time: 1 }));
+    expect(new Progress(store).stars('aztec-1').time).toBe(true);
+    expect(p.stars('aztec-2').time).toBe(false);
+    p.merge({ ...emptySave(), chrono: { 'aztec-2': 200 } });
+    expect(p.stars('aztec-2').time).toBe(true);
   });
 
   test('déblocage : les niveaux jouables s’enchaînent', () => {

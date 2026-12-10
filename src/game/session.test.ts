@@ -9,7 +9,7 @@ import { level4 } from '../data/aztec/level4';
 import { level5Boss } from '../data/aztec/level5-boss';
 import { ROOM_W } from '../data/geometry';
 import { Cage, Mirror } from './entities';
-import { CANNON, CANNON_LEN, chronoLimit, CHRONO_FREE_BONUS, GameSession, STEP } from './session';
+import { CANNON, CANNON_LEN, GameSession, STEP, timeGoal } from './session';
 import { START_BALLS } from './scoring';
 import { DRAIN_Y } from '../data/geometry';
 import type { InputState } from './session';
@@ -260,26 +260,12 @@ describe('simulation de partie', () => {
     }
   });
 
-  test('mode chrono : le temps imparti s\'écoule, un boulet libéré rend du temps', () => {
+  test('plus de mode : un temps à battre, jamais de fin au temps', () => {
     const def = level1();
-    const s = new GameSession(def, undefined, { mode: 'chrono' });
-    expect(s.timeLeft).toBe(chronoLimit(def));
-    const cage = s.runtime.entities.find((e): e is Cage => e instanceof Cage)!;
-    cage.hp = 1;
-    const b = s.ball;
-    s.spawnTimer = 0;
-    b.frozen = false;
-    b.x = cage.x + 40;
-    b.y = cage.y;
-    b.vx = -600;
-    b.vy = 0;
-    const t0 = s.timeLeft!;
-    for (let i = 0; i < 30; i++) s.update(STEP, idle);
-    expect(s.run.freed.size).toBe(1);
-    expect(s.timeLeft!).toBeGreaterThan(t0 + CHRONO_FREE_BONUS - 1);
-    s.timeLeft = 0.05;
+    const s = new GameSession(def);
+    expect(s.timeGoal).toBe(timeGoal(def));
+    s.run.time = s.timeGoal + 60;
     for (let i = 0; i < 20; i++) s.update(STEP, idle);
-    expect(s.status).toBe('timeout');
-    expect(new GameSession(def).timeLeft).toBeNull();
+    expect(s.status).toBe('playing');
   });
 });

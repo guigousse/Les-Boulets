@@ -3,7 +3,8 @@
  * chevalier actif, son. Stockage injecté (localStorage en jeu, mémoire en test).
  */
 import { bossOf, bouletIdsOf, rescueQuota, WORLDS } from '../data/worlds';
-import type { WorldDef } from '../data/types';
+import type { LevelEntry, WorldDef } from '../data/types';
+import { timeGoal } from './session';
 import { BOOSTS, boostById, RETIRED_BOOSTS } from '../data/shop';
 import type { BoostId } from '../data/shop';
 import { characterFor } from '../data/boulets';
@@ -52,7 +53,7 @@ export interface SaveData {
   knights: string[];
   activeKnight: string | null;
   muted: boolean;
-  /** Mode chrono : meilleur temps (s) par niveau réussi dans le temps imparti. */
+  /** Ancien mode chrono (retiré) : niveaux réussis dans le temps, qui gardent leur étoile « temps ». */
   chrono: Record<string, number>;
   /**
    * Porte-monnaie, en compteurs qui ne font que croître (fusion entre
@@ -95,8 +96,6 @@ export interface LevelResult {
   totalBoulets: number;
   drains: number;
   knightsFreed: string[];
-  /** Mode joué (classique par défaut). */
-  mode?: 'classic' | 'chrono';
   /** Pièces ramassées pendant la partie, et total du niveau. */
   coins?: number;
   coinsTotal?: number;
@@ -111,8 +110,6 @@ export interface RecordFlags {
   firstClear: boolean;
   /** Boulets libérés pour la première fois. */
   newBouletIds: string[];
-  /** Mode chrono : premier succès, ou meilleur temps battu. */
-  newChrono: boolean;
   /** Primes versées à l'issue de cette partie. */
   rewards: Reward[];
   /** Talents débloqués par les étoiles gagnées. */
@@ -156,9 +153,21 @@ export class MemoryStorage implements KVStorage {
   }
 }
 
-/** Perfect : tous les boulets libérés et aucune bille perdue. */
+/** Perfect : niveau terminé sans perdre de vie (aucune bille perdue). */
 export function isPerfect(r: LevelResult): boolean {
-  return r.boulets >= r.totalBoulets && r.drains === 0;
+  return r.drains === 0;
+}
+
+const timeGoals = new Map<string, number>();
+/** Temps à battre d'un niveau (mis en cache : charger un niveau coûte). */
+export function levelTimeGoal(entry: LevelEntry): number {
+  let t = timeGoals.get(entry.id);
+  if (t === undefined) {
+    const def = entry.load?.();
+    t = def ? timeGoal(def) : Infinity;
+    timeGoals.set(entry.id, t);
+  }
+  return t;
 }
 
 /** Rembourse le stock des boosts retirés de la boutique (une fois : ils sont marqués utilisés). */
@@ -286,17 +295,11 @@ export class Progress {
       newPerfect: perfect && !prev?.perfect,
       perfect,
       newBouletIds,
-      newChrono: false,
       rewards: [],
       newTalents: [],
       newSkins: [],
       treasure: 0,
     };
-    if (r.mode === 'chrono') {
-      const best = this.data.chrono[r.levelId];
-      flags.newChrono = best === undefined || r.time < best;
-      this.data.chrono[r.levelId] = best === undefined ? r.time : Math.min(best, r.time);
-    }
     this.data.levels[r.levelId] = {
       completed: true,
       bestScore: Math.max(prev?.bestScore ?? 0, r.score),
@@ -332,7 +335,9 @@ export class Progress {
       score: !!rec?.completed && !!entry?.scoreGoal && rec.bestScore >= entry.scoreGoal,
       boulets: !!rec?.completed && ids.every((id) => got.has(id)),
       perfect: !!rec?.perfect,
-      chrono: this.data.chrono[levelId] !== undefined,
+      time:
+        (!!rec?.completed && rec.bestTime !== null && !!entry && rec.bestTime <= levelTimeGoal(entry)) ||
+        this.data.chrono[levelId] !== undefined,
     };
   }
 
@@ -387,7 +392,7 @@ export class Progress {
       for (const l of w.levels) {
         if (!l.load) continue;
         const st = this.stars(l.id);
-        for (const k of STAR_KINDS) if (st[k]) pay(`${l.id}:${k}`, `${STAR_LABEL[k]} · ${l.name}`, PRIZE[k]);
+        for (const k of STAR_KINDS) if (st[k]) pay(`${l.id}:${k === 'time' ? 'chrono' : k}`, `${STAR_LABEL[k]} · ${l.name}`, PRIZE[k]);
         const got = this.freedBoulets(l.id);
         for (const id of bouletIdsOf(l)) {
           eraTotal++;
@@ -507,16 +512,6 @@ export class Progress {
     this.data.boostsUsed[id] = (this.data.boostsUsed[id] ?? 0) + 1;
     this.save();
     return true;
-  }
-
-  /** Meilleur temps du mode chrono (undefined tant qu'il n'est pas réussi). */
-  chronoBest(levelId: string): number | undefined {
-    return this.data.chrono[levelId];
-  }
-
-  /** Le mode chrono s'ouvre une fois le niveau terminé. */
-  isChronoUnlocked(levelId: string): boolean {
-    return !!this.data.levels[levelId]?.completed;
   }
 
   /** Boulets déjà libérés dans ce niveau. */

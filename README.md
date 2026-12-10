@@ -101,7 +101,7 @@ Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ai
 
 Le Sablier du temps et la Reprise gratuite ont été retirés : le stock restant est remboursé en pièces au lancement.
 
-**Étoiles, primes et talents** (`src/data/rewards.ts`) : chaque niveau porte **5 étoiles** — le terminer, libérer **tous** ses boulets (cumulés entre les parties), battre son **score à battre** (`scoreGoal` dans `worlds.ts`, calibré par simulation), réussir un **Perfect**, réussir le mode **Chrono**. Le jeu complet en comptera 125 (5 ères × 5 niveaux × 5). Chaque exploit est payé **une fois** en pièces : niveau +20, tous les boulets +25, score +30, Perfect +40, Chrono +30, chaque boulet libéré pour la première fois +10, toute une ère libérée +100 (les exploits d'avant les primes sont payés au lancement). Les étoiles ouvrent des **talents permanents**, étalés sur les 125 étoiles :
+**Étoiles, primes et talents** (`src/data/rewards.ts`) : chaque niveau porte **5 étoiles** — le terminer, libérer **tous** ses boulets (cumulés entre les parties), battre son **score à battre** (`scoreGoal` dans `worlds.ts`, calibré par simulation), le terminer **sans perdre de vie** (aucune bille perdue), le terminer dans le **temps à battre** (le temps « par » du niveau, ou `timeGoal`). Tout se joue en partie normale : il n'y a plus de mode Chrono, et un ancien succès Chrono garde son étoile. Le jeu complet en comptera 125 (5 ères × 5 niveaux × 5). Chaque exploit est payé **une fois** en pièces : niveau +20, tous les boulets +25, score +30, sans perdre de vie +40, temps +30, chaque boulet libéré pour la première fois +10, toute une ère libérée +100 (les exploits d'avant les primes sont payés au lancement). Les étoiles ouvrent des **talents permanents**, étalés sur les 125 étoiles :
 
 | Étoiles | Talent | Effet |
 |---|---|---|
@@ -111,7 +111,7 @@ Le Sablier du temps et la Reprise gratuite ont été retirés : le stock restant
 | 30 | Flair doré | les pièces proches viennent seules |
 | 40 | Combo tenace | le combo tient 1 s de plus |
 | 52 | Ange gardien | la première chute de chaque niveau est rattrapée |
-| 64 | Sablier béni | +10 s au départ du Chrono |
+| 64 | Jarres pleines | les jarres rapportent deux fois plus de pièces |
 | 78 | Ristourne | boutique −20 % |
 | 92 | Second souffle | reprise au checkpoint sans perte de score |
 | 108 | Départ en fanfare | 10 s de bouclier au départ de chaque niveau |
@@ -121,7 +121,7 @@ Le Sablier du temps et la Reprise gratuite ont été retirés : le stock restant
 
 **Menu** :
 - **Menu principal** : le boulet du joueur (avec son apparence), ses étoiles, ses boulets libérés et ses chevaliers ; un grand bouton **JOUER** (qui rappelle le prochain niveau) ; trois tuiles : **Boutique**, **Vestiaire** (apparence du boulet et chevalier compagnon, en onglets) et **Talents** ; porte-monnaie, aide « ? » et son en haut.
-- **Fiche d'un niveau** : ses boulets, ses 5 étoiles (objectif et prime de chacune), le mode (Classique / Chrono), le compagnon (ouvre le Vestiaire), les boosts à emporter (cochés ici ; un boost sans stock ouvre la Boutique) et JOUER.
+- **Fiche d'un niveau** : ses boulets, ses 5 étoiles (objectif et prime de chacune), le compagnon (ouvre le Vestiaire), les boosts à emporter (cochés ici ; un boost sans stock ouvre la Boutique) et JOUER.
 - **Les ères** : une carte illustrée par ère (scène peinte en SVG : temple et soleil aztèques, pyramides, citadelle, cité vapeur, ville néon). Une ère verrouillée est en gris et affiche ses conditions d'ouverture, cochées au fur et à mesure.
 - **Le menu d'une ère** : bandeau illustré, jauge des boulets secourus avec le seuil de l'ère suivante, état du boss, puis la liste des niveaux. Il se place de lui-même sur le prochain niveau à jouer ; après une partie, on y revient directement.
 
@@ -137,15 +137,13 @@ Toute l'interface (fonds, boutons, fiches, pause, célébration) prend la palett
 - **Porteur de Bouclier** : il faut toucher son déclencheur (losange) pour baisser le bouclier pendant 5 s.
 - **Brouilleur** : chargé (rouge), il fait perdre un cran de multiplicateur au contact ; déchargé (bleu), il se brise.
 - **Boulets disponibles** : 3 au départ, +1 pour chaque boulet libéré. Un boulet perdu en coûte un ; un **canon** surgit alors en bas au centre de la salle, entre les flippers. On l'oriente avec les **flèches** de part et d'autre du bouton **TIRER** (un appui bref tourne lentement pour viser finement, maintenir accélère ; 63° au plus de chaque côté de la verticale) ; la trajectoire prévue s'affiche en pointillés avec une cible au premier obstacle. Les flippers ne bougent pas pendant la visée. Quand il n’en reste plus, on peut reprendre au dernier checkpoint (−15 % de score, combo perdu, 3 boulets) ou recommencer le niveau.
-- **Modes de jeu** (choisis dans la fiche du niveau) :
-  - **Classique** : le niveau à son rythme.
-  - **Chrono** (ouvert une fois le niveau terminé) : atteindre le portail avant la fin du temps imparti (le temps « par » du niveau, ou `chronoTime`). Chaque boulet libéré rend 10 s. Meilleur temps enregistré à part. `?mode=chrono` le lance directement avec `?level=`.
+- **Temps à battre** : un seul mode de jeu. Le HUD affiche le temps écoulé et le temps à battre, en vert tant qu'on est dedans ; la partie ne s'arrête jamais au temps.
 - **Anti-blocage** : le boulet ne doit jamais rester coincé au point que seule la secousse le sauve.
   - À la sortie du couloir d'entrée, il est dévié vers l'intérieur de la salle : un obstacle plat au-dessus (planche, porte de sable, mur) ne le renvoie plus dans le couloir, qui le relançait en boucle. Si la sortie du plafond est juste au-dessus et ouverte, il file tout droit, sauf s'il est déjà retombé (passage barré).
   - Un boulet qui fait le yo-yo ou tourne dans un mouchoir de poche pendant 4 s, loin des flippers, reçoit une pichenette « HOP ! » vers le centre.
   - Le bout aval d'un courant horizontal lâche le boulet au lieu de le plaquer contre le mur ; un miroir désarmé contre lequel le boulet s'immobilise se réarme.
   - Test `src/game/softlock.test.ts` : dans chaque salle de chaque niveau, le boulet lâché à des dizaines d'endroits finit toujours par redescendre, et le couloir d'entrée ne le relance jamais en boucle.
-- **Fin de niveau** : bonus de temps, bonus boulets et bonus **Perfect** (tous les boulets libérés, aucune bille perdue). Les records sont enregistrés dans `localStorage` : meilleur score, meilleur temps, boulets `X / Y`, badge Perfect.
+- **Fin de niveau** : bonus de temps, bonus boulets et bonus **sans perdre de vie** (aucune bille perdue). Les records sont enregistrés dans `localStorage` : meilleur score, meilleur temps, boulets `X / Y`, badge Perfect.
 - **Chevaliers boulets** : on choisit un compagnon actif avant chaque niveau.
   - Brise-Roc : dégâts ×3 sur les cages, les parois et les boucliers.
   - Tonnerre : la secousse crée une onde de choc.
@@ -170,15 +168,15 @@ src/
 │   ├── puzzles.ts     énigmes « all » et « timed » (avec réarmement pour les boss)
 │   ├── entities.ts    bumpers, cibles, totems, porteurs, brouilleurs, cages, parois, portes, portail, boss
 │   ├── level-runtime.ts  empile les sous-zones et instancie colliders et entités en coordonnées monde
-│   ├── session.ts     boucle à pas fixe (120 Hz), hitstop, sections, checkpoints, vidange, canon de relance, mode chrono, fin de niveau
+│   ├── session.ts     boucle à pas fixe (120 Hz), hitstop, sections, checkpoints, vidange, canon de relance, temps à battre, fin de niveau
 │   └── progress.ts    records persistants, chevaliers, déblocages (stockage injectable)
 ├── render/          Canvas 2D
 │   ├── camera.ts      caméra par sous-zone, glissement vertical, tremblement
 │   ├── renderer.ts    décor procédural mis en cache par salle, entités, flippers, traînée
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or)
-│   └── hud.ts         score, multiplicateur et timer, boulets disponibles, boulets X/Y, chrono, bannières, SECOUSSE / TIRER et flèches de visée
-├── ui/              écrans DOM : ères, menu d'une ère, fiche (mode et chevalier), pause, plus de boulets, temps écoulé, célébration ; eras.ts : identité visuelle de chaque ère
+│   └── hud.ts         score, multiplicateur et timer, boulets disponibles, boulets X/Y, temps à battre, bannières, SECOUSSE / TIRER et flèches de visée
+├── ui/              écrans DOM : ères, menu d'une ère, fiche (étoiles, compagnon, boosts), pause, plus de boulets, célébration ; eras.ts : identité visuelle de chaque ère
 ├── audio/synth.ts   effets sonores synthétisés (Web Audio)
 ├── input/input.ts   tactile multi-pointeurs et clavier
 └── main.ts          machine à états de l’application et boucle d’animation

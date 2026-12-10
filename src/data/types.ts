@@ -153,8 +153,8 @@ export interface LevelDef {
   sections: SectionDef[];
   /** Temps « par » pour l'affichage des records (secondes). */
   parTime: number;
-  /** Temps imparti en mode chrono (secondes) ; le temps « par » par défaut. */
-  chronoTime?: number;
+  /** Temps à battre pour l'étoile (secondes) ; le temps « par » par défaut. */
+  timeGoal?: number;
 }
 
 export interface Theme {

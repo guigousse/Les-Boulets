@@ -197,20 +197,16 @@ export function drawHud(
   const sec = s.runtime.sections[room.sectionIndex]!;
   const label = `Section ${sec.index + 1}/${s.runtime.sections.length} · ${room.def.label}`;
   ctx.font = `13px ${FONT}`;
-  const pw = Math.max(ctx.measureText(label).width + 20, 92);
+  const pw = Math.max(ctx.measureText(label).width + 20, 124);
   const px = w / 2;
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
   ctx.roundRect(px - pw / 2, top + 2, pw, 40, 8);
   ctx.fill();
   outlined(ctx, label, px, top + 13, 13, CREAM);
-  if (s.timeLeft !== null) {
-    // Mode chrono : compte à rebours, rouge et battant sous les 10 s.
-    const tl = s.timeLeft;
-    const urgent = tl <= 10;
-    const beat = urgent ? 1 + Math.max(0, Math.sin(time * Math.PI * 2)) * 0.18 : 1;
-    outlined(ctx, `⏱ ${formatTime(tl)}`, px, top + 31, Math.round(15 * beat), urgent ? '#ff5a4a' : '#7ff0ff');
-  } else outlined(ctx, formatTime(s.run.time), px, top + 31, 14, GOLD);
+  // Chrono : vert tant que le temps à battre (étoile) tient, puis doré.
+  const inTime = s.run.time <= s.timeGoal;
+  outlined(ctx, `${formatTime(s.run.time)}${inTime ? ` / ${formatTime(s.timeGoal)}` : ''}`, px, top + 31, 14, inTime ? '#7dff8a' : GOLD);
 
   // Pause.
   ctx.fillStyle = '#2a1a0e';

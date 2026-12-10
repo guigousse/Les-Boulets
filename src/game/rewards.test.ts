@@ -6,7 +6,7 @@ import { allLevels, bouletIdsOf, findLevel, WORLDS } from '../data/worlds';
 import { PLANNED_STARS, PRIZE, SPECIAL_SKINS, TALENTS, TREASURE_COINS } from '../data/rewards';
 import { MemoryStorage, Progress } from './progress';
 import type { LevelResult } from './progress';
-import { chronoLimit, GameSession, STEP } from './session';
+import { GameSession, STEP, timeGoal } from './session';
 import type { InputState } from './session';
 import { START_BALLS } from './scoring';
 
@@ -16,7 +16,7 @@ const entry = (id: string) => findLevel(id)!.level;
 
 function result(id: string, over: Partial<LevelResult> = {}): LevelResult {
   const ids = bouletIdsOf(entry(id));
-  return { levelId: id, score: 1000, time: 120, boulets: 0, freedIds: [], totalBoulets: ids.length, drains: 1, knightsFreed: [], ...over };
+  return { levelId: id, score: 1000, time: 9999, boulets: 0, freedIds: [], totalBoulets: ids.length, drains: 1, knightsFreed: [], ...over };
 }
 
 function all(id: string, over: Partial<LevelResult> = {}): LevelResult {
@@ -64,15 +64,25 @@ describe('étoiles et primes', () => {
     expect(p.stars('aztec-1').boulets).toBe(true);
     expect(p.stars('aztec-1').perfect).toBe(false);
     expect(f2.rewards.reduce((n, r) => n + r.coins, 0)).toBe(PRIZE.boulets + PRIZE.boulet * (ids.length - 1));
-    // Perfect puis chrono.
-    const f3 = p.submit(all('aztec-1'));
+    // Sans perdre de vie (même sans libérer de boulet), puis dans le temps.
+    const f3 = p.submit(result('aztec-1', { drains: 0 }));
     expect(f3.rewards.map((r) => r.key)).toEqual(['aztec-1:perfect']);
     p.submit(all('aztec-1', { score: 10 ** 7 }));
-    const f4 = p.submit(all('aztec-1', { mode: 'chrono' }));
+    const goal = timeGoal(load('aztec-1'));
+    expect(p.submit(result('aztec-1', { time: goal + 1 })).rewards).toEqual([]);
+    const f4 = p.submit(result('aztec-1', { time: goal }));
     expect(f4.rewards.map((r) => r.key)).toEqual(['aztec-1:chrono']);
     expect(p.starCount('aztec-1')).toBe(5);
     // Rien de plus la fois suivante.
-    expect(p.submit(all('aztec-1', { mode: 'chrono' })).rewards).toEqual([]);
+    expect(p.submit(all('aztec-1', { time: 1 })).rewards).toEqual([]);
+  });
+
+  test('un ancien succès en mode Chrono garde son étoile « temps »', () => {
+    const p = new Progress(new MemoryStorage());
+    p.submit(result('aztec-2'));
+    expect(p.stars('aztec-2').time).toBe(false);
+    p.merge({ ...p.data, chrono: { 'aztec-2': 200 } });
+    expect(p.stars('aztec-2').time).toBe(true);
   });
 
   test('les exploits d’avant les primes sont payés au chargement, une seule fois', () => {
@@ -125,7 +135,7 @@ describe('talents', () => {
     const p = new Progress(new MemoryStorage());
     expect(p.price('shield')).toBe(100);
     for (const e of allLevels()) if (e.level.load) p.submit(all(e.level.id, { score: 10 ** 7 }));
-    for (const e of allLevels()) if (e.level.load) p.submit(all(e.level.id, { mode: 'chrono' }));
+    for (const e of allLevels()) if (e.level.load) p.submit(all(e.level.id, { time: 1 }));
     expect(p.totalStars()).toBe(p.maxStars());
     // 50 étoiles aujourd'hui : la Ristourne (78) n'est pas encore là.
     expect(p.hasTalent('discount')).toBe(false);
@@ -142,7 +152,7 @@ describe('talents', () => {
     const levels = allLevels().filter((e) => e.level.load).map((e) => e.level.id);
     p.submit(all(levels[0]!, { score: 10 ** 7 }));
     expect(p.hasTalent('treasure')).toBe(false);
-    const f = p.submit(all(levels[0]!, { mode: 'chrono' }));
+    const f = p.submit(all(levels[0]!, { time: 1 }));
     expect(f.newTalents.map((t) => t.id)).toEqual(['treasure']);
     expect(f.treasure).toBe(0);
     const before = p.coins;
@@ -153,11 +163,11 @@ describe('talents', () => {
     expect(p.perks().extraBall).toBeUndefined();
   });
 
-  test('Boulet de rab, Sablier béni, Secousse vive en partie', () => {
+  test('Boulet de rab, Fanfare, Combo long, Secousse vive en partie', () => {
     const def = load('aztec-1');
     expect(new GameSession(def).run.balls).toBe(START_BALLS);
     expect(new GameSession(def, undefined, { perks: { extraBall: true } }).run.balls).toBe(START_BALLS + 1);
-    expect(new GameSession(def, undefined, { mode: 'chrono', perks: { chronoTime: true } }).timeLeft).toBe(chronoLimit(def) + 10);
+    expect(new GameSession(def).timeGoal).toBe(timeGoal(def));
     expect(new GameSession(def, undefined, { perks: { fanfare: true } }).shieldTime).toBe(10);
     const combo = new GameSession(def, undefined, { perks: { longCombo: true } });
     combo.run.hit(10);

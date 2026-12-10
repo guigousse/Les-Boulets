@@ -8,8 +8,8 @@ import type { LevelEntry, WorldDef } from '../data/types';
 import { bossOf, bouletIdsOf, WORLDS } from '../data/worlds';
 import { applyEra, eraLook } from './eras';
 import type { Progress, RecordFlags } from '../game/progress';
-import { CHRONO_FREE_BONUS, chronoLimit } from '../game/session';
-import type { CompletionBreakdown, GameMode } from '../game/session';
+import { timeGoal } from '../game/session';
+import type { CompletionBreakdown } from '../game/session';
 import { characterFor } from '../data/boulets';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
 import { PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
@@ -45,18 +45,12 @@ export interface BoostOffer {
 }
 
 export interface MenuActions {
-  play(level: LevelEntry, world: WorldDef, mode: GameMode): void;
+  play(level: LevelEntry, world: WorldDef): void;
   toggleMute(): void;
   isWorldUnlocked(worldId: string): boolean;
   isUnlocked(levelId: string): boolean;
-  isChronoUnlocked(levelId: string): boolean;
 }
 
-/** Modes de jeu proposés dans la fiche d'un niveau. */
-const MODES: { id: GameMode; name: string; icon: string }[] = [
-  { id: 'classic', name: 'Classique', icon: '🏛️' },
-  { id: 'chrono', name: 'Chrono', icon: '⏱️' },
-];
 
 const fmt = (n: number): string => Math.round(n).toLocaleString('fr-FR');
 
@@ -185,7 +179,7 @@ export class Screens {
         <p><b>Flippers</b> : touchez la moitié gauche ou droite de l’écran (clavier ← / →, ou A / L).</p>
         <p><b>SECOUSSE</b> : le bouton du bas (Espace) bouscule la table quand le boulet est coincé.</p>
         <p><b>But</b> : grimper de salle en salle jusqu’au portail en libérant les boulets en cage. Chaque boulet libéré vous donne une bille de plus.</p>
-        <p><b>Étoiles</b> : 5 par niveau (terminé, tous les boulets, score, Perfect, Chrono). Elles débloquent des <b>talents</b> et rapportent des pièces.</p>
+        <p><b>Étoiles</b> : 5 par niveau (terminé, tous les boulets, score, sans perdre de vie, temps). Elles débloquent des <b>talents</b> et rapportent des pièces.</p>
         <p><b>Pièces</b> : ramassez-les (et brisez les jarres) pour acheter des boosts à la boutique.</p>
         <p><b>Vestiaire</b> : chaque boulet libéré devient une apparence ; les chevaliers vaincus deviennent des compagnons.</p>
       </div>`;
@@ -381,7 +375,7 @@ export class Screens {
     card.innerHTML = `<h2>Talents</h2>
       <p class="shop-wallet"><i class="star">★</i> <b>${stars}</b> / ${this.progress.plannedStars()}</p>
       ${next ? `<div class="goal-bar talent-bar"><i style="width:${pct}%"></i></div><p class="hint small">Encore <b>${next.stars - stars} ★</b> pour <b>${next.name}</b>.</p>` : ''}
-      <p class="hint small">5 étoiles par niveau : le terminer, libérer <b>tous</b> ses boulets, battre son <b>score</b>, réussir un <b>Perfect</b> et le <b>Chrono</b>. Chaque étoile rapporte aussi des pièces, une fois.</p>`;
+      <p class="hint small">5 étoiles par niveau : le terminer, libérer <b>tous</b> ses boulets, battre son <b>score</b>, le terminer <b>sans perdre de vie</b> et <b>dans le temps</b>. Chaque étoile rapporte aussi des pièces, une fois.</p>`;
     const list = el('div', 'talent-list');
     for (const t of TALENTS) {
       const on = stars >= t.stars;
@@ -587,29 +581,26 @@ export class Screens {
 
   // ————————————————————————————————————— Fiche d'un niveau
   /**
-   * Fiche d'un niveau : ses 5 étoiles (objectif et prime), ses boulets, le
-   * mode de jeu, l'équipement (compagnon et boosts en stock), et JOUER.
+   * Fiche d'un niveau : ses 5 étoiles (objectif et prime), ses boulets,
+   * l'équipement (compagnon et boosts à emporter), et JOUER.
    */
-  private levelDetail(lvl: LevelEntry, world: WorldDef, actions: MenuActions, gameMode: GameMode = 'classic'): void {
+  private levelDetail(lvl: LevelEntry, world: WorldDef, actions: MenuActions): void {
     const rec = this.progress.record(lvl.id);
-    const chronoOpen = actions.isChronoUnlocked(lvl.id);
-    if (!chronoOpen) gameMode = 'classic';
     const def = lvl.load?.();
-    const limit = def ? chronoLimit(def) : 0;
-    const best = this.progress.chronoBest(lvl.id);
+    const limit = def ? timeGoal(def) : 0;
     const st = this.progress.stars(lvl.id);
     const ids = bouletIdsOf(lvl);
     const got = this.progress.freedBoulets(lvl.id);
     const freed = ids.filter((id) => got.has(id)).length;
-    const reopen = (m: GameMode = gameMode) => this.levelDetail(lvl, world, actions, m);
+    const reopen = () => this.levelDetail(lvl, world, actions);
     const modal = this.modal('sheet');
     const card = modal.querySelector('.card')!;
     const goals: Record<StarKind, string> = {
       clear: 'Atteindre le portail',
       boulets: `Libérer tous les boulets (${freed} / ${ids.length})`,
       score: `Score de ${fmt(lvl.scoreGoal ?? 0)}${rec ? ` <small>· record ${fmt(rec.bestScore)}</small>` : ''}`,
-      perfect: 'Tous les boulets sans perdre de bille',
-      chrono: `Chrono en moins de ${formatTime(limit)}${best !== undefined ? ` <small>· ${formatTime(best)}</small>` : ''}`,
+      perfect: 'Terminer sans perdre de vie',
+      time: `Terminer en moins de ${formatTime(limit)}${rec?.bestTime != null ? ` <small>· record ${formatTime(rec.bestTime)}</small>` : ''}`,
     };
     card.innerHTML = `
       <p class="kicker">Ère ${world.number} · Niveau ${lvl.number}${lvl.isBoss ? ' · BOSS' : ''}</p>
@@ -619,29 +610,7 @@ export class Screens {
       <ul class="goals">${STAR_KINDS.map(
         (k) => `<li class="${st[k] ? 'on' : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${st[k] ? '✓' : `<i class="coin"></i>${PRIZE[k]}`}</em></li>`,
       ).join('')}</ul>
-      ${rec?.bestTime != null ? `<p class="sheet-line">Meilleur temps ⏱ ${formatTime(rec.bestTime)}</p>` : ''}`;
-
-    const seg = el('div', 'seg');
-    for (const m of MODES) {
-      const locked = m.id === 'chrono' && !chronoOpen;
-      seg.append(
-        button(`${locked ? '🔒' : m.icon} ${m.name}`, `${gameMode === m.id ? 'on' : ''} ${locked ? 'locked' : ''}`, () => {
-          if (!locked) reopen(m.id);
-        }),
-      );
-    }
-    card.append(seg);
-    card.append(
-      el(
-        'p',
-        'hint small mode-desc',
-        gameMode === 'chrono'
-          ? `Portail avant <b>${formatTime(limit)}</b> · chaque boulet libéré rend <b>${CHRONO_FREE_BONUS} s</b>.`
-          : chronoOpen
-            ? 'À votre rythme : 3 billes, +1 par boulet libéré.'
-            : 'Terminez le niveau pour ouvrir le <b>mode Chrono</b>.',
-      ),
-    );
+      `;
 
     // Équipement : compagnon, et boosts à emporter (cochés ici, achetés à la boutique).
     const knight = knightById(this.progress.data.activeKnight);
@@ -687,7 +656,7 @@ export class Screens {
 
     const act = el('div', 'actions');
     act.append(button('Retour', 'ghost', () => modal.remove()));
-    act.append(button(gameMode === 'chrono' ? 'JOUER ⏱' : 'JOUER', 'primary big-play', () => actions.play(lvl, world, gameMode)));
+    act.append(button('JOUER', 'primary big-play', () => actions.play(lvl, world)));
     card.append(act);
   }
 
@@ -734,21 +703,6 @@ export class Screens {
     card.append(act);
   }
 
-  timeUp(freed: number, total: number, onRestart: () => void, onClassic: () => void, onQuit: () => void): void {
-    this.clear();
-    const modal = this.modal('dim danger');
-    const card = modal.querySelector('.card')!;
-    card.innerHTML = `
-      <img class="sad" src="${bouletIcon(48, 'scared')}" alt="">
-      <h2>Temps écoulé !</h2>
-      <p class="hint">Le portail s’est refermé. Boulets libérés : <b>${freed} / ${total}</b>.</p>`;
-    const act = el('div', 'actions column');
-    act.append(button('Réessayer ⏱', 'primary', onRestart));
-    act.append(button('Jouer en mode Classique', '', onClassic));
-    act.append(button('Sélection des niveaux', 'ghost', onQuit));
-    card.append(act);
-  }
-
   celebration(opts: {
     levelName: string;
     levelId: string;
@@ -760,8 +714,6 @@ export class Screens {
     totalBoulets: number;
     flags: RecordFlags;
     knights: string[];
-    /** Mode chrono : temps restant et meilleur temps. */
-    chrono: { left: number; best: number } | null;
     /** Pièces de la partie : ramassées, bonus, total du niveau, nouveau solde. */
     coins: (CoinReport & { total: number; wallet: number }) | null;
     onContinue: () => void;
@@ -785,8 +737,7 @@ export class Screens {
     const b = opts.breakdown;
     card.innerHTML = `
       <p class="kicker">${opts.levelName}</p>
-      <h1 class="done-title">${opts.chrono ? 'CHRONO RÉUSSI !' : 'NIVEAU TERMINÉ !'}</h1>
-      ${opts.chrono ? `<p class="chrono-line">⏱ ${formatTime(opts.time)} · ${formatTime(opts.chrono.left)} d’avance ${opts.flags.newChrono ? '<span class="rec">RECORD</span>' : `· record ${formatTime(opts.chrono.best)}`}</p>` : ''}
+      <h1 class="done-title">NIVEAU TERMINÉ !</h1>
       <div class="boulets-row">${opts.bouletIds
         .map((id, i) => {
           const c = characterFor(opts.levelId, id);
@@ -808,7 +759,7 @@ export class Screens {
         <tr><td>Score</td><td data-v="${b.base}">0</td></tr>
         <tr><td>Bonus temps (${formatTime(opts.time)}) ${opts.flags.newTime ? '<span class="rec">RECORD</span>' : ''}</td><td data-v="${b.timeBonus}">0</td></tr>
         <tr><td>Bonus boulets</td><td data-v="${b.bouletBonus}">0</td></tr>
-        ${b.perfectBonus ? `<tr class="pf"><td>PERFECT !</td><td data-v="${b.perfectBonus}">0</td></tr>` : ''}
+        ${b.perfectBonus ? `<tr class="pf"><td>SANS PERDRE DE VIE !</td><td data-v="${b.perfectBonus}">0</td></tr>` : ''}
         <tr class="total"><td>TOTAL ${opts.flags.newScore ? '<span class="rec">NOUVEAU RECORD</span>' : ''}</td><td data-v="${b.total}">0</td></tr>
       </table>
       ${opts.flags.perfect ? '<div class="perfect-badge">★ PERFECT ★</div>' : ''}
