@@ -61,7 +61,7 @@ export function medieval2(): LevelDef {
               { type: 'forge', x: 40, y: 390, w: 80, h: 70 },
               { type: 'target', id: 'br-2a', x: 80, y: 200, variant: 'brazier' },
               { type: 'target', id: 'br-2b', x: 320, y: 90, variant: 'brazier' },
-              { type: 'guard', id: 'forgeron', x: 200, y: 190, dx: 90, period: 5, hp: 6 },
+              { type: 'guard', id: 'forgeron', x: 200, y: 190, dx: 90, period: 5, hp: 12 },
               { type: 'cage', bouletId: 'b2', x: 320, y: 300, hp: 2 },
               { type: 'bumper', x: 200, y: 330, r: 18 },
               // Portails magiques : de la forge droit vers le brasero lointain.
@@ -88,7 +88,7 @@ export function medieval2(): LevelDef {
             elements: [
               { type: 'forge', x: 160, y: 400, w: 90, h: 60 },
               { type: 'target', id: 'br-3', x: 130, y: 90, variant: 'brazier' },
-              { type: 'guard', id: 'apprenti', x: 220, y: 200, dx: 100, period: 4, hp: 4 },
+              { type: 'guard', id: 'apprenti', x: 220, y: 200, dx: 100, period: 4, hp: 8 },
               { type: 'bumper', x: 310, y: 300, r: 18 },
               { type: 'hint', x: 200, y: 500, text: 'Le brasero ouvre la cheminée', icon: 'climb' },
             ],
@@ -125,7 +125,7 @@ export function medieval2(): LevelDef {
               { type: 'target', id: 'br-4a', x: 70, y: 150, variant: 'brazier' },
               { type: 'target', id: 'br-4b', x: 330, y: 150, variant: 'brazier' },
               { type: 'target', id: 'br-4c', x: 200, y: 210, variant: 'brazier' },
-              { type: 'guard', id: 'maitre-forge', x: 200, y: 300, dx: 110, period: 6, hp: 8 },
+              { type: 'guard', id: 'maitre-forge', x: 200, y: 300, dx: 110, period: 6, hp: 16 },
               { type: 'cage', bouletId: 'b4', x: 90, y: 330, hp: 3 },
               { type: 'hint', x: 200, y: 360, text: '3 braseros en 24 s', icon: 'timer' },
             ],

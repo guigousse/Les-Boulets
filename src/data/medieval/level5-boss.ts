@@ -34,7 +34,7 @@ export function medieval5Boss(): LevelDef {
                 boss: {
                   id: 'dragon',
                   name: 'Le Dragon d’Airain',
-                  hp: 40,
+                  hp: 70,
                   vulnerableWhen: 'p-braseros',
                   rewardKnight: 'aimant',
                   bouletId: 'kb3',

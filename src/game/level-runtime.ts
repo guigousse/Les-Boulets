@@ -352,7 +352,7 @@ export class LevelRuntime {
         this.forges.push({ x0: el.x, y0: el.y + oy, x1: el.x + el.w, y1: el.y + el.h + oy, room: i });
         break;
       case 'guard':
-        this.entities.push(new Guard(i, el.x, el.y + oy, el.id, el.dx, el.period ?? 5, el.hp ?? 3));
+        this.entities.push(new Guard(i, el.x, el.y + oy, el.id, el.dx, el.period ?? 5, el.hp ?? 6));
         break;
       case 'gateButton':
         this.entities.push(new GateButton(i, el.x, el.y + oy, el.id));
@@ -366,7 +366,7 @@ export class LevelRuntime {
         const caged = gate?.type === 'sideGate';
         const x = caged ? (gate.side === 'left' ? 34 : 366) : (zone.x0 + zone.x1) / 2;
         const y = caged ? gate.y + oy : (zone.y0 + zone.y1) / 2;
-        const r = new Roamer(i, x, y, el.id, el.hp ?? 6, el.speed ?? 150, zone, caged ? el.gate! : null);
+        const r = new Roamer(i, x, y, el.id, el.hp ?? 12, el.speed ?? 150, zone, caged ? el.gate! : null);
         if (el.key) {
           r.keyItem = new KeyPickup(i, x, y, el.key);
           r.keyRoomY = oy;
@@ -376,10 +376,10 @@ export class LevelRuntime {
         break;
       }
       case 'swordsman':
-        this.entities.push(new Swordsman(i, el.x, el.y + oy, el.id, el.dx, el.hp ?? 6));
+        this.entities.push(new Swordsman(i, el.x, el.y + oy, el.id, el.dx, el.hp ?? 12));
         break;
       case 'crossbow':
-        this.entities.push(new Crossbowman(i, el.x, el.y + oy, el.id, el.period ?? 3.5, el.hp ?? 2));
+        this.entities.push(new Crossbowman(i, el.x, el.y + oy, el.id, el.period ?? 3.5, el.hp ?? 4));
         break;
       case 'hint':
         this.hints.push({ x: el.x, y: el.y + oy, text: el.text, icon: el.icon, room: i });

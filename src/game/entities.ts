@@ -876,7 +876,7 @@ export class Guard extends Enemy {
 
 /** Portée du coup d'épée (centre du chevalier → centre du boulet). */
 export const SWORD_REACH = 88;
-export const SWORD_WINDUP = 0.5;
+export const SWORD_WINDUP = 0.3;
 
 /**
  * Chevalier à l'épée : il patrouille, et quand le boulet passe à portée il
@@ -910,7 +910,7 @@ export class Swordsman extends Enemy {
       this.body.vx = (nx - this.x) / Math.max(dt, 1e-6);
       if (Math.abs(nx - this.x) > 1e-4) this.dir = nx > this.x ? 1 : -1;
       this.x = this.body.x = nx;
-      if (d < SWORD_REACH + 30 && this.stateT > 0.3) {
+      if (d < SWORD_REACH + 30 && this.stateT > 0.12) {
         this.state = 'windup';
         this.stateT = 0;
         this.dir = b.x >= this.x ? 1 : -1;
@@ -948,7 +948,7 @@ export class Swordsman extends Enemy {
       }
       return;
     }
-    if (this.stateT >= 1.2) {
+    if (this.stateT >= 0.55) {
       this.state = 'walk';
       this.stateT = 0;
     }

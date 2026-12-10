@@ -33,7 +33,7 @@ export function medieval3(): LevelDef {
             exit: { side: 'right', requires: 'p-champ' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'swordsman', id: 'chevalier-1', x: 200, y: 190, dx: 100, hp: 5 },
+              { type: 'swordsman', id: 'chevalier-1', x: 200, y: 190, dx: 100, hp: 10 },
               { type: 'cage', bouletId: 'b1', x: 80, y: 80, hp: 2 },
               { type: 'bumper', x: 100, y: 330, r: 18 },
               { type: 'bumper', x: 300, y: 330, r: 18 },
@@ -56,8 +56,8 @@ export function medieval3(): LevelDef {
             exit: { side: 'left', requires: 'p-ecuries' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'swordsman', id: 'chevalier-2', x: 200, y: 140, dx: 110, hp: 6 },
-              { type: 'guard', id: 'ecuyer', x: 200, y: 270, dx: 90, period: 4, hp: 3 },
+              { type: 'swordsman', id: 'chevalier-2', x: 200, y: 140, dx: 110, hp: 12 },
+              { type: 'guard', id: 'ecuyer', x: 200, y: 270, dx: 90, period: 4, hp: 6 },
               { type: 'forge', x: 300, y: 380, w: 70, h: 60 },
               { type: 'cage', bouletId: 'b2', x: 70, y: 90, hp: 2 },
               { type: 'bumper', x: 90, y: 360, r: 16 },
@@ -82,7 +82,7 @@ export function medieval3(): LevelDef {
             exit: { side: 'right', requires: 'p-tribune' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'swordsman', id: 'chevalier-3', x: 200, y: 170, dx: 120, hp: 6 },
+              { type: 'swordsman', id: 'chevalier-3', x: 200, y: 170, dx: 120, hp: 12 },
               { type: 'bumper', x: 135, y: 290, r: 16 },
               { type: 'bumper', x: 265, y: 290, r: 16 },
               { type: 'totem', x: 200, y: 380 },
@@ -117,11 +117,11 @@ export function medieval3(): LevelDef {
             spawn: { x: 200, y: 330 },
             elements: [
               { type: 'portal', x: 200, y: 70, requires: 'p-tournoi' },
-              { type: 'swordsman', id: 'chevalier-4a', x: 200, y: 170, dx: 90, hp: 7 },
+              { type: 'swordsman', id: 'chevalier-4a', x: 200, y: 170, dx: 90, hp: 14 },
               // Le champion attend derrière la herse de gauche, la clé au cou.
               { type: 'sideGate', id: 'lice', side: 'left', y: 260 },
               { type: 'gateButton', id: 'lice', x: 330, y: 260 },
-              { type: 'roamer', id: 'champion', x: 60, y: 100, w: 280, h: 230, hp: 8, speed: 170, gate: 'lice', key: 'cle-tournoi' },
+              { type: 'roamer', id: 'champion', x: 60, y: 100, w: 280, h: 230, hp: 16, speed: 170, gate: 'lice', key: 'cle-tournoi' },
               { type: 'forge', x: 160, y: 400, w: 80, h: 60 },
               { type: 'target', id: 'br-tournoi', x: 330, y: 110, variant: 'brazier' },
               { type: 'cage', bouletId: 'b4', x: 80, y: 110, hp: 3 },

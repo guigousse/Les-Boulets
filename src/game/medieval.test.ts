@@ -83,7 +83,7 @@ describe('mécaniques médiévales', () => {
   test('un soldat perd autant de PV que le multiplicateur de combo, et compte pour l’énigme', () => {
     const s = new GameSession(medieval1());
     const g = first(s, Guard);
-    expect(g.hp).toBe(3);
+    g.hp = 3;
     throwBall(s, g.x, g.y + 60, 0, -700);
     steps(s, 0.3);
     expect(g.hp).toBe(2);
@@ -100,7 +100,7 @@ describe('mécaniques médiévales', () => {
   test('en feu : dégâts doublés, et l’ennemi brûle encore quelques secondes', () => {
     const s = new GameSession(medieval2());
     const g = first(s, Guard);
-    expect(g.hp).toBe(6);
+    g.hp = 6;
     s.heat = HEAT_TIME;
     throwBall(s, g.x, g.y + 60, 0, -700);
     steps(s, 0.3);

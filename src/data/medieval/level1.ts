@@ -33,7 +33,7 @@ export function medieval1(): LevelDef {
             exit: { side: 'right', requires: 'p-ronde' },
             spawn: { x: 200, y: 320 },
             elements: [
-              { type: 'guard', id: 'soldat-1', x: 200, y: 180, dx: 110, period: 5, hp: 3 },
+              { type: 'guard', id: 'soldat-1', x: 200, y: 180, dx: 110, period: 5, hp: 6 },
               { type: 'cage', bouletId: 'b1', x: 80, y: 80, hp: 2 },
               { type: 'bumper', x: 110, y: 300, r: 18 },
               { type: 'bumper', x: 290, y: 300, r: 18 },
@@ -56,12 +56,12 @@ export function medieval1(): LevelDef {
             exit: { side: 'left', requires: 'p-barbacane' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'guard', id: 'soldat-2a', x: 200, y: 110, dx: 120, period: 6, hp: 4 },
+              { type: 'guard', id: 'soldat-2a', x: 200, y: 110, dx: 120, period: 6, hp: 8 },
               // Le bouton lève la herse de droite : le geôlier sort et rôde,
               // la clé de la barbacane au cou.
               { type: 'sideGate', id: 'herse-2', side: 'right', y: 250 },
               { type: 'gateButton', id: 'herse-2', x: 200, y: 330 },
-              { type: 'roamer', id: 'geolier-2', x: 60, y: 90, w: 280, h: 200, hp: 5, speed: 140, gate: 'herse-2', key: 'cle-2' },
+              { type: 'roamer', id: 'geolier-2', x: 60, y: 90, w: 280, h: 200, hp: 10, speed: 140, gate: 'herse-2', key: 'cle-2' },
               { type: 'bumper', x: 90, y: 340, r: 18 },
               { type: 'bumper', x: 310, y: 380, r: 18 },
               { type: 'cage', bouletId: 'b2', x: 70, y: 200, hp: 2 },
@@ -84,8 +84,8 @@ export function medieval1(): LevelDef {
             exit: { side: 'right', requires: 'p-guet' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'guard', id: 'soldat-3a', x: 200, y: 130, dx: 120, period: 6, hp: 3 },
-              { type: 'guard', id: 'soldat-3b', x: 200, y: 250, dx: 120, period: 4, hp: 3 },
+              { type: 'guard', id: 'soldat-3a', x: 200, y: 130, dx: 120, period: 6, hp: 6 },
+              { type: 'guard', id: 'soldat-3b', x: 200, y: 250, dx: 120, period: 4, hp: 6 },
               { type: 'totem', x: 90, y: 360 },
               { type: 'totem', x: 310, y: 360 },
               // Boue des douves : elle freine le boulet.
@@ -121,9 +121,9 @@ export function medieval1(): LevelDef {
             spawn: { x: 200, y: 330 },
             elements: [
               { type: 'portal', x: 200, y: 70, requires: 'p-cour' },
-              { type: 'guard', id: 'capitaine', x: 200, y: 160, dx: 90, period: 5, hp: 8 },
-              { type: 'guard', id: 'soldat-4a', x: 110, y: 270, dx: 60, period: 3.5, hp: 3 },
-              { type: 'guard', id: 'soldat-4b', x: 290, y: 270, dx: 60, period: 3.5, hp: 3 },
+              { type: 'guard', id: 'capitaine', x: 200, y: 160, dx: 90, period: 5, hp: 16 },
+              { type: 'guard', id: 'soldat-4a', x: 110, y: 270, dx: 60, period: 3.5, hp: 6 },
+              { type: 'guard', id: 'soldat-4b', x: 290, y: 270, dx: 60, period: 3.5, hp: 6 },
               { type: 'cage', bouletId: 'b4', x: 330, y: 90, hp: 3 },
               { type: 'bumper', x: 200, y: 360, r: 18 },
               { type: 'hint', x: 200, y: 470, text: 'Le capitaine a 8 PV', icon: 'guard' },
