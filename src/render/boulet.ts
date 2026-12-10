@@ -55,7 +55,7 @@ export function drawBoulet(ctx: CanvasRenderingContext2D, x: number, y: number, 
 
   // Écrasement/étirement selon la vitesse.
   const dir = Math.atan2(vy, vx);
-  const stretch = Math.min(0.22, speed / 9000) + (look.squash ?? 0) * -0.25;
+  const stretch = Math.min(0.14, speed / 12000) + (look.squash ?? 0) * -0.25;
   ctx.rotate(dir);
   ctx.scale(1 + stretch, 1 - stretch * 0.8);
   ctx.rotate(-dir);
@@ -187,9 +187,9 @@ export function drawBoulet(ctx: CanvasRenderingContext2D, x: number, y: number, 
 
 const SHAPE_SCALE: Record<CharacterLook['shape'], [number, number]> = {
   round: [1, 1],
-  tall: [0.86, 1.12],
-  wide: [1.16, 0.88],
-  small: [0.84, 0.84],
+  tall: [0.96, 1.04],
+  wide: [1.07, 0.95],
+  small: [0.88, 0.88],
 };
 
 function drawFur(ctx: CanvasRenderingContext2D, r: number, spin: number, t: number, style: CharacterLook['furStyle'], color: string): void {

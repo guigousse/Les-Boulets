@@ -76,7 +76,7 @@ export async function connectCloudSave(progress: Progress, refresh: () => void):
   if (snap.exists) {
     try {
       const raw = snap.data()?.json;
-      if (raw) progress.merge(JSON.parse(raw) as SaveData);
+      if (raw && progress.merge(JSON.parse(raw) as SaveData)) progress.claimRewards();
     } catch {
       // Copie illisible : la sauvegarde locale fait foi, elle sera réécrite.
     }

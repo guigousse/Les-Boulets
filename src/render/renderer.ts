@@ -2431,6 +2431,7 @@ export class WorldRenderer {
       squash: this.hitMood > 0 ? this.hitMood * 4 : 0,
       halo: true,
       knightColor: s.knightColor ?? undefined,
+      character: s.skin ?? undefined,
     });
     if (b.frozen && s.spawnTimer > 0) {
       ctx.strokeStyle = `rgba(255,212,92,${s.spawnTimer})`;

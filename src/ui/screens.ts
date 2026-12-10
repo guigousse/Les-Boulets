@@ -12,6 +12,7 @@ import { CHRONO_FREE_BONUS, chronoLimit } from '../game/session';
 import type { CompletionBreakdown, GameMode } from '../game/session';
 import { characterFor } from '../data/boulets';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
+import { PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
 import { drawBoostIcon, formatTime } from '../render/hud';
 import { BOOSTS } from '../data/shop';
 import type { BoostId } from '../data/shop';
@@ -115,7 +116,8 @@ export class Screens {
       'div',
       'stats',
       `<span class="big"><img src="${bouletIcon(16)}" alt=""> <b>${freedTotal}</b> / ${bouletTotal} boulets libérés</span>
-       <span>🛡️ ${this.progress.data.knights.length} / ${KNIGHTS.length} chevaliers</span>`,
+       <span>🛡️ ${this.progress.data.knights.length} / ${KNIGHTS.length} chevaliers</span>
+       <span class="star-count">★ <b>${this.progress.totalStars()}</b> / ${this.progress.maxStars()}</span>`,
     );
     stats.append(this.walletButton(actions));
     this.root.append(stats);
@@ -213,6 +215,7 @@ export class Screens {
         <div class="goal-row"><span><img src="${bouletIcon(16)}" alt=""> <b>${st.freed}</b> / ${st.total} boulets secourus</span>
         <span class="${st.bossBeaten ? 'ok' : ''}">${st.bossBeaten ? '✓ Boss vaincu' : '☠ Boss à vaincre'}</span></div>
         <div class="goal-bar"><i style="width:${pct}%"></i><em style="left:${mark}%"></em></div>
+        ${this.eraPrizeLine(world, st.freed, st.total)}
         <p class="goal-hint">${
           !next
             ? 'Dernière ère : libérez-les tous !'
@@ -243,7 +246,7 @@ export class Screens {
         <div class="num">${lvl.isBoss ? '☠' : lvl.number}</div>
         <div class="info">
           <div class="name">${lvl.name}</div>
-          <div class="sub">${status}${rec ? ` · ${fmt(rec.bestScore)} pts` : ''}${rec?.perfect ? ' <span class="perfect-mini">PERFECT</span>' : ''}${chrono !== undefined ? ` <span class="chrono-mini">⏱ ${formatTime(chrono)}</span>` : ''}</div>
+          <div class="sub">${lvl.load && unlocked ? `${this.starsMini(lvl.id)} ` : ''}${status}${rec ? ` · ${fmt(rec.bestScore)} pts` : ''}${chrono !== undefined ? ` <span class="chrono-mini">⏱ ${formatTime(chrono)}</span>` : ''}</div>
           ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
           ${this.portraitRow(lvl, 30)}
         </div>
@@ -256,6 +259,95 @@ export class Screens {
     this.root.append(this.footer(actions));
     const target = focus as HTMLElement | null;
     if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+  }
+
+  /** Les 4 étoiles d'un niveau, en petit. */
+  private starsMini(levelId: string): string {
+    const st = this.progress.stars(levelId);
+    return `<span class="stars-mini" title="${STAR_KINDS.map((k) => `${st[k] ? '★' : '☆'} ${STAR_LABEL[k]}`).join(' · ')}">${STAR_KINDS.map((k) => `<i class="${st[k] ? 'on' : ''}">★</i>`).join('')}</span>`;
+  }
+
+  /** Les 4 objectifs étoilés d'un niveau, avec leur prime. */
+  private starGoals(levelId: string): string {
+    const st = this.progress.stars(levelId);
+    const next = TALENTS.find((t) => t.stars > this.progress.totalStars());
+    return `<p class="kicker">Étoiles</p><div class="star-goals">${STAR_KINDS.map(
+      (k) => `<div class="sg ${st[k] ? 'on' : ''}"><i>★</i><span>${STAR_LABEL[k]}</span><em>${st[k] ? '✓' : `<i class="coin"></i>+${PRIZE[k]}`}</em></div>`,
+    ).join('')}</div>${next ? `<p class="hint small">★ ${this.progress.totalStars()} / ${next.stars} pour le talent <b>${next.name}</b> : ${next.description}</p>` : ''}`;
+  }
+
+  /** Récompense d'une ère entièrement libérée. */
+  private eraPrizeLine(world: WorldDef, freed: number, total: number): string {
+    const skin = SPECIAL_SKINS.find((k) => k.era === world.id);
+    if (!skin || !total) return '';
+    const done = freed >= total;
+    return `<p class="goal-prize ${done ? 'ok' : ''}"><img src="${bouletPortrait(26, skin.look, { silhouette: !done, mood: 'happy' })}" alt=""> ${
+      done ? `✓ Collection complète : <b>${skin.name}</b> débloqué !` : `Libérez-les <b>tous</b> : apparence <b>${skin.name}</b> + <i class="coin"></i>${PRIZE.era}`
+    }</p>`;
+  }
+
+  // ————————————————————————————————————— Talents et apparences
+  talents(): void {
+    const modal = this.modal();
+    const card = modal.querySelector('.card')!;
+    const stars = this.progress.totalStars();
+    card.innerHTML = `<h2>Talents</h2>
+      <p class="shop-wallet">★ <b>${stars}</b> / ${this.progress.maxStars()} étoiles</p>
+      <p class="hint">Chaque niveau a 4 étoiles : le terminer, libérer <b>tous</b> ses boulets, réussir un <b>Perfect</b> et le mode <b>Chrono</b>. Les étoiles débloquent des talents permanents, et chaque exploit rapporte des pièces une fois.</p>`;
+    const list = el('div', 'talent-list');
+    for (const t of TALENTS) {
+      const on = stars >= t.stars;
+      const item = el('div', `talent ${on ? 'on' : 'locked'}`);
+      item.innerHTML = `<span class="ti">${on ? t.icon : '🔒'}</span><div><b>${t.name}</b><p>${t.description}</p></div><span class="tstars">★ ${t.stars}</span>`;
+      list.append(item);
+    }
+    card.append(list);
+    const act = el('div', 'actions');
+    act.append(button('Fermer', 'ghost', () => modal.remove()));
+    card.append(act);
+  }
+
+  skins(): void {
+    const modal = this.modal('skins');
+    const card = modal.querySelector('.card')!;
+    const render = () => {
+      const all = this.progress.skins();
+      const active = this.progress.activeSkin()?.id ?? null;
+      const owned = all.filter((k) => k.owned).length;
+      card.innerHTML = `<h2>Apparences</h2>
+        <p class="hint">Chaque boulet libéré peut devenir <b>votre</b> boulet. Libérez toute une ère pour son apparence dorée. (${owned} / ${all.length})</p>`;
+      const grid = el('div', 'skin-grid');
+      const classic = button(
+        `<img src="${bouletIcon(44, 'happy')}" alt=""><span>Classique</span>`,
+        `skin ${active === null ? 'on' : ''}`,
+        () => {
+          this.progress.setSkin(null);
+          render();
+        },
+      );
+      grid.append(classic);
+      for (const k of all) {
+        const special = SPECIAL_SKINS.some((s) => s.id === k.skin.id);
+        const b = button(
+          `<img src="${bouletPortrait(44, k.skin.look, { silhouette: !k.owned, mood: k.owned ? 'happy' : 'idle' })}" alt=""><span>${k.owned ? k.skin.name : '???'}</span>`,
+          `skin ${active === k.skin.id ? 'on' : ''} ${k.owned ? '' : 'locked'} ${special ? 'special' : ''}`,
+          () => {
+            if (!k.owned) {
+              b.querySelector('span')!.textContent = k.skin.how;
+              return;
+            }
+            this.progress.setSkin(k.skin.id);
+            render();
+          },
+        );
+        grid.append(b);
+      }
+      card.append(grid);
+      const act = el('div', 'actions');
+      act.append(button('Fermer', 'ghost', () => modal.remove()));
+      card.append(act);
+    };
+    render();
   }
 
   /** Porte-monnaie (ouvre la boutique). */
@@ -322,6 +414,8 @@ export class Screens {
   private footer(actions: MenuActions): HTMLElement {
     const foot = el('footer', 'menu-foot');
     const row = el('div', 'foot-row');
+    row.append(button('★ Talents', 'talent-btn', () => this.talents()));
+    row.append(button('🎨 Apparences', '', () => this.skins()));
     row.append(button('🛡️ Chevaliers', '', () => this.knights(actions)));
     row.append(button('<i class="coin"></i> Boutique', 'shop-btn', () => this.shop()));
     foot.append(row);
@@ -378,6 +472,7 @@ export class Screens {
         <div><span>Perfect</span><b>${rec?.perfect ? '★' : '☆'}</b></div>
         <div><span>Pièces</span><b><i class="coin"></i> ${this.progress.coinBest(lvl.id)} / ${def ? levelCoinTotal(def) : '?'}</b></div>
       </div>
+      ${this.starGoals(lvl.id)}
       ${this.bouletGallery(lvl)}`;
     // Boosts emportés (tous ceux en stock), et accès à la boutique.
     const owned = BOOSTS.filter((b) => this.progress.boostCount(b.id) > 0);
@@ -602,6 +697,7 @@ export class Screens {
         <tr class="total"><td>TOTAL ${opts.flags.newScore ? '<span class="rec">NOUVEAU RECORD</span>' : ''}</td><td data-v="${b.total}">0</td></tr>
       </table>
       ${opts.flags.perfect ? '<div class="perfect-badge">★ PERFECT ★</div>' : ''}
+      ${this.rewardBlock(opts.levelId, opts.flags)}
       ${opts.knights
         .map((id) => {
           const k = knightById(id);
@@ -637,6 +733,27 @@ export class Screens {
       }, start);
       delay += 550;
     }
+  }
+
+  /** Étoiles du niveau, primes versées, talents et apparences débloqués. */
+  private rewardBlock(levelId: string, f: RecordFlags): string {
+    const prizes = f.rewards.reduce((n, r) => n + r.coins, 0) + f.treasure;
+    const lines = [
+      ...f.rewards.map((r) => `<li><span>${r.label}</span><b><i class="coin"></i>+${r.coins}</b></li>`),
+      ...(f.treasure ? [`<li><span>Trésor de fin</span><b><i class="coin"></i>+${f.treasure}</b></li>`] : []),
+    ];
+    return `<div class="reward-block">
+      <p class="stars-big">${this.starsMini(levelId)} <small>★ ${this.progress.totalStars()} / ${this.progress.maxStars()}</small></p>
+      ${lines.length ? `<ul class="prizes">${lines.join('')}</ul><p class="prize-total">Primes : <b><i class="coin"></i>+${prizes}</b></p>` : ''}
+      ${f.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join('')}
+      ${
+        f.newSkins.length
+          ? `<div class="skin-unlock"><b>Nouvelles apparences :</b> ${f.newSkins
+              .map((k) => `<img title="${k.name}" src="${bouletPortrait(34, k.look, { mood: 'happy' })}" alt="">`)
+              .join('')}<p>À choisir dans « Apparences ».</p></div>`
+          : ''
+      }
+    </div>`;
   }
 
   private modal(cls = ''): HTMLElement {

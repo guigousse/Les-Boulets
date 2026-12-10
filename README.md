@@ -100,6 +100,19 @@ Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ai
 | Sablier du temps | 80 | 10 s au ralenti |
 | Reprise gratuite | 60 | sur l'écran « Plus de boulets » : reprendre au checkpoint sans perdre de score |
 
+**Étoiles, primes et talents** (`src/data/rewards.ts`) : chaque niveau porte **4 étoiles** — le terminer, libérer **tous** ses boulets (cumulés entre les parties), réussir un **Perfect**, réussir le mode **Chrono**. Chaque exploit est payé **une fois** en pièces : niveau +20, tous les boulets +25, Perfect +40, Chrono +30, chaque boulet libéré pour la première fois +10, toute une ère libérée +100 (les exploits d'avant les primes sont payés au lancement). Les étoiles ouvrent des **talents permanents** :
+
+| Étoiles | Talent | Effet |
+|---|---|---|
+| 4 | Trésor de fin | +15 pièces à chaque niveau terminé |
+| 8 | Boulet de rab | une bille de plus au départ (classique) |
+| 12 | Secousse vive | secousse rechargée 30 % plus vite |
+| 18 | Flair doré | les pièces proches viennent seules |
+| 24 | Ange gardien | la première chute de chaque niveau est rattrapée |
+| 30 | Sablier béni | +10 s au départ du Chrono |
+
+**Apparences** : chaque boulet libéré devient une apparence pour la bille (menu « Apparences ») ; une ère entièrement libérée offre une apparence dorée (Boulet de jade, Boulet d'or) et toutes les étoiles le Boulet étoilé. La célébration affiche les étoiles du niveau, les primes, les talents et les apparences débloqués.
+
 **Menu** : deux écrans.
 - **Les ères** : une carte illustrée par ère (scène peinte en SVG : temple et soleil aztèques, pyramides, citadelle, cité vapeur, ville néon). Une ère verrouillée est en gris et affiche ses conditions d'ouverture, cochées au fur et à mesure.
 - **Le menu d'une ère** : bandeau illustré, jauge des boulets secourus avec le seuil de l'ère suivante, état du boss, puis la liste des niveaux. Il se place de lui-même sur le prochain niveau à jouer ; après une partie, on y revient directement.

@@ -13,6 +13,9 @@ import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS, MAGNET_TIME, SHIELD_TIME, SLOWMO_TIME } from '../data/shop';
 import type { BoostId } from '../data/shop';
+import { CHRONO_TALENT_TIME, COIN_SENSE_RADIUS, QUICK_NUDGE_FACTOR } from '../data/rewards';
+import type { Perks } from '../data/rewards';
+import type { CharacterLook } from '../data/boulets';
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
 import type { Updraft } from './level-runtime';
 import { RunState } from './scoring';
@@ -70,6 +73,10 @@ export interface Beam {
 export interface SessionOptions {
   knightId?: string | null;
   mode?: GameMode;
+  /** Talents débloqués par les étoiles. */
+  perks?: Perks;
+  /** Apparence de la bille. */
+  skin?: CharacterLook | null;
 }
 
 export interface FxSink {
@@ -163,6 +170,10 @@ export class GameSession {
   readonly knightsFreed: string[] = [];
   readonly knightPower: KnightPower | null;
   readonly knightColor: string | null;
+  readonly perks: Perks;
+  readonly skin: CharacterLook | null;
+  /** Ange gardien : une chute rattrapée par niveau. */
+  guardianLeft = 0;
   /** Durée restante du gel de la simulation (impacts). */
   hitstop = 0;
   /** Intensité du tremblement d'écran (lue par la caméra). */
@@ -192,7 +203,11 @@ export class GameSession {
     opts: SessionOptions = {},
   ) {
     this.mode = opts.mode ?? 'classic';
-    if (this.mode === 'chrono') this.timeLeft = chronoLimit(def);
+    this.perks = opts.perks ?? {};
+    this.skin = opts.skin ?? null;
+    if (this.mode === 'chrono') this.timeLeft = chronoLimit(def) + (this.perks.chronoTime ? CHRONO_TALENT_TIME : 0);
+    else if (this.perks.extraBall) this.run.balls += 1;
+    if (this.perks.guardian) this.guardianLeft = 1;
     const knight = knightById(opts.knightId ?? null);
     this.knightPower = knight?.power ?? null;
     this.knightColor = knight?.color ?? null;
@@ -410,7 +425,8 @@ export class GameSession {
     this.mirrorBlur = Math.max(0, this.mirrorBlur - dt);
     this.shieldTime = Math.max(0, this.shieldTime - dt);
     this.magnetTime = Math.max(0, this.magnetTime - dt);
-    if (this.magnetTime > 0) this.pullCoins(dt);
+    if (this.magnetTime > 0) this.pullCoins(dt, MAGNET_RADIUS);
+    else if (this.perks.coinMagnet) this.pullCoins(dt, COIN_SENSE_RADIUS);
     this.rearmMirrors(dt);
 
     for (const f of w.flippers) {
@@ -420,7 +436,7 @@ export class GameSession {
     }
 
     // Secousse, ou tir du canon quand il attend (bouton RELANCER).
-    this.nudgeCharge = Math.min(1, this.nudgeCharge + dt / NUDGE_RECHARGE);
+    this.nudgeCharge = Math.min(1, this.nudgeCharge + (dt / NUDGE_RECHARGE) * (this.perks.quickNudge ? QUICK_NUDGE_FACTOR : 1));
     const pressed = input.nudge && !this.prevNudge;
     this.prevNudge = input.nudge;
     if (this.cannon) {
@@ -883,6 +899,17 @@ export class GameSession {
       return;
     }
     const inDrain = overHole && local > DRAIN_Y;
+    // Ange gardien : la première chute du niveau est rattrapée.
+    if (inDrain && !escaped && this.guardianLeft > 0) {
+      this.guardianLeft = 0;
+      b.y = room.originY + SHIELD_Y;
+      b.vy = -1050;
+      b.vx = (b.x < ROOM_W / 2 ? 1 : -1) * 120;
+      this.sink.sfx('shield', 1);
+      this.sink.fx('gold', b.x, b.y, 16);
+      this.popup('ANGE GARDIEN !', b.x, b.y - 40, '#fff2b0');
+      return;
+    }
     if (escaped || inDrain) this.drain();
   }
 
@@ -1067,15 +1094,15 @@ export class GameSession {
   }
 
   /** Aimant : les pièces proches filent vers le boulet. */
-  private pullCoins(dt: number): void {
+  private pullCoins(dt: number, radius: number): void {
     const b = this.ball;
     for (const e of this.runtime.entities) {
       if (!(e instanceof Coin) || !e.alive) continue;
       const dx = b.x - e.x;
       const dy = b.y - e.y;
       const d = Math.hypot(dx, dy);
-      if (d > MAGNET_RADIUS || d < 1) continue;
-      const step = Math.min(d, (250 + (MAGNET_RADIUS - d) * 6) * dt);
+      if (d > radius || d < 1) continue;
+      const step = Math.min(d, (250 + (radius - d) * 6) * dt);
       e.moveTo(e.x + (dx / d) * step, e.y + (dy / d) * step);
     }
   }

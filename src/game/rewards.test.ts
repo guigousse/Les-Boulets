@@ -1,0 +1,154 @@
+/**
+ * Étoiles, primes, talents et apparences.
+ */
+import { describe, expect, test } from 'vitest';
+import { allLevels, bouletIdsOf, findLevel, WORLDS } from '../data/worlds';
+import { PRIZE, SPECIAL_SKINS, TALENTS, TREASURE_COINS } from '../data/rewards';
+import { MemoryStorage, Progress } from './progress';
+import type { LevelResult } from './progress';
+import { chronoLimit, GameSession, STEP } from './session';
+import type { InputState } from './session';
+import { START_BALLS } from './scoring';
+
+const idle: InputState = { left: false, right: false, nudge: false };
+const load = (id: string) => findLevel(id)!.level.load!();
+const entry = (id: string) => findLevel(id)!.level;
+
+function result(id: string, over: Partial<LevelResult> = {}): LevelResult {
+  const ids = bouletIdsOf(entry(id));
+  return { levelId: id, score: 1000, time: 120, boulets: 0, freedIds: [], totalBoulets: ids.length, drains: 1, knightsFreed: [], ...over };
+}
+
+function all(id: string, over: Partial<LevelResult> = {}): LevelResult {
+  const ids = bouletIdsOf(entry(id));
+  return result(id, { boulets: ids.length, freedIds: ids, drains: 0, ...over });
+}
+
+describe('étoiles et primes', () => {
+  test('4 étoiles par niveau jouable', () => {
+    const p = new Progress(new MemoryStorage());
+    const n = allLevels().filter((e) => e.level.load).length;
+    expect(p.maxStars()).toBe(n * 4);
+    expect(p.totalStars()).toBe(0);
+    // Le dernier talent reste atteignable.
+    expect(Math.max(...TALENTS.map((t) => t.stars))).toBeLessThanOrEqual(p.maxStars());
+  });
+
+  test('terminer, tout libérer, Perfect, Chrono : chaque exploit payé une fois', () => {
+    const p = new Progress(new MemoryStorage());
+    const ids = bouletIdsOf(entry('aztec-1'));
+    const f1 = p.submit(result('aztec-1', { boulets: 1, freedIds: [ids[0]!] }));
+    expect(p.starCount('aztec-1')).toBe(1);
+    expect(f1.rewards.map((r) => r.key).sort()).toEqual([`aztec-1:clear`, `b:aztec-1/${ids[0]}`].sort());
+    const wallet = p.coins;
+    expect(wallet).toBe(PRIZE.clear + PRIZE.boulet);
+    // Le reste des boulets, dans une autre partie, sans Perfect : l'étoile « boulets » est cumulée.
+    const f2 = p.submit(result('aztec-1', { boulets: ids.length - 1, freedIds: ids.slice(1) }));
+    expect(p.stars('aztec-1').boulets).toBe(true);
+    expect(p.stars('aztec-1').perfect).toBe(false);
+    expect(f2.rewards.reduce((n, r) => n + r.coins, 0)).toBe(PRIZE.boulets + PRIZE.boulet * (ids.length - 1));
+    // Perfect puis chrono.
+    const f3 = p.submit(all('aztec-1'));
+    expect(f3.rewards.map((r) => r.key)).toEqual(['aztec-1:perfect']);
+    const f4 = p.submit(all('aztec-1', { mode: 'chrono' }));
+    expect(f4.rewards.map((r) => r.key)).toEqual(['aztec-1:chrono']);
+    expect(p.starCount('aztec-1')).toBe(4);
+    // Rien de plus la fois suivante.
+    expect(p.submit(all('aztec-1', { mode: 'chrono' })).rewards).toEqual([]);
+  });
+
+  test('les exploits d’avant les primes sont payés au chargement, une seule fois', () => {
+    const storage = new MemoryStorage();
+    const old = new Progress(storage);
+    old.submit(all('aztec-1'));
+    old.data.rewarded = [];
+    old.data.coinsEarned = 0;
+    old.save();
+    const p = new Progress(storage);
+    const paid = p.claimRewards();
+    expect(paid.length).toBeGreaterThan(0);
+    expect(p.coins).toBe(paid.reduce((n, r) => n + r.coins, 0));
+    expect(p.claimRewards()).toEqual([]);
+    // Deux appareils qui encaissent la même prime ne la doublent pas.
+    const q = new Progress(new MemoryStorage());
+    q.merge(p.data);
+    q.claimRewards();
+    p.merge(q.data);
+    expect(p.coins).toBe(paid.reduce((n, r) => n + r.coins, 0));
+  });
+
+  test('une ère entièrement libérée : prime d’ère et apparence dorée', () => {
+    const p = new Progress(new MemoryStorage());
+    const aztec = WORLDS.find((w) => w.id === 'aztec')!;
+    let flags = null;
+    for (const l of aztec.levels) if (l.load) flags = p.submit(all(l.id));
+    expect(flags!.rewards.some((r) => r.key === 'era:aztec' && r.coins === PRIZE.era)).toBe(true);
+    expect(flags!.newSkins.some((k) => k.id === 'gold-aztec')).toBe(true);
+    const gold = SPECIAL_SKINS.find((k) => k.id === 'gold-aztec')!;
+    p.setSkin(gold.id);
+    expect(p.activeSkin()?.name).toBe(gold.name);
+    expect(p.skins().find((k) => k.skin.id === 'gold-egypt')?.owned).toBe(false);
+  });
+
+  test('un boulet libéré devient une apparence ; une apparence verrouillée est refusée', () => {
+    const p = new Progress(new MemoryStorage());
+    const ids = bouletIdsOf(entry('aztec-2'));
+    p.setSkin(`aztec-2/${ids[0]}`);
+    expect(p.activeSkin()).toBeUndefined();
+    const f = p.submit(result('aztec-2', { boulets: 1, freedIds: [ids[0]!] }));
+    expect(f.newSkins.map((k) => k.id)).toEqual([`aztec-2/${ids[0]}`]);
+    p.setSkin(`aztec-2/${ids[0]}`);
+    expect(p.activeSkin()?.id).toBe(`aztec-2/${ids[0]}`);
+  });
+});
+
+describe('talents', () => {
+  test('les talents s’ouvrent avec les étoiles, Trésor de fin paie à chaque niveau', () => {
+    const p = new Progress(new MemoryStorage());
+    const levels = allLevels().filter((e) => e.level.load).map((e) => e.level.id);
+    p.submit(all(levels[0]!));
+    expect(p.hasTalent('treasure')).toBe(false);
+    const f = p.submit(all(levels[0]!, { mode: 'chrono' }));
+    expect(f.newTalents.map((t) => t.id)).toEqual(['treasure']);
+    expect(f.treasure).toBe(0);
+    const before = p.coins;
+    const g = p.submit(result(levels[0]!));
+    expect(g.treasure).toBe(TREASURE_COINS);
+    expect(p.coins).toBe(before + TREASURE_COINS);
+    expect(p.perks().treasure).toBe(true);
+    expect(p.perks().extraBall).toBeUndefined();
+  });
+
+  test('Boulet de rab, Sablier béni, Secousse vive en partie', () => {
+    const def = load('aztec-1');
+    expect(new GameSession(def).run.balls).toBe(START_BALLS);
+    expect(new GameSession(def, undefined, { perks: { extraBall: true } }).run.balls).toBe(START_BALLS + 1);
+    expect(new GameSession(def, undefined, { mode: 'chrono', perks: { chronoTime: true } }).timeLeft).toBe(chronoLimit(def) + 10);
+    const slow = new GameSession(def);
+    const fast = new GameSession(def, undefined, { perks: { quickNudge: true } });
+    for (const s of [slow, fast]) {
+      s.nudgeCharge = 0;
+      for (let i = 0; i < 120; i++) s.update(STEP, idle);
+    }
+    expect(fast.nudgeCharge).toBeGreaterThan(slow.nudgeCharge * 1.35);
+  });
+
+  test('Ange gardien : la première chute est rattrapée, pas la seconde', () => {
+    const s = new GameSession(load('aztec-1'), undefined, { perks: { guardian: true } });
+    const oy = s.runtime.rooms[0]!.originY;
+    const drop = () => {
+      s.spawnTimer = 0;
+      s.ball.frozen = false;
+      s.ball.x = 200;
+      s.ball.y = oy + 660;
+      s.ball.vx = 0;
+      s.ball.vy = 700;
+      for (let i = 0; i < 30; i++) s.update(STEP, idle);
+    };
+    drop();
+    expect(s.run.drains).toBe(0);
+    expect(s.guardianLeft).toBe(0);
+    drop();
+    expect(s.run.drains).toBe(1);
+  });
+});

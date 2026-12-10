@@ -7,6 +7,16 @@ import type { WorldDef } from '../data/types';
 import { ALL_COINS_BONUS } from '../data/coins';
 import { boostById } from '../data/shop';
 import type { BoostId } from '../data/shop';
+import { characterFor } from '../data/boulets';
+import { PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS, TREASURE_COINS } from '../data/rewards';
+import type { Perks, SkinDef, StarKind, TalentDef } from '../data/rewards';
+
+/** Une prime versée une fois (exploit, boulet, ère). */
+export interface Reward {
+  key: string;
+  label: string;
+  coins: number;
+}
 
 /** Avancement d'une ère : boulets secourus, boss vaincu, conditions pour la suivante. */
 export interface WorldStatus {
@@ -58,6 +68,10 @@ export interface SaveData {
   /** Boosts achetés et utilisés (compteurs croissants) : stock = achetés − utilisés. */
   boostsBought: Partial<Record<BoostId, number>>;
   boostsUsed: Partial<Record<BoostId, number>>;
+  /** Primes déjà versées (clés « niveau:étoile », « b:niveau/boulet », « era:ère »). */
+  rewarded: string[];
+  /** Apparence choisie pour la bille (null : le boulet classique). */
+  skin: string | null;
 }
 
 /** Ce que rapporte une partie en pièces. */
@@ -98,6 +112,14 @@ export interface RecordFlags {
   newBouletIds: string[];
   /** Mode chrono : premier succès, ou meilleur temps battu. */
   newChrono: boolean;
+  /** Primes versées à l'issue de cette partie. */
+  rewards: Reward[];
+  /** Talents débloqués par les étoiles gagnées. */
+  newTalents: TalentDef[];
+  /** Apparences débloquées (boulets libérés, ères complètes, étoiles). */
+  newSkins: SkinDef[];
+  /** Pièces du talent Trésor de fin. */
+  treasure: number;
 }
 
 export const SAVE_KEY = 'les-boulets-save-v1';
@@ -117,6 +139,8 @@ export function emptySave(): SaveData {
     coinAll: [],
     boostsBought: {},
     boostsUsed: {},
+    rewarded: [],
+    skin: null,
   };
 }
 
@@ -208,6 +232,8 @@ export class Progress {
         this.data[key][id] = Math.max(this.data[key][id] ?? 0, n);
       }
     }
+    for (const k of other.rewarded ?? []) if (!this.data.rewarded.includes(k)) this.data.rewarded.push(k);
+    if (!this.data.skin && other.skin) this.data.skin = other.skin;
     if (!this.data.activeKnight && other.activeKnight && this.data.knights.includes(other.activeKnight)) {
       this.data.activeKnight = other.activeKnight;
     }
@@ -228,6 +254,8 @@ export class Progress {
 
   /** Enregistre un niveau terminé et renvoie ce qui est battu. */
   submit(r: LevelResult): RecordFlags {
+    const starsBefore = this.totalStars();
+    const skinsBefore = new Set(this.skins().filter((k) => k.owned).map((k) => k.skin.id));
     const prev = this.data.levels[r.levelId];
     const perfect = isPerfect(r);
     const known = new Set(this.data.boulets[r.levelId] ?? []);
@@ -243,6 +271,10 @@ export class Progress {
       perfect,
       newBouletIds,
       newChrono: false,
+      rewards: [],
+      newTalents: [],
+      newSkins: [],
+      treasure: 0,
     };
     if (r.mode === 'chrono') {
       const best = this.data.chrono[r.levelId];
@@ -258,8 +290,130 @@ export class Progress {
       perfect: perfect || !!prev?.perfect,
     };
     for (const k of r.knightsFreed) this.unlockKnight(k);
+    if (this.hasTalent('treasure', starsBefore)) {
+      flags.treasure = TREASURE_COINS;
+      this.data.coinsEarned += TREASURE_COINS;
+    }
+    flags.rewards = this.claimRewards(false);
+    const starsAfter = this.totalStars();
+    flags.newTalents = TALENTS.filter((t) => t.stars > starsBefore && t.stars <= starsAfter);
+    flags.newSkins = this.skins()
+      .filter((k) => k.owned && !skinsBefore.has(k.skin.id))
+      .map((k) => k.skin);
     this.save();
     return flags;
+  }
+
+  // ————————————————————————————————————— Étoiles, primes, talents, apparences
+  /** Les 4 étoiles d'un niveau. */
+  stars(levelId: string): Record<StarKind, boolean> {
+    const rec = this.data.levels[levelId];
+    const entry = WORLDS.flatMap((w) => w.levels).find((l) => l.id === levelId);
+    const ids = entry ? bouletIdsOf(entry) : [];
+    const got = this.freedBoulets(levelId);
+    return {
+      clear: !!rec?.completed,
+      boulets: !!rec?.completed && ids.every((id) => got.has(id)),
+      perfect: !!rec?.perfect,
+      chrono: this.data.chrono[levelId] !== undefined,
+    };
+  }
+
+  starCount(levelId: string): number {
+    const st = this.stars(levelId);
+    return STAR_KINDS.filter((k) => st[k]).length;
+  }
+
+  totalStars(worlds: WorldDef[] = WORLDS): number {
+    let n = 0;
+    for (const w of worlds) for (const l of w.levels) if (l.load) n += this.starCount(l.id);
+    return n;
+  }
+
+  maxStars(worlds: WorldDef[] = WORLDS): number {
+    return worlds.reduce((n, w) => n + w.levels.filter((l) => l.load).length * STAR_KINDS.length, 0);
+  }
+
+  hasTalent(id: TalentDef['id'], stars = this.totalStars()): boolean {
+    const t = TALENTS.find((x) => x.id === id);
+    return !!t && stars >= t.stars;
+  }
+
+  /** Talents actifs, à passer à la partie. */
+  perks(): Perks {
+    const stars = this.totalStars();
+    const p: Perks = {};
+    for (const t of TALENTS) if (stars >= t.stars) p[t.id] = true;
+    return p;
+  }
+
+  /**
+   * Verse les primes méritées et pas encore payées (y compris celles d'avant
+   * l'arrivée des primes). Renvoie la liste des primes versées.
+   */
+  claimRewards(save = true): Reward[] {
+    const out: Reward[] = [];
+    const pay = (key: string, label: string, coins: number): void => {
+      if (this.data.rewarded.includes(key)) return;
+      this.data.rewarded.push(key);
+      this.data.coinsEarned += coins;
+      out.push({ key, label, coins });
+    };
+    for (const w of WORLDS) {
+      let eraTotal = 0;
+      let eraFreed = 0;
+      for (const l of w.levels) {
+        if (!l.load) continue;
+        const st = this.stars(l.id);
+        for (const k of STAR_KINDS) if (st[k]) pay(`${l.id}:${k}`, `${STAR_LABEL[k]} · ${l.name}`, PRIZE[k]);
+        const got = this.freedBoulets(l.id);
+        for (const id of bouletIdsOf(l)) {
+          eraTotal++;
+          if (!got.has(id)) continue;
+          eraFreed++;
+          pay(`b:${l.id}/${id}`, `${characterFor(l.id, id).name} libéré`, PRIZE.boulet);
+        }
+      }
+      if (eraTotal > 0 && eraFreed >= eraTotal) pay(`era:${w.id}`, `Ère ${w.name} : tous les boulets !`, PRIZE.era);
+    }
+    if (out.length && save) this.save();
+    return out;
+  }
+
+  /** Toutes les apparences : boulets des ères jouables, puis spéciales. */
+  skins(): { skin: SkinDef; owned: boolean; era: string }[] {
+    const list: { skin: SkinDef; owned: boolean; era: string }[] = [];
+    const allStars = this.totalStars() >= this.maxStars();
+    for (const w of WORLDS) {
+      let total = 0;
+      let freed = 0;
+      for (const l of w.levels) {
+        if (!l.load) continue;
+        const got = this.freedBoulets(l.id);
+        for (const id of bouletIdsOf(l)) {
+          const c = characterFor(l.id, id);
+          total++;
+          if (got.has(id)) freed++;
+          list.push({ skin: { id: `${l.id}/${id}`, name: c.name, look: c.look, how: `À libérer : ${l.name}` }, owned: got.has(id), era: w.id });
+        }
+      }
+      for (const sp of SPECIAL_SKINS) if (sp.era === w.id && total > 0) list.push({ skin: sp, owned: freed >= total, era: w.id });
+    }
+    for (const sp of SPECIAL_SKINS) if (sp.allStars) list.push({ skin: sp, owned: allStars, era: 'stars' });
+    return list;
+  }
+
+  /** Apparence active (si elle est bien débloquée). */
+  activeSkin(): SkinDef | undefined {
+    const id = this.data.skin;
+    if (!id) return undefined;
+    return this.skins().find((k) => k.owned && k.skin.id === id)?.skin;
+  }
+
+  setSkin(id: string | null): void {
+    if (id !== null && !this.skins().some((k) => k.owned && k.skin.id === id)) return;
+    this.data.skin = id;
+    this.save();
   }
 
   // ————————————————————————————————————— Pièces et boutique

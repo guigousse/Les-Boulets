@@ -40,6 +40,8 @@ const storage: KVStorage = (() => {
 
 const dev = new URLSearchParams(location.search).has('dev');
 const progress = new Progress(storage);
+// Primes des exploits déjà accomplis (sauvegardes d'avant les primes).
+progress.claimRewards();
 const synth = new Synth();
 synth.muted = progress.data.muted;
 const screens = new Screens(ui, progress);
@@ -168,7 +170,12 @@ function start(level: LevelEntry, world: WorldDef, gameMode: GameMode = 'classic
   screens.setEra(world.id);
   renderer.setTheme(world.theme);
   renderer.reset();
-  session = new GameSession(level.load(), sink, { knightId: progress.data.activeKnight, mode: gameMode });
+  session = new GameSession(level.load(), sink, {
+    knightId: progress.data.activeKnight,
+    mode: gameMode,
+    perks: progress.perks(),
+    skin: progress.activeSkin()?.look ?? null,
+  });
   banked = 0;
   bankedDone = false;
   if (gameMode === 'chrono') session.banner('MODE CHRONO', 'Atteignez le portail avant la fin du temps !', 'checkpoint');
