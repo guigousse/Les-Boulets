@@ -229,6 +229,37 @@ export class Synth {
     this.arp([196, 262, 330, 392], 0.22, 'triangle', 0.2, 0.4);
   }
 
+  /** Une prime de pièces apparaît : tintement qui monte de ligne en ligne. */
+  coinLine(i: number): void {
+    if (this.muted || !this.ctx) return;
+    const f = 988 * Math.pow(2, Math.min(i, 8) / 12);
+    this.tone(f, 0.07, 'square', 0.07);
+    this.tone(f * 1.5, 0.16, 'square', 0.06, undefined, 0.06);
+  }
+
+  /**
+   * Jackpot : une pièce tombe dans le porte-monnaie (k = 0 → 1 au fil de la
+   * pluie de pièces) ; cliquetis métallique de plus en plus aigu.
+   */
+  jackpotCoin(k: number): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (now - (this.last.get('jackpot') ?? -1) < 0.03) return;
+    this.last.set('jackpot', now);
+    const f = 1318 * (1 + k * 0.6) * (0.97 + Math.random() * 0.06);
+    this.tone(f, 0.05, 'square', 0.05);
+    this.tone(f * 1.26, 0.09, 'triangle', 0.06, undefined, 0.03);
+    this.noise(0.05, 0.08, 6000);
+  }
+
+  /** Fin de la pluie de pièces : cascade de cloches façon machine à sous. */
+  jackpotEnd(): void {
+    if (this.muted || !this.ctx) return;
+    this.arp([1046, 1318, 1568, 2093, 1568, 2093, 2637], 0.06, 'square', 0.07, 0.16);
+    this.arp([523, 659, 784, 1046], 0.09, 'triangle', 0.12, 0.3);
+    for (let i = 0; i < 6; i++) this.noise(0.06, 0.06, 5000 + i * 400, 0.05 + i * 0.07);
+  }
+
   countTick(): void {
     if (this.muted || !this.ctx) return;
     this.tone(1400, 0.025, 'square', 0.04);

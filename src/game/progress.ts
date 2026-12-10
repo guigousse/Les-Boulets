@@ -118,6 +118,8 @@ export interface RecordFlags {
   newSkins: SkinDef[];
   /** Pièces du talent Trésor de fin. */
   treasure: number;
+  /** Étoiles du niveau gagnées (ou montées de palier) pendant cette partie. */
+  newStars: StarKind[];
 }
 
 export const SAVE_KEY = 'les-boulets-save-v1';
@@ -299,7 +301,9 @@ export class Progress {
       newTalents: [],
       newSkins: [],
       treasure: 0,
+      newStars: [],
     };
+    const before = this.starState(r.levelId);
     this.data.levels[r.levelId] = {
       completed: true,
       bestScore: Math.max(prev?.bestScore ?? 0, r.score),
@@ -313,6 +317,8 @@ export class Progress {
       flags.treasure = TREASURE_COINS;
       this.data.coinsEarned += TREASURE_COINS;
     }
+    const after = this.starState(r.levelId);
+    flags.newStars = STAR_KINDS.filter((k) => after[k] > before[k]);
     flags.rewards = this.claimRewards(false);
     const starsAfter = this.totalStars();
     flags.newTalents = TALENTS.filter((t) => t.stars > starsBefore && t.stars <= starsAfter);
@@ -324,6 +330,18 @@ export class Progress {
   }
 
   // ————————————————————————————————————— Étoiles, primes, talents, apparences
+  /** Niveau de chaque étoile : 0/1, ou la médaille (0 à 3) pour le score et le temps. */
+  private starState(levelId: string): Record<StarKind, number> {
+    const st = this.stars(levelId);
+    return {
+      clear: +st.clear,
+      boulets: +st.boulets,
+      perfect: +st.perfect,
+      score: this.scoreMedal(levelId),
+      time: this.timeMedal(levelId),
+    };
+  }
+
   /** Les 5 étoiles d'un niveau. */
   stars(levelId: string): Record<StarKind, boolean> {
     const rec = this.data.levels[levelId];

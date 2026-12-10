@@ -188,7 +188,9 @@ html, body {
 .boulets-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
 .boulets-row figure { position: relative; margin: 0; width: 84px; animation: hop .5s cubic-bezier(.3,1.8,.5,1) both; }
 .boulets-row img { width: 84px; height: 84px; display: block; }
-.boulets-row figure.got img { animation: jump 1.2s ease-in-out 1.2s infinite; filter: drop-shadow(0 0 8px rgba(255,214,120,.7)); }
+.boulets-row figure.got img { filter: drop-shadow(0 0 5px rgba(255,214,120,.45)); }
+/* Seuls les boulets libérés pour la première fois flottent. */
+.boulets-row figure.fresh img { animation: jump 1.2s ease-in-out 1.2s infinite; filter: drop-shadow(0 0 10px rgba(255,214,120,.85)); }
 .boulets-row figure.miss { opacity: .85; }
 .boulets-row figcaption { font: 15px var(--display); color: var(--gold); text-shadow: 0 2px 0 #1a0d05; margin-top: -6px; }
 .boulets-row figure.miss figcaption { color: #9a8a70; }
@@ -462,3 +464,24 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .boost-offer > span:not(.price) { flex: 1; }
 .boost-offer small { display: block; font: 12px system-ui, sans-serif; font-weight: 700; opacity: .75; text-shadow: none; }
 .boost-offer .price { font: 18px var(--display); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+
+/* ——— Célébration : étoiles gagnées, cagnotte et porte-monnaie ——— */
+.stars-mini i.new { animation: starGlow .9s ease-in-out 2s infinite alternate; display: inline-block; }
+.stars-big .stars-mini i.new { filter: drop-shadow(0 0 8px currentColor) drop-shadow(0 0 16px rgba(255,220,120,.9)); }
+@keyframes starGlow { from { transform: scale(1); } to { transform: scale(1.28) rotate(-8deg); filter: drop-shadow(0 0 14px currentColor) drop-shadow(0 0 26px rgba(255,240,160,1)); } }
+.coin-gains { margin-top: 6px; }
+.coin-gains .prizes { max-height: none; overflow: visible; }
+.coin-gains li { opacity: 0; transform: translateX(-18px); transition: opacity .25s, transform .3s cubic-bezier(.3,1.6,.5,1); }
+.coin-gains li.show { opacity: 1; transform: none; }
+.coin-gains .prize-total { font-size: 17px; }
+.coin-gains .prize-total b { display: inline-block; }
+.bump { animation: bump .28s ease-out; }
+@keyframes bump { 40% { transform: scale(1.25); } }
+.wallet-chip { position: fixed; z-index: 5; top: calc(var(--sat) + 10px); right: 12px; display: flex; align-items: center; gap: 6px;
+  padding: 5px 12px 5px 8px; border-radius: 20px; background: rgba(20,12,6,.85); border: 2px solid #8a6a3a;
+  font: 18px var(--display); color: #ffd45c; text-shadow: 0 2px 0 #1a0d05; }
+.wallet-chip .coin { width: 20px; height: 20px; }
+.wallet-chip.done { border-color: #ffd45c; box-shadow: 0 0 14px rgba(255,212,92,.7); }
+.coin.flying { position: fixed; z-index: 6; width: 20px; height: 20px; margin: -10px 0 0 -10px; pointer-events: none;
+  transition: transform .62s cubic-bezier(.55,-0.35,.7,1), opacity .62s; }
+.celebrate .celebrate-card { padding-top: 38px; }

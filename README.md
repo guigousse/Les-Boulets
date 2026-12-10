@@ -117,7 +117,7 @@ Le Sablier du temps et la Reprise gratuite ont été retirés : le stock restant
 | 108 | Départ en fanfare | 10 s de bouclier au départ de chaque niveau |
 | 125 | Boulet étoilé | l'apparence ultime |
 
-**Apparences** : chaque boulet libéré devient une apparence pour la bille (Vestiaire) ; une ère entièrement libérée offre une apparence dorée (Boulet de jade, Boulet d'or) et toutes les étoiles le Boulet étoilé. La célébration affiche les étoiles du niveau, les primes, les talents et les apparences débloqués.
+**Apparences** : chaque boulet libéré devient une apparence pour la bille (Vestiaire) ; une ère entièrement libérée offre une apparence dorée (Boulet de jade, Boulet d'or) et toutes les étoiles le Boulet étoilé. **Célébration de fin de niveau** : seuls les boulets libérés pour la première fois flottent ; les étoiles gagnées (ou montées de palier) pendant la partie brillent. Les pièces gagnées (ramassées, puis chaque prime) apparaissent une à une et leur total s'incrémente ; puis elles s'envolent vers le porte-monnaie en haut à droite, qui grimpe avec un son de jackpot. Les talents débloqués s'affichent aussi.
 
 **Menu** :
 - **Menu principal** : le boulet du joueur (avec son apparence), ses étoiles, ses boulets libérés et ses chevaliers ; un grand bouton **JOUER** (qui rappelle le prochain niveau) ; trois tuiles : **Boutique**, **Vestiaire** (apparence du boulet et chevalier compagnon, en onglets) et **Talents** ; porte-monnaie, aide « ? » et son en haut.

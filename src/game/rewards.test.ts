@@ -103,6 +103,15 @@ describe('étoiles et primes', () => {
     expect(sv).toBeGreaterThan(g);
   });
 
+  test('newStars : les étoiles gagnées ou montées de palier pendant la partie', () => {
+    const p = new Progress(new MemoryStorage());
+    const goal = entry('aztec-1').scoreGoal!;
+    const [, silver, bronze] = medalScores(goal);
+    expect(p.submit(result('aztec-1', { score: bronze })).newStars.sort()).toEqual(['clear', 'score']);
+    expect(p.submit(result('aztec-1', { score: bronze })).newStars).toEqual([]);
+    expect(p.submit(result('aztec-1', { score: silver, drains: 0 })).newStars.sort()).toEqual(['perfect', 'score']);
+  });
+
   test('un ancien succès en mode Chrono garde son étoile « temps »', () => {
     const p = new Progress(new MemoryStorage());
     p.submit(result('aztec-2'));

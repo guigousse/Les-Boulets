@@ -354,13 +354,13 @@ export class Screens {
   }
 
   /** Les 5 étoiles d'un niveau, en petit. */
-  private starsMini(levelId: string): string {
+  private starsMini(levelId: string, fresh: readonly StarKind[] = []): string {
     const st = this.progress.stars(levelId);
     const medal: Partial<Record<StarKind, string>> = {
       time: MEDAL_CLASS[this.progress.timeMedal(levelId)],
       score: MEDAL_CLASS[this.progress.scoreMedal(levelId)],
     };
-    return `<span class="stars-mini" title="${STAR_KINDS.map((k) => `${st[k] ? '★' : '☆'} ${STAR_LABEL[k]}`).join(' · ')}">${STAR_KINDS.map((k) => `<i class="${st[k] ? `on ${medal[k] ?? ''}` : ''}">★</i>`).join('')}</span>`;
+    return `<span class="stars-mini" title="${STAR_KINDS.map((k) => `${st[k] ? '★' : '☆'} ${STAR_LABEL[k]}`).join(' · ')}">${STAR_KINDS.map((k) => `<i class="${st[k] ? `on ${medal[k] ?? ''}${fresh.includes(k) ? ' new' : ''}` : ''}">★</i>`).join('')}</span>`;
   }
 
   /** Récompense d'une ère entièrement libérée. */
@@ -748,6 +748,12 @@ export class Screens {
     onContinue: () => void;
     onReplay: () => void;
     tick: () => void;
+    /** Solde du porte-monnaie, primes de cette partie comprises. */
+    wallet: number;
+    /** Sons de la cagnotte : ligne de prime, pièce qui tombe (0 → 1), fin du jackpot. */
+    coinLine: (i: number) => void;
+    jackpotCoin: (k: number) => void;
+    jackpotEnd: () => void;
   }): void {
     this.clear();
     this.root.className = 'screen celebrate';
@@ -762,6 +768,21 @@ export class Screens {
     }
     this.root.append(confetti);
 
+    // Pièces gagnées : ramassées, puis chaque prime, révélées une à une.
+    const f = opts.flags;
+    const gains = [
+      ...(opts.coins?.collected ? [{ label: 'Pièces ramassées', coins: opts.coins.collected }] : []),
+      ...(opts.coins?.bonus ? [{ label: 'Toutes les pièces', coins: opts.coins.bonus }] : []),
+      ...f.rewards.map((r) => ({ label: r.label, coins: r.coins })),
+      ...(f.treasure ? [{ label: 'Trésor de fin', coins: f.treasure }] : []),
+    ];
+    const gainTotal = gains.reduce((n, g) => n + g.coins, 0);
+    // Porte-monnaie en haut à droite : il part du solde d'avant la partie.
+    const wallet = el('div', 'wallet-chip');
+    let walletShown = Math.max(0, opts.wallet - gainTotal);
+    wallet.innerHTML = `<i class="coin"></i><b>${fmt(walletShown)}</b>`;
+    this.root.append(wallet);
+
     const card = el('div', 'celebrate-card');
     const b = opts.breakdown;
     card.innerHTML = `
@@ -772,18 +793,13 @@ export class Screens {
           const c = characterFor(opts.levelId, id);
           const ok = opts.freedIds.has(id);
           const isNew = opts.flags.newBouletIds.includes(id);
-          return `<figure class="${ok ? 'got' : 'miss'}" style="animation-delay:${0.6 + i * 0.25}s">
+          return `<figure class="${ok ? 'got' : 'miss'}${isNew ? ' fresh' : ''}" style="animation-delay:${0.6 + i * 0.25}s">
             ${isNew ? '<span class="tag-new">NOUVEAU</span>' : ''}
             <img src="${bouletPortrait(56, c.look, { silhouette: !ok, mood: ok ? 'happy' : 'captive' })}" alt="">
             <figcaption>${ok ? c.name : '???'}</figcaption></figure>`;
         })
         .join('')}</div>
       <p class="count">${opts.boulets} / ${opts.totalBoulets} boulets libérés ${opts.flags.newBoulets ? '<span class="rec">RECORD</span>' : ''}</p>
-      ${
-        opts.coins
-          ? `<p class="coin-line"><i class="coin"></i> <b>${opts.coins.collected}</b> pièces ramassées <small>· porte-monnaie : ${fmt(opts.coins.wallet)}</small></p>`
-          : ''
-      }
       <table class="tally">
         <tr><td>Score</td><td data-v="${b.base}">0</td></tr>
         <tr><td>Bonus temps (${formatTime(opts.time)}) ${opts.flags.newTime ? '<span class="rec">RECORD</span>' : ''}</td><td data-v="${b.timeBonus}">0</td></tr>
@@ -792,7 +808,9 @@ export class Screens {
         <tr class="total"><td>TOTAL ${opts.flags.newScore ? '<span class="rec">NOUVEAU RECORD</span>' : ''}</td><td data-v="${b.total}">0</td></tr>
       </table>
       ${opts.flags.perfect ? '<div class="perfect-badge">★ PERFECT ★</div>' : ''}
-      ${this.rewardBlock(opts.levelId, opts.flags)}
+      <p class="stars-big">${this.starsMini(opts.levelId, opts.flags.newStars)}</p>
+      ${gains.length ? `<div class="coin-gains"><ul class="prizes">${gains.map((g) => `<li><span>${g.label}</span><b><i class="coin"></i>+${g.coins}</b></li>`).join('')}</ul><p class="prize-total">Pièces gagnées : <b><i class="coin"></i>+<span class="gain">0</span></b></p></div>` : ''}
+      ${opts.flags.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join('')}
       ${opts.knights
         .map((id) => {
           const k = knightById(id);
@@ -828,27 +846,84 @@ export class Screens {
       }, start);
       delay += 550;
     }
-  }
 
-  /** Étoiles du niveau, primes versées, talents et apparences débloqués. */
-  private rewardBlock(levelId: string, f: RecordFlags): string {
-    const prizes = f.rewards.reduce((n, r) => n + r.coins, 0) + f.treasure;
-    const lines = [
-      ...f.rewards.map((r) => `<li><span>${r.label}</span><b><i class="coin"></i>+${r.coins}</b></li>`),
-      ...(f.treasure ? [`<li><span>Trésor de fin</span><b><i class="coin"></i>+${f.treasure}</b></li>`] : []),
-    ];
-    return `<div class="reward-block">
-      <p class="stars-big">${this.starsMini(levelId)} <small>★ ${this.progress.totalStars()} / ${this.progress.plannedStars()}</small></p>
-      ${lines.length ? `<ul class="prizes">${lines.join('')}</ul><p class="prize-total">Primes : <b><i class="coin"></i>+${prizes}</b></p>` : ''}
-      ${f.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join('')}
-      ${
-        f.newSkins.length
-          ? `<div class="skin-unlock"><b>Nouvelles apparences :</b> ${f.newSkins
-              .map((k) => `<img title="${k.name}" src="${bouletPortrait(34, k.look, { mood: 'happy' })}" alt="">`)
-              .join('')}<p>À choisir dans le Vestiaire.</p></div>`
-          : ''
-      }
-    </div>`;
+    // Puis les primes de pièces, une à une ; le total gagné s'incrémente.
+    const lines = [...card.querySelectorAll<HTMLLIElement>('.coin-gains li')];
+    const gainEl = card.querySelector<HTMLElement>('.gain');
+    let shown = 0;
+    delay += 250;
+    const alive = () => card.isConnected;
+    const countTo = (elx: HTMLElement, from: number, to: number, dur: number) => {
+      const t0 = performance.now();
+      const step = () => {
+        const k = Math.min(1, (performance.now() - t0) / dur);
+        elx.textContent = fmt(from + (to - from) * k);
+        if (k < 1 && alive()) requestAnimationFrame(step);
+      };
+      step();
+    };
+    lines.forEach((li, i) => {
+      window.setTimeout(() => {
+        if (!alive()) return;
+        li.classList.add('show');
+        li.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+        opts.coinLine(i);
+        const from = shown;
+        shown += gains[i]!.coins;
+        if (gainEl) {
+          countTo(gainEl, from, shown, 320);
+          gainEl.parentElement?.classList.remove('bump');
+          void gainEl.offsetWidth;
+          gainEl.parentElement?.classList.add('bump');
+        }
+      }, delay);
+      delay += 480;
+    });
+
+    // Enfin, les pièces s'envolent vers le porte-monnaie, qui grimpe en jackpot.
+    if (gainEl && gainTotal > 0) {
+      window.setTimeout(() => {
+        if (!alive()) return;
+        const from = gainEl.getBoundingClientRect();
+        const to = wallet.querySelector('.coin')!.getBoundingClientRect();
+        const n = Math.min(18, Math.max(6, Math.round(gainTotal / 6)));
+        let landed = 0;
+        let paid = 0;
+        for (let j = 0; j < n; j++) {
+          const c = el('i', 'coin flying');
+          const x0 = from.left + from.width / 2 + (Math.random() - 0.5) * 40;
+          const y0 = from.top + from.height / 2 + (Math.random() - 0.5) * 16;
+          c.style.left = `${x0}px`;
+          c.style.top = `${y0}px`;
+          this.root.append(c);
+          window.setTimeout(() => {
+            c.style.transform = `translate(${to.left + to.width / 2 - x0}px, ${to.top + to.height / 2 - y0}px) scale(.8)`;
+            c.style.opacity = '0.9';
+          }, 30 + j * 70);
+          c.addEventListener(
+            'transitionend',
+            () => {
+              c.remove();
+              if (!wallet.isConnected) return;
+              landed++;
+              const share = landed === n ? gainTotal - paid : Math.floor(gainTotal / n);
+              paid += share;
+              walletShown += share;
+              wallet.querySelector('b')!.textContent = fmt(walletShown);
+              wallet.classList.remove('bump');
+              void wallet.offsetWidth;
+              wallet.classList.add('bump');
+              opts.jackpotCoin(landed / n);
+              if (landed === n) {
+                wallet.classList.add('done');
+                opts.jackpotEnd();
+              }
+            },
+            { once: true },
+          );
+        }
+      }, delay + 250);
+    }
   }
 
   private modal(cls = ''): HTMLElement {

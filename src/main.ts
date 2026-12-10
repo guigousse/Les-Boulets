@@ -260,6 +260,10 @@ function celebrate(): void {
     onContinue: showMenu,
     onReplay: () => start(lvl.level, lvl.world),
     tick: () => synth.countTick(),
+    wallet: progress.coins,
+    coinLine: (i) => synth.coinLine(i),
+    jackpotCoin: (k) => synth.jackpotCoin(k),
+    jackpotEnd: () => synth.jackpotEnd(),
   });
 }
 
