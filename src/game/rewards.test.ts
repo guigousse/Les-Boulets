@@ -172,9 +172,10 @@ describe('talents', () => {
     for (const e of allLevels()) if (e.level.load) p.submit(all(e.level.id, { score: 10 ** 7 }));
     for (const e of allLevels()) if (e.level.load) p.submit(all(e.level.id, { time: 1 }));
     expect(p.totalStars()).toBe(p.maxStars());
-    // 50 étoiles aujourd'hui : la Ristourne (78) n'est pas encore là.
-    expect(p.hasTalent('discount')).toBe(false);
-    expect(p.hasTalent('discount', 78)).toBe(true);
+    // Les 125 étoiles des cinq ères ouvrent la Ristourne (78).
+    expect(p.totalStars()).toBe(125);
+    expect(p.hasTalent('discount')).toBe(true);
+    expect(p.hasTalent('discount', 77)).toBe(false);
     const s = new GameSession(load('aztec-1'), undefined, { perks: { secondWind: true } });
     s.run.score = 1000;
     s.checkpoint.run.score = 1000;

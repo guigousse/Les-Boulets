@@ -30,6 +30,8 @@ const PALETTES: Record<FxKind, string[]> = {
   coin: ['#ffe27a', '#fff6c8', '#ffc23a'],
   ember: ['#ff8a2a', '#ffd45c', '#ff3d1f', '#3a2018'],
   sand: ['#f2d08a', '#e0b060', '#c8944a', '#fff0c0'],
+  steam: ['#ffffff', '#e8e4dc', '#c8c0b4'],
+  neon: ['#3ef0c8', '#ff4fd8', '#a6fff0', '#ffffff'],
 };
 
 const MAX = 600;
@@ -55,9 +57,9 @@ export class Particles {
         vy: Math.sin(a) * sp - (kind === 'flame' ? 120 : 0),
         life,
         max: life,
-        size: shape === 'dot' ? 2 + Math.random() * 2.5 : 3 + Math.random() * 4,
+        size: kind === 'steam' ? 4 + Math.random() * 5 : shape === 'dot' ? 2 + Math.random() * 2.5 : 3 + Math.random() * 4,
         color: pal[i % pal.length]!,
-        gravity: kind === 'flame' ? -200 : kind === 'warp' ? 0 : kind === 'feather' ? 160 : kind === 'spark' || kind === 'gold' ? 300 : kind === 'water' ? 900 : 700,
+        gravity: kind === 'flame' ? -200 : kind === 'steam' ? -160 : kind === 'neon' ? 0 : kind === 'warp' ? 0 : kind === 'feather' ? 160 : kind === 'spark' || kind === 'gold' ? 300 : kind === 'water' ? 900 : 700,
         shape,
         rot: Math.random() * 6,
         vr: (Math.random() - 0.5) * 12,

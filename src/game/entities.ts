@@ -4,10 +4,10 @@
  */
 import { circle, segment } from '../core/physics';
 import type { CircleCollider, Collider, Contact, SegmentCollider } from '../core/physics';
-import type { BossDef, TargetVariant } from '../data/types';
+import type { BossDef, FlowDir, TargetVariant } from '../data/types';
 import type { HitOptions } from './scoring';
 
-export type FxKind = 'coin' | 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather' | 'sand' | 'ember';
+export type FxKind = 'coin' | 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather' | 'sand' | 'ember' | 'steam' | 'neon';
 
 export type SfxName =
   | 'warp'
@@ -51,7 +51,16 @@ export type SfxName =
   | 'sword'
   | 'bolt'
   | 'burn'
-  | 'key';
+  | 'key'
+  | 'steam'
+  | 'pipe'
+  | 'piston'
+  | 'fan'
+  | 'zap'
+  | 'dash'
+  | 'float'
+  | 'node'
+  | 'error';
 
 export interface Hooks {
   score(base: number, x: number, y: number, opts?: HitOptions): void;
@@ -77,6 +86,8 @@ export interface Hooks {
   /** Part de sable restante d'un sablier (0 = vide). */
   hourglass(id: string): number;
   ballPos(): { x: number; y: number; r: number };
+  /** Vitesse du boulet. */
+  ballVel(): { x: number; y: number };
   /** Multiplicateur de dégâts (Chevalier Brise-Roc). */
   damage(): number;
   popup(text: string, x: number, y: number, color?: string): void;
@@ -94,6 +105,14 @@ export interface Hooks {
   pushBall(vx: number, vy: number): void;
   /** Un bouton mural lève la herse `id` (et libère ce qu'elle retient). */
   openGate(id: string): void;
+  /** Accélération ajoutée au boulet pendant ce pas (jets de vapeur, souffleries, apesanteur). */
+  accelBall(ax: number, ay: number): void;
+  /** Gravité du monde (px/s²). */
+  gravity(): number;
+  /** Le boulet est-il dans cette salle ? (pour ne pas entendre les machines lointaines) */
+  near(room: number): boolean;
+  /** Le boulet plonge dans un tube pneumatique. */
+  enterPipe(p: PipeMouth): void;
 }
 
 /** Rayon du disque d'un miroir d'obsidienne. */
@@ -1234,7 +1253,457 @@ export class DragonBoss extends BossEntity {
   }
 }
 
+// ————————————————————————————————————— Cité Vapeur
+
+/** Cycle d'un appareil intermittent : au repos, il prévient, puis il agit. */
+export type CycleState = 'idle' | 'warn' | 'on';
+
+/** Avertissement avant qu'un jet, une bulle ou une barrière ne s'allume (s). */
+export const CYCLE_WARN = 0.6;
+
+function cycleState(t: number, period: number, on: number, phase: number): { state: CycleState; k: number } {
+  const p = (((t + phase) % period) + period) % period;
+  const off = period - on;
+  if (p >= off) return { state: 'on', k: (p - off) / on };
+  if (p >= off - CYCLE_WARN) return { state: 'warn', k: (p - (off - CYCLE_WARN)) / CYCLE_WARN };
+  return { state: 'idle', k: p / Math.max(0.01, off - CYCLE_WARN) };
+}
+
+/** Vecteur unitaire d'une direction de flux. */
+function flowVec(dir: FlowDir): { x: number; y: number } {
+  return dir === 'up' ? { x: 0, y: -1 } : dir === 'down' ? { x: 0, y: 1 } : dir === 'left' ? { x: -1, y: 0 } : { x: 1, y: 0 };
+}
+
+/**
+ * Jet de vapeur : une grille au sol qui siffle, puis souffle un panache qui
+ * projette le boulet. On le voit venir : il fume et siffle avant de souffler.
+ */
+export class SteamVent extends Entity {
+  readonly kind = 'steamVent';
+  state: CycleState = 'idle';
+  /** Avancement dans l'état courant (0..1). */
+  k = 0;
+  readonly dx: number;
+  readonly dy: number;
+  constructor(
+    room: number,
+    public x0: number,
+    public y0: number,
+    public x1: number,
+    public y1: number,
+    public dir: FlowDir,
+    public period: number,
+    public on: number,
+    public phase: number,
+    public power: number,
+  ) {
+    super(room, (x0 + x1) / 2, (y0 + y1) / 2);
+    const v = flowVec(dir);
+    this.dx = v.x;
+    this.dy = v.y;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const was = this.state;
+    const c = cycleState(this.t, this.period, this.on, this.phase);
+    this.state = c.state;
+    this.k = c.k;
+    if (this.state === 'on' && was !== 'on' && h.near(this.room)) h.sfx('steam', 0.7);
+    if (this.state !== 'on') return;
+    const b = h.ballPos();
+    if (b.x < this.x0 || b.x > this.x1 || b.y < this.y0 || b.y > this.y1) return;
+    const g = h.gravity();
+    // Le panache porte le boulet : la gravité est compensée dans son sens.
+    const lift = this.dy < 0 ? g : this.dy === 0 ? g * 0.85 : 0;
+    h.accelBall(this.dx * this.power, this.dy * this.power - lift);
+    if (Math.random() < dt * 20) h.fx('steam', b.x, b.y + 8, 1);
+  }
+}
+
+/** Rayon de l'embouchure d'un tube pneumatique. */
+export const PIPE_RADIUS = 17;
+
+/**
+ * Bouche de tube pneumatique : elle aspire le boulet, qui file dans le tube et
+ * ressort par la bouche jumelle, propulsé dans la direction de son bec.
+ */
+export class PipeMouth extends Entity {
+  readonly kind = 'pipe';
+  readonly sensor: CircleCollider;
+  readonly out: number;
+  /** Repos après un passage : la bouche ne reprend pas aussitôt le boulet. */
+  rest = 0;
+  /** Coudes du tube vers `to` (monde). */
+  via: number[] = [];
+  constructor(room: number, x: number, y: number, public id: string, outDeg: number, public power: number, public to: string | null) {
+    super(room, x, y);
+    this.out = (outDeg * Math.PI) / 180;
+    this.sensor = this.own(circle(x, y, PIPE_RADIUS * 0.7, { sensor: true }));
+    // Une simple sortie n'aspire rien.
+    if (!to) this.sensor.active = false;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.rest = Math.max(0, this.rest - dt);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    if (this.rest > 0 || !this.to) return;
+    h.enterPipe(this);
+  }
+}
+
+/** Piston : course, vitesse de sortie, temps de maintien et de retour. */
+export const PISTON_OUT = 0.13;
+export const PISTON_HOLD = 0.35;
+export const PISTON_BACK = 0.55;
+export const PISTON_HEAD = 15;
+
+/**
+ * Piston à vapeur : il jaillit de son socle à intervalles réguliers et projette
+ * le boulet qu'il cueille. Sa tête et sa tige sont solides.
+ */
+export class Piston extends Entity {
+  readonly kind = 'piston';
+  readonly head: CircleCollider;
+  readonly rod: SegmentCollider;
+  readonly dx: number;
+  readonly dy: number;
+  /** Sortie de la tête (0 = rentrée, 1 = sortie). */
+  ext = 0;
+  phaseName: 'idle' | 'warn' | 'out' | 'hold' | 'back' = 'idle';
+  private clock: number;
+  constructor(room: number, public bx: number, public by: number, angleDeg: number, public len: number, public period: number, phase: number) {
+    super(room, bx, by);
+    const a = (angleDeg * Math.PI) / 180;
+    this.dx = Math.cos(a);
+    this.dy = Math.sin(a);
+    this.clock = phase;
+    this.head = this.own(circle(bx + this.dx * PISTON_HEAD, by + this.dy * PISTON_HEAD, PISTON_HEAD, { restitution: 0.45, kick: 380, kickThreshold: 80 }));
+    this.rod = this.own(segment(bx, by, bx, by, { thickness: 5, restitution: 0.4 }));
+    this.place(0);
+  }
+  /** Position de la tête. */
+  get hx(): number {
+    return this.bx + this.dx * (PISTON_HEAD + this.ext * this.len);
+  }
+  get hy(): number {
+    return this.by + this.dy * (PISTON_HEAD + this.ext * this.len);
+  }
+  private place(dt: number): void {
+    const nx = this.hx;
+    const ny = this.hy;
+    this.head.vx = dt > 0 ? (nx - this.head.x) / dt : 0;
+    this.head.vy = dt > 0 ? (ny - this.head.y) / dt : 0;
+    this.head.x = this.x = nx;
+    this.head.y = this.y = ny;
+    this.rod.ax = this.bx;
+    this.rod.ay = this.by;
+    this.rod.bx = nx - this.dx * PISTON_HEAD * 0.6;
+    this.rod.by = ny - this.dy * PISTON_HEAD * 0.6;
+    // En rentrant, la tête recule vers le mur : solide, elle y écraserait le
+    // boulet. Elle ne repousse donc rien pendant le retour.
+    const back = this.phaseName === 'back';
+    this.head.active = !back;
+    this.rod.active = this.ext > 0.15 && !back;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.clock = (this.clock + dt) % this.period;
+    const c = this.clock;
+    const fire = this.period - (PISTON_OUT + PISTON_HOLD + PISTON_BACK);
+    const was = this.phaseName;
+    if (c < fire - 0.45) {
+      this.phaseName = 'idle';
+      this.ext = 0;
+    } else if (c < fire) {
+      this.phaseName = 'warn';
+      this.ext = 0;
+    } else if (c < fire + PISTON_OUT) {
+      this.phaseName = 'out';
+      this.ext = (c - fire) / PISTON_OUT;
+    } else if (c < fire + PISTON_OUT + PISTON_HOLD) {
+      this.phaseName = 'hold';
+      this.ext = 1;
+    } else {
+      this.phaseName = 'back';
+      this.ext = 1 - (c - fire - PISTON_OUT - PISTON_HOLD) / PISTON_BACK;
+    }
+    if (this.phaseName === 'out' && was !== 'out' && h.near(this.room)) h.sfx('piston', 0.8);
+    this.place(dt);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.2;
+    if (this.phaseName !== 'out') {
+      h.score(50, this.x, this.y - 20);
+      return;
+    }
+    // Cueilli par la tête qui jaillit : le boulet part dans l'axe du piston.
+    h.pushBall(this.dx * 1250 + (Math.random() - 0.5) * 120, this.dy * 1250 - 80);
+    h.score(300, this.x, this.y - 24);
+    h.popup('PAF !', this.x, this.y - 30, '#ffc16b');
+    h.fx('steam', this.x, this.y, 8);
+    h.shake(4);
+    h.hitstop(0.04);
+  }
+}
+
+/** Demi-largeur du souffle d'une soufflerie. */
+export const FAN_HALF = 30;
+
+/**
+ * Soufflerie orientable : son hélice souffle un courant d'air devant elle.
+ * Chaque coup la fait pivoter vers l'orientation suivante.
+ */
+export class Fan extends Entity {
+  readonly kind = 'fan';
+  readonly angles: number[];
+  index = 0;
+  angle: number;
+  /** Rotation de l'hélice (rendu). */
+  spin = 0;
+  constructor(room: number, x: number, y: number, anglesDeg: number[], public range: number, public power: number) {
+    super(room, x, y);
+    this.angles = anglesDeg.map((a) => (a * Math.PI) / 180);
+    this.angle = this.angles[0] ?? 0;
+    this.own(circle(x, y, 16, { restitution: 0.5, kick: 340, kickThreshold: 40 }));
+  }
+  get aim(): number {
+    return this.angles[this.index] ?? 0;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    let d = this.aim - this.angle;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    this.angle += Math.sign(d) * Math.min(Math.abs(d), dt * 7);
+    this.spin += dt * 18;
+    const b = h.ballPos();
+    const ux = Math.cos(this.angle);
+    const uy = Math.sin(this.angle);
+    const rx = b.x - this.x;
+    const ry = b.y - this.y;
+    const along = rx * ux + ry * uy;
+    const across = Math.abs(rx * -uy + ry * ux);
+    if (along < 18 || along > this.range || across > FAN_HALF + 6) return;
+    const f = this.power * (1 - (0.6 * along) / this.range);
+    // L'air porte le boulet : la gravité est en partie compensée.
+    h.accelBall(ux * f, uy * f - h.gravity() * 0.55);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.3;
+    this.cooldown = 0.45;
+    this.index = (this.index + 1) % Math.max(1, this.angles.length);
+    h.score(200, this.x, this.y - 24);
+    h.sfx('fan');
+    h.fx('steam', this.x, this.y, 8);
+    h.shake(2);
+  }
+}
+
+// ————————————————————————————————————— Néo-Orbite
+
+/**
+ * Bulle d'apesanteur : allumée, le boulet y flotte lentement vers le haut. Elle
+ * clignote avant de s'éteindre, et le boulet retombe.
+ */
+export class AntiGrav extends Entity {
+  readonly kind = 'antigrav';
+  state: CycleState = 'idle';
+  k = 0;
+  private inside = false;
+  constructor(room: number, public x0: number, public y0: number, public x1: number, public y1: number, public period: number, public on: number, public phase: number) {
+    super(room, (x0 + x1) / 2, (y0 + y1) / 2);
+  }
+  /** La bulle porte-t-elle le boulet ? (allumée ou sur le point de s'éteindre) */
+  get active(): boolean {
+    return this.state === 'on';
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const c = cycleState(this.t, this.period, this.on, this.phase);
+    this.state = c.state;
+    this.k = c.k;
+    const b = h.ballPos();
+    const inside = this.active && b.x > this.x0 && b.x < this.x1 && b.y > this.y0 && b.y < this.y1;
+    if (inside && !this.inside) h.sfx('float', 0.6);
+    this.inside = inside;
+    if (!inside) return;
+    const v = h.ballVel();
+    const g = h.gravity();
+    // Gravité inversée et douce, mouvement amorti : le boulet flotte.
+    h.accelBall(-v.x * 1.3, -g * 1.32 - v.y * 1.3);
+    if (Math.random() < dt * 6) h.fx('neon', b.x, b.y, 1);
+  }
+}
+
+/**
+ * Champ de force : barrière d'énergie entre deux bornes, solide `on` secondes
+ * toutes les `period` secondes. Elle ne se rallume jamais sur le boulet.
+ */
+export class ForceField extends Entity {
+  readonly kind = 'forceField';
+  readonly seg: SegmentCollider;
+  state: CycleState = 'idle';
+  k = 0;
+  constructor(room: number, public x1: number, public y1: number, public x2: number, public y2: number, public period: number, public on: number, public phase: number) {
+    super(room, (x1 + x2) / 2, (y1 + y2) / 2);
+    this.seg = this.own(segment(x1, y1, x2, y2, { thickness: 4, restitution: 0.6, kick: 260, kickThreshold: 60 }));
+    this.seg.active = false;
+  }
+  get solid(): boolean {
+    return this.seg.active;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const c = cycleState(this.t, this.period, this.on, this.phase);
+    this.state = c.state;
+    this.k = c.k;
+    if (this.state !== 'on') {
+      this.seg.active = false;
+      return;
+    }
+    if (this.seg.active) return;
+    // Elle attend que le boulet soit passé pour se rallumer.
+    const b = h.ballPos();
+    const dx = this.x2 - this.x1;
+    const dy = this.y2 - this.y1;
+    const l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((b.x - this.x1) * dx + (b.y - this.y1) * dy) / l2));
+    const d = Math.hypot(b.x - (this.x1 + dx * t), b.y - (this.y1 + dy * t));
+    if (d < b.r + 10) return;
+    this.seg.active = true;
+    if (h.near(this.room)) h.sfx('zap', 0.3);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.flash = 0.2;
+    h.score(30, h.ballPos().x, h.ballPos().y - 20);
+    h.sfx('zap', 0.6);
+    h.fx('neon', h.ballPos().x, h.ballPos().y, 6);
+  }
+}
+
+/** Anneau d'accélération : le boulet qui le traverse file dans sa direction. */
+export class Booster extends Entity {
+  readonly kind = 'booster';
+  readonly sensor: CircleCollider;
+  readonly angle: number;
+  rest = 0;
+  constructor(room: number, x: number, y: number, angleDeg: number, public power: number) {
+    super(room, x, y);
+    this.angle = (angleDeg * Math.PI) / 180;
+    this.sensor = this.own(circle(x, y, 18, { sensor: true }));
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.rest = Math.max(0, this.rest - dt);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    if (this.rest > 0) return;
+    this.rest = 0.35;
+    this.flash = 0.4;
+    const v = h.ballVel();
+    const ux = Math.cos(this.angle);
+    const uy = Math.sin(this.angle);
+    const sp = Math.max(this.power, Math.hypot(v.x, v.y));
+    h.pushBall(ux * sp, uy * sp);
+    h.score(150, this.x, this.y - 26);
+    h.sfx('dash', 1);
+    h.fx('neon', this.x, this.y, 12);
+    h.shake(2);
+  }
+}
+
+/** Jet du Colosse : cycle, préparation, durée, portée et demi-largeur. */
+export const BLAST_CYCLE = 4.5;
+export const BLAST_WINDUP = 0.8;
+export const BLAST_TIME = 1.1;
+export const BLAST_LEN = 250;
+export const BLAST_HALF = 34;
+
+/**
+ * Le Colosse à Vapeur : un automate géant. Ses deux manomètres font monter la
+ * pression et ouvrent la porte de sa chaudière, son seul point faible. Il
+ * crache régulièrement un jet de vapeur vers le bas qui plaque le boulet.
+ */
+export class ColossusBoss extends BossEntity {
+  blastT = 0;
+  private cycle = 0;
+  get blasting(): boolean {
+    return this.blastT > BLAST_WINDUP;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.cycle += dt;
+    if (this.cycle >= BLAST_CYCLE) {
+      this.cycle = 0;
+      this.blastT = 0.0001;
+      h.sfx('steam', 0.9);
+    }
+    if (this.blastT > 0) {
+      this.blastT += dt;
+      if (this.blastT > BLAST_WINDUP + BLAST_TIME) this.blastT = 0;
+    }
+    if (!this.blasting) return;
+    if (Math.random() < dt * 30) h.fx('steam', this.x + (Math.random() - 0.5) * 50, this.y + 60 + Math.random() * 160, 1);
+    const b = h.ballPos();
+    const dy = b.y - (this.y + 40);
+    if (dy > 0 && dy < BLAST_LEN && Math.abs(b.x - this.x) < BLAST_HALF) h.accelBall(0, 2600);
+  }
+}
+
+/** Balayage laser de l'Intelligence : vitesse (rad/s) et longueur. */
+export const LASER_SPEED = 1.1;
+export const LASER_LEN = 330;
+export const LASER_REST = 2.6;
+
+/**
+ * L'Intelligence Geôlière : un cœur de calcul derrière un bouclier. Ses trois
+ * nœuds, allumés dans l'ordre, coupent le bouclier quelques secondes. Un laser
+ * tournant balaie l'arène et repousse le boulet.
+ */
+export class WardenBoss extends BossEntity {
+  /** Angle du laser (radians), et laser allumé ou non. */
+  laser = Math.PI / 2;
+  laserOn = false;
+  private clock = 0;
+  private zapped = 0;
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.zapped = Math.max(0, this.zapped - dt);
+    this.clock += dt;
+    // Un demi-tour de balayage, puis une pause.
+    const sweep = Math.PI / LASER_SPEED;
+    const c = this.clock % (sweep + LASER_REST);
+    this.laserOn = c < sweep;
+    this.laser = Math.PI * 0.05 + (this.laserOn ? c * LASER_SPEED : Math.PI) * 0.9;
+    if (!this.laserOn || this.zapped > 0) return;
+    const b = h.ballPos();
+    const ux = Math.cos(this.laser);
+    const uy = Math.sin(this.laser);
+    const rx = b.x - this.x;
+    const ry = b.y - this.y;
+    const along = rx * ux + ry * uy;
+    const across = Math.abs(rx * -uy + ry * ux);
+    if (along < 40 || along > LASER_LEN || across > b.r + 3) return;
+    // Repoussé de part et d'autre du rayon.
+    const side = rx * -uy + ry * ux > 0 ? 1 : -1;
+    h.pushBall(-uy * side * 900, ux * side * 900 - 200);
+    h.popup('ZAP !', b.x, b.y - 30, '#ff4fd8');
+    h.sfx('zap', 1);
+    h.fx('neon', b.x, b.y, 12);
+    h.shake(3);
+    this.zapped = 0.5;
+  }
+}
+
 export type AnyEntity =
+  | SteamVent
+  | PipeMouth
+  | Piston
+  | Fan
+  | AntiGrav
+  | ForceField
+  | Booster
   | GateButton
   | SideGate
   | KeyPickup

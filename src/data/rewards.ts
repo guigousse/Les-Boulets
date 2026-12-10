@@ -150,6 +150,20 @@ export const SPECIAL_SKINS: (SkinDef & { era?: string; allStars?: boolean })[] =
     look: { fur: '#c8901a', furLight: '#ffe27a', furDark: '#6a4a08', shape: 'round', furStyle: 'soft', eyes: 'round', outfit: 'nemes', accent: '#3a6ad8' },
   },
   {
+    id: 'gold-steam',
+    era: 'steam',
+    name: 'Boulet de cuivre',
+    how: 'Libérez tous les boulets de la Cité Vapeur.',
+    look: { fur: '#b8692e', furLight: '#f0a060', furDark: '#5a2e10', shape: 'wide', furStyle: 'curly', eyes: 'round', outfit: 'tophat', accent: '#2a2a2a' },
+  },
+  {
+    id: 'gold-future',
+    era: 'future',
+    name: 'Boulet holographique',
+    how: 'Libérez tous les boulets de Néo-Orbite.',
+    look: { fur: '#2a5a8a', furLight: '#7ae8ff', furDark: '#10244a', shape: 'tall', furStyle: 'soft', eyes: 'big', outfit: 'visor', accent: '#ff4dd8' },
+  },
+  {
     id: 'star',
     allStars: true,
     name: 'Boulet étoilé',

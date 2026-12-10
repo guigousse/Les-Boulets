@@ -42,6 +42,15 @@ import {
   SideGate,
   KeyPickup,
   Roamer,
+  SteamVent,
+  PipeMouth,
+  Piston,
+  Fan,
+  AntiGrav,
+  ForceField,
+  Booster,
+  ColossusBoss,
+  WardenBoss,
 } from './entities';
 import type { AnyEntity } from './entities';
 import { PuzzleState } from './puzzles';
@@ -381,6 +390,33 @@ export class LevelRuntime {
       case 'crossbow':
         this.entities.push(new Crossbowman(i, el.x, el.y + oy, el.id, el.period ?? 3.5, el.hp ?? 4));
         break;
+      case 'steamVent':
+        this.entities.push(
+          new SteamVent(i, el.x, el.y + oy, el.x + el.w, el.y + el.h + oy, el.dir ?? 'up', el.period ?? 3, el.on ?? 1.1, el.phase ?? 0, el.power ?? 2600),
+        );
+        break;
+      case 'pipe': {
+        const p = new PipeMouth(i, el.x, el.y + oy, el.id, el.out, el.power ?? 1300, el.to ?? null);
+        const via = el.via ?? [];
+        for (let k = 0; k + 1 < via.length; k += 2) p.via.push(via[k]!, via[k + 1]! + oy);
+        this.entities.push(p);
+        break;
+      }
+      case 'piston':
+        this.entities.push(new Piston(i, el.x, el.y + oy, el.angle, el.len ?? 60, el.period ?? 2.6, el.phase ?? 0));
+        break;
+      case 'fan':
+        this.entities.push(new Fan(i, el.x, el.y + oy, el.angles, el.range ?? 220, el.power ?? 2400));
+        break;
+      case 'antigrav':
+        this.entities.push(new AntiGrav(i, el.x, el.y + oy, el.x + el.w, el.y + el.h + oy, el.period ?? 4.5, el.on ?? 2.8, el.phase ?? 0));
+        break;
+      case 'forceField':
+        this.entities.push(new ForceField(i, el.x1, el.y1 + oy, el.x2, el.y2 + oy, el.period ?? 3, el.on ?? 1.8, el.phase ?? 0));
+        break;
+      case 'booster':
+        this.entities.push(new Booster(i, el.x, el.y + oy, el.angle, el.power ?? 1500));
+        break;
       case 'hint':
         this.hints.push({ x: el.x, y: el.y + oy, text: el.text, icon: el.icon, room: i });
         break;
@@ -388,7 +424,13 @@ export class LevelRuntime {
         this.bouletIds.push(el.boss.bouletId);
         if (!freed.has(el.boss.bouletId))
           this.entities.push(
-            el.boss.id === 'dragon' ? new DragonBoss(i, el.x, el.y + oy, el.boss) : new BossEntity(i, el.x, el.y + oy, el.boss),
+            el.boss.id === 'dragon'
+              ? new DragonBoss(i, el.x, el.y + oy, el.boss)
+              : el.boss.id === 'colossus'
+                ? new ColossusBoss(i, el.x, el.y + oy, el.boss)
+                : el.boss.id === 'warden'
+                  ? new WardenBoss(i, el.x, el.y + oy, el.boss)
+                  : new BossEntity(i, el.x, el.y + oy, el.boss),
           );
         else this.puzzles.get(BOSS_DEFEATED)?.forceSolve();
         break;

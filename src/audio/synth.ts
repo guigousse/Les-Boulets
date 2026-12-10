@@ -244,6 +244,47 @@ export class Synth {
       case 'boost':
         this.arp([523, 659, 784, 1046, 1318], 0.05, 'triangle', 0.12, 0.25);
         break;
+      // Cité Vapeur.
+      case 'steam':
+        // Sifflement de soupape.
+        this.noise(0.55, 0.16 + i * 0.18, 5200);
+        this.noise(0.4, 0.1 + i * 0.1, 1800, 0.04);
+        break;
+      case 'pipe':
+        // Aspiration pneumatique : « fwoump ».
+        this.tone(520, 0.22, 'sine', 0.16, 140);
+        this.noise(0.25, 0.2, 900);
+        break;
+      case 'piston':
+        this.tone(90, 0.12, 'square', 0.16, 60);
+        this.noise(0.1, 0.25, 2600);
+        this.tone(1300, 0.06, 'triangle', 0.06, undefined, 0.03);
+        break;
+      case 'fan':
+        this.tone(240, 0.18, 'sawtooth', 0.06, 380);
+        this.noise(0.3, 0.12, 1400);
+        break;
+      // Néo-Orbite.
+      case 'zap':
+        this.tone(1800, 0.09, 'square', 0.06 + i * 0.05, 300);
+        this.noise(0.08, 0.12, 6000);
+        break;
+      case 'dash':
+        this.tone(330, 0.28, 'sawtooth', 0.08, 1320);
+        this.tone(660, 0.22, 'sine', 0.1, 2640, 0.03);
+        break;
+      case 'float':
+        this.tone(440, 0.6, 'sine', 0.08, 660);
+        this.tone(660, 0.5, 'sine', 0.05, 990, 0.08);
+        break;
+      case 'node':
+        this.tone(880 * (0.8 + i * 0.6), 0.14, 'square', 0.08);
+        this.tone(1760 * (0.8 + i * 0.6), 0.12, 'sine', 0.06, undefined, 0.04);
+        break;
+      case 'error':
+        this.tone(220, 0.16, 'square', 0.1);
+        this.tone(165, 0.24, 'square', 0.1, undefined, 0.12);
+        break;
     }
   }
 

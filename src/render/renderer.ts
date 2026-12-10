@@ -44,6 +44,13 @@ import {
   Roamer,
   Crossbowman,
   DragonBoss,
+  SteamVent,
+  PipeMouth,
+  Piston,
+  Fan,
+  AntiGrav,
+  ForceField,
+  Booster,
   Enemy,
   SWORD_REACH,
   SWORD_WINDUP,
@@ -67,6 +74,8 @@ import type { Mood } from './boulet';
 import { Camera } from './camera';
 import { castleTile, desertTile, isEgyptLevel, isMedievalLevel, jungleTile, leaf, paintRoom, rng } from './decor';
 import { Particles } from './particles';
+import * as M from './modern';
+import type { ModernEra } from './modern';
 
 const TAU = Math.PI * 2;
 
@@ -85,6 +94,8 @@ export class WorldRenderer {
   /** Niveau de l'ère égyptienne : décor et éléments au style des pharaons. */
   private egypt = false;
   private castle = false;
+  /** Cité Vapeur ou Néo-Orbite (ères 4 et 5). */
+  private era: ModernEra | null = null;
 
   constructor(private theme: Theme) {}
 
@@ -142,6 +153,7 @@ export class WorldRenderer {
     const cam = this.camera;
     this.egypt = isEgyptLevel(rt);
     this.castle = isMedievalLevel(rt);
+    this.era = M.modernEra(rt.def.id);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0a0806';
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -180,6 +192,7 @@ export class WorldRenderer {
     this.drawCheckpoints(ctx, session, visible);
 
     const onScreen = rt.entities.filter((e) => e.y > top - 80 && e.y < bottom + 80);
+    if (this.era) this.drawTubes(ctx, rt, top, bottom);
     for (const e of onScreen) this.drawPlinth(ctx, e, session);
     for (const e of onScreen) this.drawEntity(ctx, e, session, this.pal(rt, rt.rooms[e.room]!));
     this.drawPuzzleTimers(ctx, rt);
@@ -210,11 +223,13 @@ export class WorldRenderer {
 
   private drawJungle(ctx: CanvasRenderingContext2D, room: RuntimeRoom, pal: Palette): void {
     const cam = this.camera;
-    const key = `${this.castle ? 'castle' : this.egypt ? 'desert' : 'jungle'}${pal.jungle}`;
+    const key = `${this.era ?? (this.castle ? 'castle' : this.egypt ? 'desert' : 'jungle')}${pal.jungle}`;
     let tile = this.jungleCache.get(key);
     if (!tile) {
       const seed = pal.jungle.length * 97 + pal.jungleLeaf.charCodeAt(3);
-      tile = this.castle
+      tile = this.era
+        ? M.modernTile(this.era, pal, this.bgScale, rng(seed))
+        : this.castle
         ? castleTile(pal, this.bgScale, seed)
         : this.egypt
           ? desertTile(pal, this.bgScale, seed)
@@ -251,7 +266,8 @@ export class WorldRenderer {
     for (const x of [20, 380]) this.flame(ctx, x, r.originY + 284, 1, pal);
   }
 
-  private flame(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, _pal: Palette): void {
+  private flame(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, pal: Palette): void {
+    if (this.era === 'future') return this.neonLamp(ctx, x, y, size, pal);
     const t = this.time * 12 + x;
     const f = 1 + Math.sin(t) * 0.12 + Math.sin(t * 2.3) * 0.08;
     ctx.save();
@@ -271,6 +287,20 @@ export class WorldRenderer {
     ctx.fillStyle = '#ffe07a';
     ctx.beginPath();
     ctx.ellipse(x, y - 1 * size, 3 * size, 6 * size * f, 0, 0, TAU);
+    ctx.fill();
+  }
+
+  /** Néo-Orbite : lampe à plasma à la place des flammes. */
+  private neonLamp(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, pal: Palette): void {
+    const f = 1 + Math.sin(this.time * 4 + x) * 0.1;
+    this.glow(ctx, x, y, 60 * size * f, 'rgba(95,232,255,0.3)');
+    ctx.fillStyle = pal.turquoise;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 4 * size, 4 * size, 9 * size, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#e8ffff';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 4 * size, 2 * size, 5 * size * f, 0, 0, TAU);
     ctx.fill();
   }
 
@@ -475,7 +505,32 @@ export class WorldRenderer {
     void s;
   }
 
+  /** Tubes pneumatiques (sous les éléments), d'une bouche d'entrée à sa jumelle. */
+  private drawTubes(ctx: CanvasRenderingContext2D, rt: LevelRuntime, top: number, bottom: number): void {
+    for (const e of rt.entities) {
+      if (!(e instanceof PipeMouth) || !e.to) continue;
+      // La bouche jumelle (même identifiant possible d'une section à l'autre : la plus proche).
+      let to: PipeMouth | null = null;
+      for (const o of rt.entities)
+        if (o instanceof PipeMouth && o.id === e.to && (!to || Math.abs(o.y - e.y) < Math.abs(to.y - e.y))) to = o;
+      if (!to || Math.max(e.y, to.y) < top - 40 || Math.min(e.y, to.y) > bottom + 40) continue;
+      M.drawPipeTube(ctx, e, to, this.era ?? 'steam');
+    }
+  }
+
   private drawEntity(ctx: CanvasRenderingContext2D, e: AnyEntity, s: GameSession, pal: Palette): void {
+    const t = this.time;
+    if (e instanceof SteamVent) return M.drawSteamVent(ctx, e, t);
+    if (e instanceof PipeMouth) return M.drawPipeMouth(ctx, e, t, this.era ?? 'steam');
+    if (e instanceof Piston) return M.drawPiston(ctx, e, t);
+    if (e instanceof Fan) return M.drawFan(ctx, e, t);
+    if (e instanceof AntiGrav) return M.drawAntiGrav(ctx, e, t);
+    if (e instanceof ForceField) return M.drawForceField(ctx, e, t);
+    if (e instanceof Booster) return M.drawBooster(ctx, e, t);
+    if (this.era === 'future' && e instanceof Guard) return this.drawEnemy(ctx, e, () => M.drawDrone(ctx, e, t));
+    if (this.era === 'future' && e instanceof Crossbowman) return this.drawEnemy(ctx, e, () => M.drawTurret(ctx, e, t));
+    if (e instanceof Target && e.variant === 'gauge') return M.drawGauge(ctx, e, t);
+    if (e instanceof Target && e.variant === 'node') return this.drawNodeTarget(ctx, e, s);
     if (e instanceof Bumper) return this.drawBumper(ctx, e, pal);
     if (e instanceof Sling) return this.drawSling(ctx, e, pal);
     if (e instanceof ExitGate) return this.drawGate(ctx, e, pal);
@@ -835,7 +890,21 @@ export class WorldRenderer {
   }
 
   /** Bumper : tête de pierre sculptée aux yeux-lunettes (esprit de la pluie). */
+  /** Nœud du futur : numéroté s'il appartient à une séquence. */
+  private drawNodeTarget(ctx: CanvasRenderingContext2D, t: Target, s: GameSession): void {
+    let order = -1;
+    let next = false;
+    for (const p of s.runtime.puzzles.values()) {
+      if (p.def.kind !== 'sequence' || !p.owns(t.id)) continue;
+      order = p.order(t.id) - 1;
+      next = p.next === t.id;
+    }
+    M.drawNode(ctx, t, this.time, order, next);
+  }
+
   private drawBumper(ctx: CanvasRenderingContext2D, b: Bumper, pal: Palette): void {
+    if (this.era === 'steam') return M.drawGearBumper(ctx, b, this.time);
+    if (this.era === 'future') return M.drawNeonBumper(ctx, b, this.time);
     if (this.egypt) return this.drawBumperEgypt(ctx, b, pal);
     if (this.castle) return this.drawBumperCastle(ctx, b, pal);
     const f = b.flash > 0 ? b.flash / 0.18 : 0;
@@ -1279,6 +1348,7 @@ export class WorldRenderer {
   private drawTotem(ctx: CanvasRenderingContext2D, t: Totem, pal: Palette): void {
     if (this.egypt) return this.drawCanopic(ctx, t, pal);
     if (this.castle) return this.drawBrazier(ctx, t, pal);
+    if (this.era) return M.drawBoilerTotem(ctx, t, this.time, this.era === 'future');
     const wob = Math.sin(t.t * 3 + t.x) * 0.07;
     ctx.save();
     ctx.translate(t.x, t.y);
@@ -1518,7 +1588,8 @@ export class WorldRenderer {
       });
     }
     const bars = Math.max(2, Math.round(7 * (c.hp / c.maxHp)));
-    ctx.strokeStyle = this.castle ? '#6a707a' : this.egypt ? '#b8874a' : '#2f6a22';
+    ctx.strokeStyle =
+      this.era === 'steam' ? '#5a5a62' : this.era === 'future' ? '#5fe8ff' : this.castle ? '#6a707a' : this.egypt ? '#b8874a' : '#2f6a22';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
     for (let i = 0; i < bars; i++) {
@@ -1529,7 +1600,7 @@ export class WorldRenderer {
       ctx.quadraticCurveTo(x + Math.sin(this.time * 2 + i) * 3, c.y, x, c.y + 22);
       ctx.stroke();
     }
-    ctx.strokeStyle = this.egypt || this.castle ? pal.gold : '#6b4a24';
+    ctx.strokeStyle = this.era === 'future' ? '#ff4dd8' : this.egypt || this.castle || this.era ? pal.gold : '#6b4a24';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(c.x + shake, c.y, 24, 0, TAU);
@@ -1698,6 +1769,12 @@ export class WorldRenderer {
   private drawBoss(ctx: CanvasRenderingContext2D, b: BossEntity, s: GameSession): void {
     if (b.def.id === 'sphinx') return this.drawSphinx(ctx, b, s);
     if (b.def.id === 'dragon') return this.drawDragon(ctx, b, s);
+    if (b.def.id === 'colossus' || b.def.id === 'warden') {
+      const open = s.runtime.isSolved(b.def.vulnerableWhen);
+      if (b.def.id === 'colossus') M.drawColossus(ctx, b, this.time, open);
+      else M.drawWarden(ctx, b, this.time, open);
+      return this.drawBossBar(ctx, b, s, open);
+    }
     const open = s.runtime.isSolved(b.def.vulnerableWhen);
     const hurt = b.hurt > 0;
     ctx.save();
@@ -1774,7 +1851,7 @@ export class WorldRenderer {
     ctx.fillRect(b.x - w / 2 + 2, b.y - 80, (w - 4) * (b.hp / b.def.hp), 6);
     const p = s.runtime.puzzles.get(b.def.vulnerableWhen);
     if (open && p) {
-      const total = p.def.kind === 'timed' ? (p.def.rearmAfter ?? 1) : 1;
+      const total = p.def.kind !== 'all' ? (p.def.rearmAfter ?? 1) : 1;
       ctx.fillStyle = '#ffd45c';
       ctx.fillRect(b.x - w / 2 + 2, b.y - 70, (w - 4) * (p.rearmRemaining / total), 3);
     }
@@ -3305,7 +3382,13 @@ export class WorldRenderer {
     ctx.fill();
     ctx.restore();
     const g = ctx.createLinearGradient(f.px - nx * 12, f.py - ny * 12, f.px + nx * 12, f.py + ny * 12);
-    if (this.egypt) {
+    if (this.era === 'steam') {
+      g.addColorStop(0, f.pressed ? '#ffd8a0' : '#c88a4a');
+      g.addColorStop(1, '#4a2a10');
+    } else if (this.era === 'future') {
+      g.addColorStop(0, f.pressed ? '#e0f8ff' : '#9aa8c0');
+      g.addColorStop(1, '#1a2030');
+    } else if (this.egypt) {
       // Lapis-lazuli cerclé d'or.
       g.addColorStop(0, f.pressed ? '#9ec4ff' : '#4a78d8');
       g.addColorStop(1, '#14246a');

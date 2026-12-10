@@ -26,6 +26,22 @@ export const KNIGHTS: KnightDef[] = [
     color: '#c46ae0',
     fromBoss: 'medieval-5',
   },
+  {
+    id: 'vapeur',
+    name: 'Chevalier Vapeur',
+    power: 'steam',
+    description: 'Sa chaudière recharge la secousse deux fois plus vite, et elle propulse le boulet bien plus haut.',
+    color: '#e8a24a',
+    fromBoss: 'steam-5',
+  },
+  {
+    id: 'nova',
+    name: 'Chevalier Nova',
+    power: 'nova',
+    description: 'Le combo démarre à ×2 et ne retombe jamais en dessous.',
+    color: '#3ef0c8',
+    fromBoss: 'future-5',
+  },
 ];
 
 export function knightById(id: string | null | undefined): KnightDef | undefined {

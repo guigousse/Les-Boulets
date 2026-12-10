@@ -52,6 +52,8 @@ export class RunState {
   coinIds = new Set<string>();
   /** Secondes de combo en plus (talent Combo tenace). */
   comboBonus = 0;
+  /** Combo plancher (Chevalier Nova : le multiplicateur ne retombe jamais sous ×2). */
+  comboFloor = 0;
 
   get multiplier(): number {
     return Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.combo / COMBO_PER_LEVEL));
@@ -75,8 +77,8 @@ export class RunState {
     this.comboTimer -= dt;
     if (this.comboTimer <= 0) {
       this.comboTimer = 0;
-      const had = this.combo > 0;
-      this.combo = 0;
+      const had = this.combo > this.comboFloor;
+      this.combo = this.comboFloor;
       return had;
     }
     return false;
@@ -85,14 +87,14 @@ export class RunState {
   /** Un Brouilleur chargé touche le boulet : le multiplicateur retombe d'un cran au moins. */
   jam(): void {
     const level = this.multiplier;
-    this.combo = Math.max(0, (level - 2) * COMBO_PER_LEVEL);
+    this.combo = Math.max(this.comboFloor, (level - 2) * COMBO_PER_LEVEL);
     this.comboTimer = Math.min(this.comboTimer, 1.2);
   }
 
   /** Boulet perdu : renvoie `true` s'il n'en reste plus aucun. */
   drain(): boolean {
     this.drains++;
-    this.combo = 0;
+    this.combo = this.comboFloor;
     this.comboTimer = 0;
     this.balls = Math.max(0, this.balls - 1);
     return this.balls <= 0;
@@ -114,7 +116,7 @@ export class RunState {
   restore(s: RunSnapshot, penalty = CHECKPOINT_PENALTY): void {
     this.score = Math.round(s.score * (1 - penalty));
     this.freed = new Set(s.freed);
-    this.combo = 0;
+    this.combo = this.comboFloor;
     this.comboTimer = 0;
     this.balls = START_BALLS;
     // Le chrono continue : le temps perdu compte. Les pièces ramassées restent acquises.

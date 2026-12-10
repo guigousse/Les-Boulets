@@ -9,6 +9,7 @@ import type { HintIcon } from '../data/types';
 import type { LevelRuntime, RuntimeRoom } from '../game/level-runtime';
 import { FONT } from './ambience';
 import type { Palette } from './ambience';
+import { band, medallion, modernEra, modernHintIcon, tileDetail, wallOrnaments } from './modern';
 
 const TAU = Math.PI * 2;
 
@@ -45,6 +46,7 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   const rand = rng(room.index * 7919 + rt.def.id.length * 31 + 17);
   const egypt = isEgyptLevel(rt);
   const castle = isMedievalLevel(rt);
+  const era = modernEra(rt.def.id);
 
   // 1. Jointoiement puis dalles biseautées.
   g.fillStyle = pal.grout;
@@ -88,7 +90,8 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
       g.lineTo(pts[3]![0], pts[3]![1]);
       g.stroke();
       if (rand() < 0.18) crack(g, x + w * rand(), y + rowH * rand(), rand);
-      if (castle) {
+      if (era) tileDetail(g, era, x, y, w, rowH, rand);
+      else if (castle) {
         if (rand() < 0.1) moss(g, x + (rand() < 0.5 ? 2 : w - 2), y + rowH - 2, pal, rand);
       } else if (egypt) {
         if (rand() < 0.3) hieroglyph(g, x + w / 2, y + rowH / 2, Math.floor(rand() * 6), pal);
@@ -98,7 +101,10 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   }
 
   // 2. Médaillon en mosaïque.
-  if (castle) {
+  if (era) {
+    medallion(g, era, 200, 290, pal, room.index % 2 === 1);
+    band(g, era, 40, CEILING_Y + 6, 320, 16, pal);
+  } else if (castle) {
     if (room.index % 2 === 0) heraldicShield(g, 200, 290, pal, room.index);
     else roseWindow(g, 200, 290, pal);
     crenelBand(g, 40, CEILING_Y + 6, 320, 16, pal);
@@ -146,7 +152,8 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   }
 
   // 5b. Lierres et racines.
-  if (castle) {
+  if (era) wallOrnaments(g, era, pal, rand);
+  else if (castle) {
     // Bannières aux murs et torches.
     for (const x of [38, 362]) banner(g, x, CEILING_Y + 30 + rand() * 40, pal, rand);
     for (const x of [34, 366]) torch(g, x, 300 + rand() * 120, pal);
@@ -573,6 +580,10 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
   g.lineCap = 'round';
   g.lineJoin = 'round';
   g.beginPath();
+  if (modernHintIcon(g, icon)) {
+    g.restore();
+    return;
+  }
   switch (icon) {
     case 'up':
     case 'climb':

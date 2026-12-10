@@ -339,6 +339,196 @@ const C: Record<string, Record<string, BouletCharacter>> = {
       look: { ...fur(0), shape: 'wide', furStyle: 'soft', eyes: 'round', outfit: 'knight', accent: '#c46ae0' },
     },
   },
+  'steam-1': {
+    b1: {
+      name: 'Chef de Gare Boulon',
+      bio: 'Siffle chaque départ… même quand aucun train ne part.',
+      look: { ...fur(0), shape: 'tall', furStyle: 'soft', eyes: 'round', outfit: 'tophat', accent: '#3a2a1a' },
+    },
+    b2: {
+      name: 'Escarbille',
+      bio: 'Tombée d’une locomotive, elle sent encore le charbon.',
+      look: { ...fur(3), shape: 'small', furStyle: 'spiky', eyes: 'big', outfit: 'goggles', accent: '#b87333' },
+    },
+    b3: {
+      name: 'Monsieur Horaire',
+      bio: 'Ponctuel à la seconde près, il est en retard depuis trois jours.',
+      look: { ...fur(4), shape: 'round', furStyle: 'curly', eyes: 'sleepy', outfit: 'tophat', accent: '#6a2a3a' },
+    },
+    b4: {
+      name: 'Vapeurette',
+      bio: 'Elle s’amuse à faire des ronds de fumée avec les jets du quai.',
+      look: { ...fur(5), shape: 'wide', furStyle: 'shaggy', eyes: 'tiny', outfit: 'goggles', accent: '#4a6a5a' },
+    },
+  },
+  'steam-2': {
+    b1: {
+      name: 'Plombier Rivet',
+      bio: 'A posé tous les tuyaux de la ville, et s’y est perdu.',
+      look: { ...fur(1), shape: 'wide', furStyle: 'curly', eyes: 'round', outfit: 'goggles', accent: '#6a6a6a' },
+    },
+    b2: {
+      name: 'Madame Siphon',
+      bio: 'Elle entend chaque glouglou des canalisations.',
+      look: { ...fur(2), shape: 'tall', furStyle: 'soft', eyes: 'big', outfit: 'tophat', accent: '#7a3a6a' },
+    },
+    b3: {
+      name: 'Clapet',
+      bio: 'Ouvre et ferme sa bouche comme une soupape.',
+      look: { ...fur(4), shape: 'small', furStyle: 'shaggy', eyes: 'round', outfit: 'goggles', accent: '#c08a2a' },
+    },
+    b4: {
+      name: 'Baron Manomètre',
+      bio: 'Mesure la pression de tout le monde, sauf la sienne.',
+      look: { ...fur(0), shape: 'round', furStyle: 'spiky', eyes: 'sleepy', outfit: 'tophat', accent: '#2a3a5a' },
+    },
+  },
+  'steam-3': {
+    b1: {
+      name: 'Ressort',
+      bio: 'Ne tient pas en place : boing, boing, boing.',
+      look: { ...fur(3), shape: 'tall', furStyle: 'curly', eyes: 'big', outfit: 'goggles', accent: '#8a5a2a' },
+    },
+    b2: {
+      name: 'Contremaîtresse Bielle',
+      bio: 'Elle compte les coups de piston à voix haute.',
+      look: { ...fur(5), shape: 'round', furStyle: 'soft', eyes: 'tiny', outfit: 'tophat', accent: '#5a2a2a' },
+    },
+    b3: {
+      name: 'Petit Écrou',
+      bio: 'Si petit qu’il a roulé sous la chaîne de montage.',
+      look: { ...fur(2), shape: 'small', furStyle: 'spiky', eyes: 'sleepy', outfit: 'goggles', accent: '#3a5a7a' },
+    },
+    b4: {
+      name: 'Graisseur Gaston',
+      bio: 'Ses moustaches luisent d’huile de machine.',
+      look: { ...fur(1), shape: 'wide', furStyle: 'shaggy', eyes: 'round', outfit: 'tophat', accent: '#2a4a2a' },
+    },
+  },
+  'steam-4': {
+    b1: {
+      name: 'Capitaine Nuage',
+      bio: 'Commande le dirigeable… depuis le hamac.',
+      look: { ...fur(4), shape: 'wide', furStyle: 'soft', eyes: 'big', outfit: 'tophat', accent: '#1a2a4a' },
+    },
+    b2: {
+      name: 'Hélice',
+      bio: 'Tourne sur elle-même quand elle est contente.',
+      look: { ...fur(0), shape: 'small', furStyle: 'curly', eyes: 'round', outfit: 'goggles', accent: '#c04a2a' },
+    },
+    b3: {
+      name: 'Lady Montgolfière',
+      bio: 'Toujours la tête dans les nuages, et fière de l’être.',
+      look: { ...fur(3), shape: 'tall', furStyle: 'shaggy', eyes: 'sleepy', outfit: 'tophat', accent: '#a07ad0' },
+    },
+    b4: {
+      name: 'Mousse Barnabé',
+      bio: 'Le plus jeune de l’équipage a le mal de l’air.',
+      look: { ...fur(5), shape: 'round', furStyle: 'spiky', eyes: 'tiny', outfit: 'goggles', accent: '#2a8a8a' },
+    },
+  },
+  'steam-5': {
+    kb4: {
+      name: 'Chevalier Vapeur',
+      bio: 'Enchaîné au Colosse à Vapeur, il souffle plus fort que la chaudière.',
+      look: { ...fur(2), shape: 'wide', furStyle: 'spiky', eyes: 'big', outfit: 'knight', accent: '#e8a24a' },
+    },
+  },
+  'future-1': {
+    b1: {
+      name: 'Orbi',
+      bio: 'Né en apesanteur, il ne sait toujours pas ce qu’est « en bas ».',
+      look: { ...fur(5), shape: 'round', furStyle: 'soft', eyes: 'big', outfit: 'visor', accent: '#5fe8ff' },
+    },
+    b2: {
+      name: 'Commandante Zénith',
+      bio: 'Elle salue chaque satellite qui passe devant le hublot.',
+      look: { ...fur(1), shape: 'tall', furStyle: 'spiky', eyes: 'tiny', outfit: 'antenna', accent: '#ff4dd8' },
+    },
+    b3: {
+      name: 'Quark',
+      bio: 'Toujours en deux endroits à la fois, jamais à l’heure.',
+      look: { ...fur(3), shape: 'small', furStyle: 'curly', eyes: 'round', outfit: 'antenna', accent: '#a0ff5a' },
+    },
+    b4: {
+      name: 'Lunette',
+      bio: 'Elle collectionne les poussières d’étoiles.',
+      look: { ...fur(4), shape: 'wide', furStyle: 'shaggy', eyes: 'big', outfit: 'visor', accent: '#ffb84d' },
+    },
+  },
+  'future-2': {
+    b1: {
+      name: 'Docteur Chlorophylle',
+      bio: 'Fait pousser des tomates sur la Lune.',
+      look: { ...fur(2), shape: 'tall', furStyle: 'curly', eyes: 'sleepy', outfit: 'visor', accent: '#6aff9a' },
+    },
+    b2: {
+      name: 'Pousse',
+      bio: 'Plantée là par erreur, elle a pris racine.',
+      look: { ...fur(0), shape: 'small', furStyle: 'soft', eyes: 'tiny', outfit: 'antenna', accent: '#7affd8' },
+    },
+    b3: {
+      name: 'Arrosoir-3000',
+      bio: 'Robot jardinier adopté par les boulets, ou l’inverse.',
+      look: { ...fur(5), shape: 'wide', furStyle: 'spiky', eyes: 'big', outfit: 'antenna', accent: '#3a8aff' },
+    },
+    b4: {
+      name: 'Fleur de Plasma',
+      bio: 'Elle brille dans le noir, surtout quand elle rit.',
+      look: { ...fur(3), shape: 'round', furStyle: 'shaggy', eyes: 'round', outfit: 'visor', accent: '#ff5a8a' },
+    },
+  },
+  'future-3': {
+    b1: {
+      name: 'Professeur Qubit',
+      bio: 'Il est à la fois sûr et pas sûr de tout.',
+      look: { ...fur(4), shape: 'tall', furStyle: 'soft', eyes: 'tiny', outfit: 'antenna', accent: '#c07aff' },
+    },
+    b2: {
+      name: 'Photon',
+      bio: 'Va si vite qu’on ne le voit qu’après son passage.',
+      look: { ...fur(1), shape: 'small', furStyle: 'spiky', eyes: 'round', outfit: 'visor', accent: '#fff05a' },
+    },
+    b3: {
+      name: 'Intrication',
+      bio: 'Partout où elle va, son jumeau la suit.',
+      look: { ...fur(2), shape: 'round', furStyle: 'curly', eyes: 'big', outfit: 'antenna', accent: '#4dfff0' },
+    },
+    b4: {
+      name: 'Monsieur Paradoxe',
+      bio: 'Il est arrivé avant d’être parti.',
+      look: { ...fur(0), shape: 'wide', furStyle: 'shaggy', eyes: 'sleepy', outfit: 'visor', accent: '#ff7a3a' },
+    },
+  },
+  'future-4': {
+    b1: {
+      name: 'Néonne',
+      bio: 'Son pelage change de couleur avec les enseignes.',
+      look: { ...fur(3), shape: 'tall', furStyle: 'shaggy', eyes: 'big', outfit: 'visor', accent: '#ff3ab0' },
+    },
+    b2: {
+      name: 'Pixel',
+      bio: 'Se déplace par petits sauts carrés.',
+      look: { ...fur(5), shape: 'small', furStyle: 'spiky', eyes: 'tiny', outfit: 'antenna', accent: '#3aff7a' },
+    },
+    b3: {
+      name: 'Hacker Bzz',
+      bio: 'A piraté les drones… qui l’ont enfermé.',
+      look: { ...fur(2), shape: 'wide', furStyle: 'soft', eyes: 'round', outfit: 'visor', accent: '#3ad0ff' },
+    },
+    b4: {
+      name: 'Madame Hologramme',
+      bio: 'On n’est jamais sûr qu’elle soit vraiment là.',
+      look: { ...fur(1), shape: 'round', furStyle: 'curly', eyes: 'sleepy', outfit: 'antenna', accent: '#d0ff3a' },
+    },
+  },
+  'future-5': {
+    kb5: {
+      name: 'Chevalier Nova',
+      bio: 'Prisonnier de l’Intelligence Geôlière, il porte en lui la lumière d’une étoile.',
+      look: { ...fur(4), shape: 'tall', furStyle: 'soft', eyes: 'round', outfit: 'knight', accent: '#3ef0c8' },
+    },
+  },
 };
 
 const NAMES: Record<WorldTheme, string[]> = {

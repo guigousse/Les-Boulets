@@ -18,6 +18,16 @@ import { medieval2 } from './medieval/level2';
 import { medieval3 } from './medieval/level3';
 import { medieval4 } from './medieval/level4';
 import { medieval5Boss } from './medieval/level5-boss';
+import { steam1 } from './steam/level1';
+import { steam2 } from './steam/level2';
+import { steam3 } from './steam/level3';
+import { steam4 } from './steam/level4';
+import { steam5Boss } from './steam/level5-boss';
+import { future1 } from './future/level1';
+import { future2 } from './future/level2';
+import { future3 } from './future/level3';
+import { future4 } from './future/level4';
+import { future5Boss } from './future/level5-boss';
 import { levelBouletIds } from './boulets';
 import { withCoins } from './coin-layout';
 import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
@@ -110,7 +120,13 @@ export const WORLDS: WorldDef[] = [
     name: 'Cité Vapeur',
     era: 'Âge des Rouages',
     theme: { stone: '#6b5a4a', stoneDark: '#2e241c', accent: '#d68a2e', glow: '#ffc16b', vine: '#5a6a5a', sky: '#201814' },
-    levels: stub('steam', ['La Gare Fumante', 'Les Tuyauteries', 'L’Usine à Ressorts', 'Le Dirigeable', 'Le Colosse à Vapeur']),
+    levels: stub('steam', ['La Gare Fumante', 'Les Tuyauteries', 'L’Usine à Ressorts', 'Le Dirigeable', 'Le Colosse à Vapeur'], {
+      1: { load: withCoins(steam1), scoreGoal: 80000, introduces: 'Jets de vapeur' },
+      2: { load: withCoins(steam2), scoreGoal: 80000, introduces: 'Tubes pneumatiques' },
+      3: { load: withCoins(steam3), scoreGoal: 50000, introduces: 'Pistons' },
+      4: { load: withCoins(steam4), scoreGoal: 70000, introduces: 'Souffleries orientables' },
+      5: { load: withCoins(steam5Boss), scoreGoal: 210000, introduces: 'Quatrième boss' },
+    }),
   },
   {
     id: 'future',
@@ -118,7 +134,13 @@ export const WORLDS: WorldDef[] = [
     name: 'Néo-Orbite',
     era: 'Âge des Étoiles',
     theme: { stone: '#2c3550', stoneDark: '#121726', accent: '#3ef0c8', glow: '#a6fff0', vine: '#6a4cff', sky: '#070a14' },
-    levels: stub('future', ['Le Quai Orbital', 'Les Serres Lunaires', 'Le Cœur Quantique', 'La Ville Néon', 'L’Intelligence Geôlière']),
+    levels: stub('future', ['Le Quai Orbital', 'Les Serres Lunaires', 'Le Cœur Quantique', 'La Ville Néon', 'L’Intelligence Geôlière'], {
+      1: { load: withCoins(future1), scoreGoal: 60000, introduces: 'Bulles d’apesanteur' },
+      2: { load: withCoins(future2), scoreGoal: 100000, introduces: 'Champs de force' },
+      3: { load: withCoins(future3), scoreGoal: 100000, introduces: 'Séquences et téléporteurs' },
+      4: { load: withCoins(future4), scoreGoal: 200000, introduces: 'Anneaux d’accélération, drones et tourelles' },
+      5: { load: withCoins(future5Boss), scoreGoal: 180000, introduces: 'Le boss final' },
+    }),
   },
 ];
 

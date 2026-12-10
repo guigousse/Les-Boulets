@@ -96,6 +96,30 @@ Décor du désert : dalles de grès gravées de hiéroglyphes, disque solaire ai
 
 Décor du château : pierre de taille, blasons à chevron et rosaces de vitrail, frise de créneaux, bannières à fleur de lys et torches, tours et remparts en parallaxe ; bumpers-rondaches, braseros, cages de fer. Ambiances : remparts, forge, lice, donjon, antre du dragon. Les 17 boulets médiévaux ont un nom et une histoire (Perceboule, Dame Ysolde, Maître Enclume, Frère Héraut, Prince Cachot…).
 
+**Monde 4 — Cité Vapeur** (débloqué par le Dragon vaincu et 9 boulets médiévaux secourus). Une ère de machines : tout souffle, aspire, frappe et tourne **en cycle**, et chaque machine **prévient** avant d'agir (elle fume, siffle ou rougeoie). Les cibles sont des **manomètres** dont l'aiguille file en zone rouge. 4 sections, 3 checkpoints, 4 boulets par niveau ; 17 boulets dans l'ère.
+
+| Niveau | Mécanique introduite | Progression |
+|---|---|---|
+| 1. La Gare Fumante | **jets de vapeur** : une grille au sol fume, siffle 0,6 s, puis souffle un panache qui porte le boulet vers le haut (ou de côté) | Le Quai n° 1 → La Salle des Pas Perdus → Le Château d'Eau (2 salles) → Le Hall des Locomotives |
+| 2. Les Tuyauteries | **tubes pneumatiques** : une bouche de cuivre aspire le boulet, qui file dans le tube et ressort par la bouche jumelle, dans l'axe de son bec ; chaque tube a sa sortie (niches hautes, salle du dessus) | La Salle des Tubes → Le Collecteur → La Colonne Montante (2 salles, un tube qui traverse le plafond) → La Station de Pompage |
+| 3. L'Usine à Ressorts | **pistons** : ils jaillissent des murs à intervalles réguliers ; un boulet cueilli par la tête qui sort part très vite dans l'axe du piston ; flaques d'**huile** (les sables mouvants) | L'Atelier → La Chaîne de Montage → Les Ressorts (2 salles) → La Presse Géante |
+| 4. Le Dirigeable | **souffleries orientables** : l'hélice souffle un courant d'air devant elle, et chaque coup la fait pivoter vers l'orientation suivante (pointillés) ; courants d'air (les courants d'eau) | Le Pont Supérieur → La Nacelle → Les Haubans (2 salles) → La Salle des Machines |
+| 5. Le Colosse à Vapeur (boss) | ses deux manomètres, frappés en 8 s, font monter la pression et ouvrent la **porte de sa chaudière** ; il crache régulièrement un jet de vapeur vers le bas qui plaque le boulet ; jets latéraux et tornade centrale ; 7 PV | vaincu, il libère le **Chevalier Vapeur** |
+
+Décor : dalles rivetées, grandes horloges et engrenages, conduites de laiton et manomètres aux murs, toits et cheminées fumantes en parallaxe ; bumpers-roues dentées, chaudières-compteurs, flippers de cuivre. Ambiances : gare, tuyauteries, usine, dirigeable, chaufferie. Les 17 boulets ont un nom et une histoire (Chef de Gare Boulon, Madame Siphon, Graisseur Gaston, Capitaine Nuage…).
+
+**Monde 5 — Néo-Orbite** (débloqué par le Colosse vaincu et 9 boulets de la Cité Vapeur secourus). L'ère finale, en apesanteur et en néons ; les cibles sont des **nœuds** hexagonaux. 17 boulets dans l'ère.
+
+| Niveau | Mécanique introduite | Progression |
+|---|---|---|
+| 1. Le Quai Orbital | **bulles d'apesanteur** : allumées, le boulet y flotte lentement vers le haut ; elles clignotent avant de s'éteindre | Le Sas → Les Pontons → La Rampe (2 salles) → La Passerelle d'Embarquement |
+| 2. Les Serres Lunaires | **champs de force** : barrières d'énergie entre deux bornes, solides par intermittence (les bornes jaunissent avant) ; une barrière ne se rallume jamais sur le boulet | La Serre d'Entrée → Le Dôme → Les Allées (2 salles) → Le Jardin de Cristal |
+| 3. Le Cœur Quantique | **séquences** : les nœuds numérotés s'allument **dans l'ordre** (le prochain brille en cyan) ; une erreur éteint toute la séquence (« MAUVAIS ORDRE ! ») ; **téléporteurs** (les miroirs) | La Salle de Calcul → Les Intrications → Le Spin (2 salles) → Le Noyau |
+| 4. La Ville Néon | **anneaux d'accélération** : le boulet qui les traverse file dans leur direction ; **drones** (les soldats) et **tourelles à plasma** (les arbalétriers) | Le Boulevard → Le Carrefour → La Voie Express (2 salles) → La Tour de Contrôle |
+| 5. L'Intelligence Geôlière (boss final) | trois nœuds allumés dans l'ordre coupent son **bouclier** hexagonal 8 s ; son laser balaie l'arène en demi-cercle et repousse le boulet ; anneaux d'accélération ; 7 PV | vaincue, elle libère le **Chevalier Nova** |
+
+Décor : dalles parcourues de circuits, planètes à anneaux et rosaces de circuits, bandeaux de néon, écrans et hublots, gratte-ciel et étoiles en parallaxe, lampes à plasma ; bumpers de chrome à cœur de plasma, pylônes holographiques, flippers d'acier. Ambiances : orbite, serre, quantique, néon, cœur. Les 17 boulets ont un nom et une histoire (Orbi, Docteur Chlorophylle, Professeur Qubit, Madame Hologramme…).
+
 **Boulets uniques** : chaque boulet captif a son nom, sa silhouette (ronde, haute, large, petite), son pelage, son regard et une tenue du thème de son monde : coiffe de plumes, capuche de jaguar, couronne solaire ou poncho pour les Aztèques, et plus tard némès, capuche de ménestrel, haut-de-forme ou visière. Le catalogue vit dans `src/data/boulets.ts`. Les niveaux à venir reçoivent une apparence générée, propre à leur monde. Ceux qui n'ont pas encore été libérés apparaissent **en silhouette** dans le menu, la fiche du niveau, le HUD et l'écran de fin.
 
 **Pièces et jarres** : chaque niveau contient entre 25 et 40 pièces (35 par niveau, 28 pour un boss), en rangées de 5 placées sur des trajectoires réellement parcourues par le boulet (relevées en simulation, `src/data/coin-layout.ts`) : une rangée par salle sur le chemin le plus fréquent, plus une rangée sur un chemin plus rare. Une **jarre** (vase en Égypte, panier chez les Aztèques) par niveau se brise au premier coup et libère 5 pièces (8 chez un boss).
@@ -163,6 +187,8 @@ Toute l'interface (fonds, boutons, fiches, pause, célébration) prend la palett
   - Brise-Roc : dégâts ×3 sur les cages, les parois et les boucliers.
   - Tonnerre : la secousse crée une onde de choc.
   - Aimant : attire le boulet vers les cibles encore éteintes.
+  - Vapeur : la secousse se recharge deux fois plus vite et projette le boulet plus haut.
+  - Nova : le combo démarre à ×2 et ne retombe jamais en dessous.
 
 ## Architecture
 
@@ -180,7 +206,7 @@ src/
 │   └── aztec/         level1.ts, level5-boss.ts
 ├── game/            règles
 │   ├── scoring.ts     RunState : score, combo, multiplicateur, boulets disponibles et libérés, snapshot de checkpoint
-│   ├── puzzles.ts     énigmes « all » et « timed » (avec réarmement pour les boss)
+│   ├── puzzles.ts     énigmes « all », « timed » et « sequence » (avec réarmement pour les boss)
 │   ├── entities.ts    bumpers, cibles, totems, porteurs, brouilleurs, cages, parois, portes, portail, boss
 │   ├── level-runtime.ts  empile les sous-zones et instancie colliders et entités en coordonnées monde
 │   ├── session.ts     boucle à pas fixe (120 Hz), hitstop, sections, checkpoints, vidange, canon de relance, temps à battre, fin de niveau
@@ -189,7 +215,8 @@ src/
 │   ├── camera.ts      caméra par sous-zone, glissement vertical, tremblement
 │   ├── renderer.ts    décor procédural mis en cache par salle, entités, flippers, traînée
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
-│   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or)
+│   ├── modern.ts      Cité Vapeur et Néo-Orbite : machines, boss, habillages et décor des deux dernières ères
+│   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or, vapeur, néon)
 │   ├── fire.ts        cœur de vie, flammes du combo en feu (pourtour de l'écran, boulet)
 │   └── hud.ts         bandeau qui laisse libre le haut-centre (encoche / Dynamic Island) : chrono coloré par médaille à gauche de l'encoche, médaillon du combo à droite ; dessous, vies et pièces à gauche, score centré entre eux et le médaillon, à mi-hauteur, coloré par palier ; boulets du niveau (silhouettes tant qu’ils sont captifs) ; bannières, SECOUSSE / TIRER et flèches de visée
 ├── ui/              écrans DOM : ères, menu d'une ère, fiche (étoiles, compagnon, boosts), pause, plus de boulets, célébration ; eras.ts : identité visuelle de chaque ère

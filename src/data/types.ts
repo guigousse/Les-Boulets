@@ -7,7 +7,7 @@
 
 export type Side = 'left' | 'right';
 
-export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal' | 'lotus' | 'ankh' | 'eye' | 'bell' | 'crest' | 'brazier';
+export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal' | 'lotus' | 'ankh' | 'eye' | 'bell' | 'crest' | 'brazier' | 'gauge' | 'node';
 
 export type FlowDir = 'up' | 'down' | 'left' | 'right';
 
@@ -30,9 +30,21 @@ export type Ambience =
   | 'forge'
   | 'joust'
   | 'dungeon'
-  | 'lair';
+  | 'lair'
+  // Cité Vapeur.
+  | 'station'
+  | 'pipes'
+  | 'factory'
+  | 'airship'
+  | 'boiler'
+  // Néo-Orbite.
+  | 'orbit'
+  | 'greenhouse'
+  | 'quantum'
+  | 'neon'
+  | 'core';
 
-export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass' | 'fire' | 'guard' | 'sword' | 'bow' | 'key';
+export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass' | 'fire' | 'guard' | 'sword' | 'bow' | 'key' | 'steam' | 'pipe' | 'piston' | 'fan' | 'float' | 'laser' | 'sequence' | 'boost';
 
 export type ElementDef =
   | { type: 'bumper'; x: number; y: number; r?: number }
@@ -122,6 +134,40 @@ export type ElementDef =
    * une clé qu'il lâche à sa chute : la ramasser compte comme la cible `key`.
    */
   | { type: 'roamer'; id: string; x: number; y: number; w: number; h: number; hp?: number; speed?: number; gate?: string; key?: string }
+  // ——— Cité Vapeur
+  /**
+   * Jet de vapeur (rectangle) : toutes les `period` secondes, il siffle (on le
+   * voit venir) puis souffle pendant `on` secondes dans la direction `dir`
+   * (vers le haut par défaut) et projette le boulet.
+   */
+  | { type: 'steamVent'; x: number; y: number; w: number; h: number; dir?: FlowDir; period?: number; on?: number; phase?: number; power?: number }
+  /**
+   * Bouche de tube pneumatique. Avec `to`, elle aspire le boulet et l'envoie par
+   * le tube jusqu'à la bouche `to` (passant par les coudes `via`, coordonnées
+   * locales), d'où il ressort dans la direction `out` (degrés) à `power`.
+   * Sans `to`, c'est une simple sortie.
+   */
+  | { type: 'pipe'; id: string; x: number; y: number; out: number; power?: number; to?: string; via?: number[] }
+  /**
+   * Piston : socle en (x, y), il jaillit dans la direction `angle` (degrés) sur
+   * `len` pixels toutes les `period` secondes et projette le boulet.
+   */
+  | { type: 'piston'; x: number; y: number; angle: number; len?: number; period?: number; phase?: number }
+  /**
+   * Soufflerie orientable : elle souffle dans la direction `angles[i]` (degrés)
+   * sur `range` pixels ; chaque coup la fait pivoter vers l'angle suivant.
+   */
+  | { type: 'fan'; x: number; y: number; angles: number[]; range?: number; power?: number }
+  // ——— Néo-Orbite
+  /**
+   * Bulle d'apesanteur (rectangle) : allumée `on` secondes toutes les `period`
+   * secondes, le boulet y flotte lentement vers le haut.
+   */
+  | { type: 'antigrav'; x: number; y: number; w: number; h: number; period?: number; on?: number; phase?: number }
+  /** Champ de force : barrière d'énergie solide `on` secondes toutes les `period` secondes. */
+  | { type: 'forceField'; x1: number; y1: number; x2: number; y2: number; period?: number; on?: number; phase?: number }
+  /** Anneau d'accélération : le boulet qui le traverse file dans la direction `angle` (degrés). */
+  | { type: 'booster'; x: number; y: number; angle: number; power?: number }
   /** Plaque gravée d'indice (tutoriel) : pictogramme + quelques mots. */
   | { type: 'hint'; x: number; y: number; text: string; icon: HintIcon };
 
@@ -129,7 +175,12 @@ export type PuzzleDef =
   /** Allumer toutes les cibles, sans limite de temps. */
   | { id: string; kind: 'all'; targets: string[] }
   /** Allumer toutes les cibles avant la fin du compte à rebours lancé par la première. */
-  | { id: string; kind: 'timed'; targets: string[]; window: number; rearmAfter?: number };
+  | { id: string; kind: 'timed'; targets: string[]; window: number; rearmAfter?: number }
+  /**
+   * Allumer les cibles dans l'ordre de `targets` : une cible frappée hors de
+   * son tour éteint toute la séquence. Avec `rearmAfter`, elle se réarme (boss).
+   */
+  | { id: string; kind: 'sequence'; targets: string[]; rearmAfter?: number };
 
 export interface CeilingExit {
   side: Side;
@@ -216,7 +267,7 @@ export interface WorldDef {
   levels: LevelEntry[];
 }
 
-export type KnightPower = 'breaker' | 'shockwave' | 'magnet';
+export type KnightPower = 'breaker' | 'shockwave' | 'magnet' | 'steam' | 'nova';
 
 export interface KnightDef {
   id: string;

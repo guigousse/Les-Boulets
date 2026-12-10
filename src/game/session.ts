@@ -8,7 +8,7 @@ import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
-import { Cage, Coin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex } from './entities';
+import { Cage, Coin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, PIPE_RADIUS } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -18,7 +18,7 @@ import type { Perks } from '../data/rewards';
 import type { CharacterLook } from '../data/boulets';
 import { BOSS_DEFEATED, LevelRuntime } from './level-runtime';
 import type { Updraft } from './level-runtime';
-import { fireDamage, fireLevel, RunState } from './scoring';
+import { COMBO_PER_LEVEL, fireDamage, fireLevel, RunState } from './scoring';
 import type { HitOptions, RunSnapshot } from './scoring';
 import type { LevelResult } from './progress';
 
@@ -73,6 +73,11 @@ const LOOP_WINDOW = 4;
 const LOOP_SAMPLE = 0.25;
 /** Longueur du bout aval d'un courant horizontal où il lâche le boulet. */
 const CURRENT_RELEASE = 30;
+/** Vitesse du boulet dans un tube pneumatique (px/s). */
+export const PIPE_SPEED = 1300;
+/** Chevalier Vapeur : secousse rechargée deux fois plus vite, et plus haute. */
+const STEAM_NUDGE_FACTOR = 2;
+const STEAM_NUDGE_LIFT = 640;
 
 /** Un rayon de Râ : sa ligne brisée et l'œil qu'il touche éventuellement. */
 export interface Beam {
@@ -174,6 +179,8 @@ export class GameSession {
    * appuie sur ÉJECTER ; il part alors dans la direction de la flèche (`aim`).
    */
   spinning: { v: Vortex; t: number; a0: number; aim: number } | null = null;
+  /** Boulet en route dans un tube pneumatique : ligne brisée (monde), distance parcourue. */
+  piping: { from: PipeMouth; to: PipeMouth; pts: number[]; len: number; d: number } | null = null;
   /** Rayons de Râ du pas courant (pour le rendu). */
   beams: Beam[] = [];
   private inSand = false;
@@ -237,6 +244,7 @@ export class GameSession {
     if (this.perks.guardian) this.guardianLeft = 1;
     if (this.perks.longCombo) this.run.comboBonus = LONG_COMBO_TIME;
     if (this.perks.fanfare) this.shieldTime = FANFARE_SHIELD;
+    if (knightById(opts.knightId ?? null)?.power === 'nova') this.run.comboFloor = this.run.combo = COMBO_PER_LEVEL;
     this.onBoostSpent = opts.onBoostSpent ?? (() => {});
     const kit = new Set(opts.boosts ?? []);
     if (kit.has('shield')) this.shieldCharge = 1;
@@ -365,6 +373,15 @@ export class GameSession {
         b.vx = vx;
         b.vy = vy;
       },
+      accelBall: (ax, ay) => {
+        if (this.ball.frozen) return;
+        this.runtime.world.extraAx += ax;
+        this.runtime.world.extraAy += ay;
+      },
+      gravity: () => this.runtime.world.gravity,
+      near: (room) => room === this.currentRoom,
+      ballVel: () => ({ x: this.ball.vx, y: this.ball.vy }),
+      enterPipe: (p) => this.enterPipe(p),
     };
   }
 
@@ -422,7 +439,14 @@ export class GameSession {
       const y = target?.y ?? 0;
       if (ev === 'lit') {
         this.hooks.score(250, x, y - 22);
-        this.sink.sfx('target', p.lit.size / p.def.targets.length);
+        if (p.def.kind === 'sequence') {
+          this.sink.sfx('node', p.lit.size / p.def.targets.length);
+          this.popup(`${p.lit.size} / ${p.def.targets.length}`, x, y - 44, '#a6fff0');
+        } else this.sink.sfx('target', p.lit.size / p.def.targets.length);
+      } else if (ev === 'broken') {
+        this.sink.sfx('error', 1);
+        this.popup('MAUVAIS ORDRE !', x, y - 30, '#ff4fd8');
+        this.shake = Math.min(14, this.shake + 3);
       } else if (ev === 'solved') {
         this.hooks.score(1000, x, y - 22, { comboGain: 3 });
         this.sink.sfx('puzzle', 1);
@@ -511,7 +535,11 @@ export class GameSession {
     }
 
     // Secousse, ou tir du canon quand il attend (bouton TIRER).
-    this.nudgeCharge = Math.min(1, this.nudgeCharge + (dt / NUDGE_RECHARGE) * (this.perks.quickNudge ? QUICK_NUDGE_FACTOR : 1));
+    this.nudgeCharge = Math.min(
+      1,
+      this.nudgeCharge +
+        (dt / NUDGE_RECHARGE) * (this.perks.quickNudge ? QUICK_NUDGE_FACTOR : 1) * (this.knightPower === 'steam' ? STEAM_NUDGE_FACTOR : 1),
+    );
     const pressed = input.nudge && !this.prevNudge;
     this.prevNudge = input.nudge;
     if (this.cannon) {
@@ -538,6 +566,7 @@ export class GameSession {
       if (this.heat === 0) this.sink.sfx('splash', 0.3);
     }
     if (this.spinning) this.updateVortex(dt);
+    if (this.piping) this.updatePipe(dt);
     this.applyFields(dt);
     for (const e of rt.entities) if (e.alive) e.update(dt, this.hooks);
     this.traceBeams();
@@ -627,6 +656,63 @@ export class GameSession {
     this.sink.sfx('nudge', 0.8);
     this.sink.fx('sand', b.x, b.y, 18);
     return true;
+  }
+
+  // ————————————————————————————————————— Cité Vapeur
+  /** Le tube pneumatique aspire le boulet : il file jusqu'à la bouche jumelle. */
+  private enterPipe(from: PipeMouth): void {
+    const b = this.ball;
+    if (this.piping || b.frozen || from.rest > 0) return;
+    const to = this.runtime.entities.find((e): e is PipeMouth => e instanceof PipeMouth && e.id === from.to);
+    if (!to) return;
+    const pts = [from.x, from.y, ...from.via, to.x, to.y];
+    let len = 0;
+    for (let k = 2; k < pts.length; k += 2) len += Math.hypot(pts[k]! - pts[k - 2]!, pts[k + 1]! - pts[k - 1]!);
+    this.piping = { from, to, pts, len, d: 0 };
+    b.frozen = true;
+    b.x = from.x;
+    b.y = from.y;
+    b.vx = b.vy = 0;
+    from.flash = 0.4;
+    this.sink.sfx('pipe', 1);
+    this.sink.fx('steam', from.x, from.y, 12);
+    this.hooks.score(150, from.x, from.y - 30);
+  }
+
+  private updatePipe(dt: number): void {
+    const p = this.piping!;
+    const b = this.ball;
+    p.d = Math.min(p.len, p.d + PIPE_SPEED * dt);
+    let left = p.d;
+    for (let k = 2; k < p.pts.length; k += 2) {
+      const ax = p.pts[k - 2]!;
+      const ay = p.pts[k - 1]!;
+      const seg = Math.hypot(p.pts[k]! - ax, p.pts[k + 1]! - ay);
+      if (left <= seg || k === p.pts.length - 2) {
+        const t = seg > 0 ? Math.min(1, left / seg) : 1;
+        b.x = ax + (p.pts[k]! - ax) * t;
+        b.y = ay + (p.pts[k + 1]! - ay) * t;
+        break;
+      }
+      left -= seg;
+    }
+    b.spin += dt * 20;
+    this.stuckTimer = 0;
+    if (p.d < p.len) return;
+    // Sortie : le boulet jaillit du bec de la bouche d'arrivée.
+    const to = p.to;
+    this.piping = null;
+    b.frozen = false;
+    b.x = to.x + Math.cos(to.out) * (PIPE_RADIUS + 2);
+    b.y = to.y + Math.sin(to.out) * (PIPE_RADIUS + 2);
+    b.vx = Math.cos(to.out) * to.power;
+    b.vy = Math.sin(to.out) * to.power;
+    to.rest = 0.6;
+    p.from.rest = 0.6;
+    to.flash = 0.4;
+    this.shake = Math.min(14, this.shake + 3);
+    this.sink.sfx('nudge', 0.7);
+    this.sink.fx('steam', b.x, b.y, 14);
   }
 
   /** Trace les rayons de Râ : ils rebondissent sur les scarabées et allument les yeux solaires. */
@@ -904,8 +990,9 @@ export class GameSession {
     const b = this.ball;
     if (this.nudgeCharge < 1 || b.frozen || this.status !== 'playing') return false;
     this.nudgeCharge = 0;
-    b.vy -= 420;
+    b.vy -= this.knightPower === 'steam' ? STEAM_NUDGE_LIFT : 420;
     b.vx += (b.x < ROOM_W / 2 ? 1 : -1) * 140;
+    if (this.knightPower === 'steam') this.sink.fx('steam', b.x, b.y + 10, 12);
     this.shake = Math.min(14, this.shake + 6);
     this.sink.sfx('nudge', 1);
     if (this.knightPower === 'shockwave') {
@@ -1034,7 +1121,7 @@ export class GameSession {
   private checkLoop(dt: number): void {
     const b = this.ball;
     const room = this.runtime.rooms[this.currentRoom]!;
-    if (b.frozen || this.spinning || b.y - room.originY > 520) {
+    if (b.frozen || this.spinning || this.piping || b.y - room.originY > 520) {
       this.loopTrail = [];
       this.loopClock = 0;
       return;
@@ -1102,6 +1189,7 @@ export class GameSession {
   /** Un nouveau boulet arrive par le canon, en bas au centre de la salle de base. */
   private loadCannon(): void {
     this.spinning = null;
+    this.piping = null;
     this.laneExits = [];
     const rt = this.runtime;
     const room = rt.rooms[rt.sections[this.currentSection]!.baseRoom]!;
@@ -1189,6 +1277,7 @@ export class GameSession {
   respawn(): void {
     this.cannon = null;
     this.spinning = null;
+    this.piping = null;
     this.laneExits = [];
     const sp = this.runtime.spawnFor(this.currentSection);
     const b = this.ball;
@@ -1221,7 +1310,9 @@ export class GameSession {
       case 'extraBall':
         return this.status === 'dead';
       case 'cannon':
-        return this.cannonReady && this.status === 'playing' && !this.ball.frozen && !this.cannon && !this.spinning && this.spawnTimer <= 0;
+        return (
+          this.cannonReady && this.status === 'playing' && !this.ball.frozen && !this.cannon && !this.spinning && !this.piping && this.spawnTimer <= 0
+        );
       default:
         return false;
     }

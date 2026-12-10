@@ -13,6 +13,16 @@ import { medieval2 } from './medieval/level2';
 import { medieval3 } from './medieval/level3';
 import { medieval4 } from './medieval/level4';
 import { medieval5Boss } from './medieval/level5-boss';
+import { steam1 } from './steam/level1';
+import { steam2 } from './steam/level2';
+import { steam3 } from './steam/level3';
+import { steam4 } from './steam/level4';
+import { steam5Boss } from './steam/level5-boss';
+import { future1 } from './future/level1';
+import { future2 } from './future/level2';
+import { future3 } from './future/level3';
+import { future4 } from './future/level4';
+import { future5Boss } from './future/level5-boss';
 import { KNIGHTS } from './knights';
 import type { ElementDef, LevelDef } from './types';
 import { WORLDS, playableOrder } from './worlds';
@@ -73,6 +83,9 @@ function validate(def: LevelDef): void {
     // Aiguillages et leviers vont par paires.
     const levers = new Set(els.flatMap((e) => (e.type === 'lever' ? [e.id] : [])));
     for (const e of els) if (e.type === 'diverter') expect(levers, `aiguillage ${e.id}`).toContain(e.id);
+    // Tubes pneumatiques : chaque bouche d'entrée mène à une bouche de la section.
+    const pipes = new Set(els.flatMap((e) => (e.type === 'pipe' ? [e.id] : [])));
+    for (const e of els) if (e.type === 'pipe' && e.to) expect(pipes, `tube ${e.id} → ${e.to}`).toContain(e.to);
     // Herses : chacune a son bouton, et le geôlier qu'elle retient existe.
     const gates = new Set(els.flatMap((e) => (e.type === 'sideGate' ? [e.id] : [])));
     const buttons = new Set(els.flatMap((e) => (e.type === 'gateButton' ? [e.id] : [])));
@@ -202,7 +215,8 @@ describe('boss et registre des mondes', () => {
       expect(w.levels[4]!.isBoss).toBe(true);
     }
     expect(playableOrder()).toEqual(['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5', 'egypt-1', 'egypt-2', 'egypt-3', 'egypt-4', 'egypt-5',
-      'medieval-1', 'medieval-2', 'medieval-3', 'medieval-4', 'medieval-5']);
+      'medieval-1', 'medieval-2', 'medieval-3', 'medieval-4', 'medieval-5', 'steam-1', 'steam-2', 'steam-3', 'steam-4', 'steam-5',
+      'future-1', 'future-2', 'future-3', 'future-4', 'future-5']);
   });
 });
 
@@ -281,5 +295,73 @@ describe('Ère 3 — Citadelle Médiévale', () => {
       for (const s of def.sections)
         for (const p of s.puzzles ?? []) if (p.kind === 'timed') for (const t of p.targets) expect(once.has(t), `${p.id} → ${t}`).toBe(false);
     }
+  });
+});
+
+describe('Ère 4 — Cité Vapeur', () => {
+  const defs = [steam1(), steam2(), steam3(), steam4(), steam5Boss()];
+  const has = (def: LevelDef, t: ElementDef['type']) => elements(def).some((e) => e.type === t);
+
+  test('5 niveaux cohérents, 4 boulets par niveau et 1 pour le boss (17)', () => {
+    let total = 0;
+    defs.forEach((def, i) => {
+      validate(def);
+      const n = new LevelRuntime(def).totalBoulets;
+      expect(n, def.id).toBe(i === 4 ? 1 : 4);
+      total += n;
+      if (i < 4) expect(def.sections.filter((s) => s.checkpoint), def.id).toHaveLength(3);
+    });
+    expect(total).toBe(17);
+  });
+
+  test('une mécanique par niveau, le boss libère le Chevalier Vapeur', () => {
+    expect(has(defs[0]!, 'steamVent')).toBe(true);
+    expect(has(defs[1]!, 'pipe')).toBe(true);
+    expect(has(defs[2]!, 'piston')).toBe(true);
+    expect(has(defs[3]!, 'fan')).toBe(true);
+    expect(has(defs[0]!, 'pipe') || has(defs[0]!, 'piston') || has(defs[0]!, 'fan')).toBe(false);
+    expect(has(defs[1]!, 'piston') || has(defs[1]!, 'fan')).toBe(false);
+    expect(has(defs[2]!, 'fan')).toBe(false);
+    // Les mécaniques des ères passées reviennent : huile (sables), courants, tornade.
+    expect(defs.some((d) => has(d, 'quicksand'))).toBe(true);
+    expect(defs.some((d) => has(d, 'current'))).toBe(true);
+    expect(defs.some((d) => has(d, 'vortex'))).toBe(true);
+    const boss = elements(defs[4]!).find((e) => e.type === 'boss');
+    expect(boss?.type === 'boss' && boss.boss.rewardKnight).toBe('vapeur');
+    expect(KNIGHTS.find((k) => k.id === 'vapeur')?.fromBoss).toBe('steam-5');
+  });
+});
+
+describe('Ère 5 — Néo-Orbite', () => {
+  const defs = [future1(), future2(), future3(), future4(), future5Boss()];
+  const has = (def: LevelDef, t: ElementDef['type']) => elements(def).some((e) => e.type === t);
+
+  test('5 niveaux cohérents, 4 boulets par niveau et 1 pour le boss (17)', () => {
+    let total = 0;
+    defs.forEach((def, i) => {
+      validate(def);
+      const n = new LevelRuntime(def).totalBoulets;
+      expect(n, def.id).toBe(i === 4 ? 1 : 4);
+      total += n;
+      if (i < 4) expect(def.sections.filter((s) => s.checkpoint), def.id).toHaveLength(3);
+    });
+    expect(total).toBe(17);
+  });
+
+  test('une mécanique par niveau, le boss final libère le Chevalier Nova', () => {
+    const sequence = (def: LevelDef) => def.sections.some((s) => (s.puzzles ?? []).some((p) => p.kind === 'sequence'));
+    expect(has(defs[0]!, 'antigrav')).toBe(true);
+    expect(has(defs[1]!, 'forceField')).toBe(true);
+    expect(sequence(defs[2]!)).toBe(true);
+    expect(has(defs[3]!, 'booster')).toBe(true);
+    expect(has(defs[0]!, 'forceField') || has(defs[0]!, 'booster') || sequence(defs[0]!)).toBe(false);
+    expect(has(defs[1]!, 'booster') || sequence(defs[1]!)).toBe(false);
+    expect(has(defs[2]!, 'booster')).toBe(false);
+    // Reviennent : téléporteurs (miroirs), drones (soldats) et tourelles (arbalétriers).
+    expect(has(defs[2]!, 'mirror')).toBe(true);
+    expect(has(defs[3]!, 'guard') && has(defs[3]!, 'crossbow')).toBe(true);
+    const boss = elements(defs[4]!).find((e) => e.type === 'boss');
+    expect(boss?.type === 'boss' && boss.boss.rewardKnight).toBe('nova');
+    expect(KNIGHTS.find((k) => k.id === 'nova')?.fromBoss).toBe('future-5');
   });
 });

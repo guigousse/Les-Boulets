@@ -1,7 +1,10 @@
-/** Énigmes rapides : allumer un groupe de cibles, avec ou sans compte à rebours. */
+/**
+ * Énigmes rapides : allumer un groupe de cibles, avec ou sans compte à rebours,
+ * ou dans un ordre imposé (séquence).
+ */
 import type { PuzzleDef } from '../data/types';
 
-export type PuzzleEvent = 'lit' | 'solved' | 'failed' | 'rearmed' | 'ignored';
+export type PuzzleEvent = 'lit' | 'solved' | 'failed' | 'rearmed' | 'ignored' | 'broken';
 
 export class PuzzleState {
   readonly lit = new Set<string>();
@@ -20,14 +23,31 @@ export class PuzzleState {
     return this.def.targets.includes(targetId);
   }
 
+  /** Prochaine cible attendue d'une séquence (null : énigme sans ordre ou résolue). */
+  get next(): string | null {
+    if (this.def.kind !== 'sequence' || this.solved) return null;
+    return this.def.targets[this.lit.size] ?? null;
+  }
+
+  /** Rang (1, 2, 3…) d'une cible dans sa séquence, sinon 0. */
+  order(targetId: string): number {
+    return this.def.kind === 'sequence' ? this.def.targets.indexOf(targetId) + 1 : 0;
+  }
+
   hit(targetId: string): PuzzleEvent {
     if (this.solved || !this.owns(targetId) || this.lit.has(targetId)) return 'ignored';
+    if (this.def.kind === 'sequence' && targetId !== this.next) {
+      // Hors de son tour : toute la séquence s'éteint.
+      const had = this.lit.size > 0;
+      this.lit.clear();
+      return had ? 'broken' : 'ignored';
+    }
     this.lit.add(targetId);
     if (this.def.kind === 'timed' && this.remaining === null) this.remaining = this.def.window;
     if (this.lit.size === this.def.targets.length) {
       this.solved = true;
       this.remaining = null;
-      if (this.def.kind === 'timed' && this.def.rearmAfter) this.rearmTimer = this.def.rearmAfter;
+      if (this.def.kind !== 'all' && this.def.rearmAfter) this.rearmTimer = this.def.rearmAfter;
       return 'solved';
     }
     return 'lit';
