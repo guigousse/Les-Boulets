@@ -312,3 +312,29 @@ describe('simulation de partie', () => {
     expect(s.status).toBe('playing');
   });
 });
+
+describe('Bouclier du Soleil sous les flippers', () => {
+  // Rebondie sous la palette d'un flipper, la bille restait coincée entre le
+  // bouclier et le dessous du flipper, puis tombait dès qu'il s'éteignait.
+  test.each([[140, 300], [260, -300], [120, 0], [280, 0], [150, -200], [250, 200]])('bille en x=%s (vx %s) : ressort par le centre', (x, vx) => {
+    const s = new GameSession(level1());
+    const r = s.runtime.rooms[0]!;
+    s.shieldTime = 0.4;
+    s.spawnTimer = 0;
+    s.cannon = null;
+    const b = s.ball;
+    b.frozen = false;
+    b.x = x;
+    b.y = r.originY + 630;
+    b.vx = vx;
+    b.vy = 400;
+    let out = false;
+    for (let i = 0; i < 1.5 / STEP && !out; i++) {
+      s.update(STEP, { left: false, right: false, nudge: false });
+      if (b.y - r.originY < 590) out = true;
+    }
+    // Elle est remontée dans le jeu sans être perdue.
+    expect(out).toBe(true);
+    expect(s.run.drains).toBe(0);
+  });
+});

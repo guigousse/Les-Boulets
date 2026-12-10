@@ -3,7 +3,7 @@
  * sections/checkpoints, vidange, fin de niveau. Indépendante du rendu : les
  * effets passent par `FxSink` (particules, son), no-op en test.
  */
-import { DRAIN_Y, HOLE_X0, HOLE_X1, LANE_TOP, ROOM_H, ROOM_W } from '../data/geometry';
+import { DRAIN_Y, FLIPPER_Y, HOLE_X0, HOLE_X1, LANE_TOP, ROOM_H, ROOM_W } from '../data/geometry';
 import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
@@ -51,6 +51,8 @@ export const CANNON_TURN_FAST = 1.6;
 export const CANNON_TURN_RAMP = 0.3;
 /** Bouclier du Soleil : hauteur de la barrière qui ferme le trou (salle de base). */
 export const SHIELD_Y = 648;
+/** Sous les flippers, le bouclier laisse le boulet descendre jusqu'ici pour rouler sous leur pointe. */
+const SHIELD_ROLL_Y = 662;
 /** Durée de l'entrée en scène du canon (s). */
 export const CANNON_INTRO = 0.55;
 
@@ -493,7 +495,11 @@ export class GameSession {
     const w = rt.world;
     const b = w.ball;
     this.mirrorBlur = Math.max(0, this.mirrorBlur - dt);
+    const wasShielded = this.shieldTime > 0;
     this.shieldTime = Math.max(0, this.shieldTime - dt);
+    // Le bouclier ne s'éteint pas sous un boulet coincé sous les flippers :
+    // il le raccompagne d'abord jusqu'à l'ouverture centrale.
+    if (wasShielded && this.shieldTime === 0 && !b.frozen && this.underFlippers()) this.shieldTime = 0.05;
     this.magnetTime = Math.max(0, this.magnetTime - dt);
     if (this.magnetTime > 0) this.pullCoins(dt, MAGNET_RADIUS);
     else if (this.perks.coinMagnet) this.pullCoins(dt, COIN_SENSE_RADIUS);
@@ -953,6 +959,35 @@ export class GameSession {
     }
   }
 
+  /** Le boulet est-il sous les flippers, au-dessus du trou de la salle de base ? */
+  private underFlippers(): boolean {
+    const b = this.runtime.world.ball;
+    const room = this.runtime.roomAt(b.y);
+    return room.isBase && b.x > HOLE_X0 - 60 && b.x < HOLE_X1 + 60 && b.y - room.originY > FLIPPER_Y;
+  }
+
+  /**
+   * Rebond sur le Bouclier du Soleil. Sous un flipper, renvoyer le boulet vers
+   * le haut le coincerait contre le dessous de la palette : il roule d'abord
+   * jusqu'au centre, puis repart droit dans l'ouverture entre les flippers.
+   * Renvoie vrai pour un simple roulement (sans son ni éclat).
+   */
+  private shieldBounce(b: { x: number; y: number; vx: number; vy: number }, originY: number): boolean {
+    const off = b.x - ROOM_W / 2;
+    if (Math.abs(off) > 14 && b.y - originY < SHIELD_ROLL_Y + 4) {
+      // Assez bas pour passer sous la pointe du flipper.
+      b.y = originY + Math.max(b.y - originY, SHIELD_Y) + 0;
+      b.y = Math.min(b.y, originY + SHIELD_ROLL_Y);
+      b.vy = 40;
+      b.vx = -Math.sign(off) * 420;
+      return true;
+    }
+    b.y = originY + SHIELD_Y;
+    b.vy = -1150;
+    b.vx = (Math.random() - 0.5) * 60;
+    return false;
+  }
+
   private checkDrain(): void {
     const rt = this.runtime;
     const b = rt.world.ball;
@@ -965,9 +1000,7 @@ export class GameSession {
     const overHole = room.isBase && b.x > HOLE_X0 - 60 && b.x < HOLE_X1 + 60;
     // Bouclier du Soleil : la barrière renvoie le boulet vers les flippers.
     if (this.shieldTime > 0 && overHole && local > SHIELD_Y && b.vy > 0) {
-      b.y = room.originY + SHIELD_Y;
-      b.vy = -Math.min(1200, Math.max(900, b.vy * 0.9));
-      b.vx = (b.x < ROOM_W / 2 ? 1 : -1) * (60 + Math.random() * 120);
+      if (this.shieldBounce(b, room.originY)) return;
       this.sink.sfx('shield', 1);
       this.sink.fx('gold', b.x, b.y, 12);
       this.shake = Math.min(14, this.shake + 3);
@@ -977,9 +1010,7 @@ export class GameSession {
     if (this.shieldCharge > 0 && this.guardianLeft <= 0 && overHole && local > SHIELD_Y && b.vy > 0 && !escaped) {
       this.shieldCharge = 0;
       this.shieldTime = Math.max(this.shieldTime, 0.6);
-      b.y = room.originY + SHIELD_Y;
-      b.vy = -Math.min(1200, Math.max(950, b.vy * 0.9));
-      b.vx = (b.x < ROOM_W / 2 ? 1 : -1) * (60 + Math.random() * 120);
+      this.shieldBounce(b, room.originY);
       this.sink.sfx('shield', 1);
       this.sink.fx('gold', b.x, b.y, 16);
       this.shake = Math.min(14, this.shake + 3);
