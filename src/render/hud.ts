@@ -1,7 +1,7 @@
 /**
  * HUD en surimpression (coordonnées écran, px CSS), façon tablette de pierre
- * et or : score, pastille du multiplicateur (flammes à ×5 et ×10), pièces,
- * vies (cœur), boulets X/Y, temps à battre, bannières, bouton de secousse (ou
+ * et or : score, médaillon solaire du combo (embrasé à ×5, bleu à ×10),
+ * vies (cœur) et pièces, boulets X/Y, temps à battre, bannières, bouton de secousse (ou
  * TIRER et flèches de visée quand le canon attend), pause.
  */
 import type { GameSession } from '../game/session';
@@ -139,47 +139,67 @@ export function drawHud(
   const r1 = top + 18;
   outlined(ctx, score, 14, r1, size, GOLD);
 
-  // Pièces ramassées, tout à droite.
-  ctx.font = `17px ${FONT}`;
-  const coins = `${s.run.coins}`;
-  const cw = ctx.measureText(coins).width;
-  const pulse = 1 + s.coinPulse * 1.2;
-  const coinX = w - 16 - cw - 14;
-  drawCoinIcon(ctx, coinX, r1, 9 * pulse);
-  outlined(ctx, coins, coinX + 13, r1 + 1, 17, GOLD);
-
-  // Multiplicateur : pastille à gauche des pièces, qui s'enflamme à ×5 puis bleuit à ×10.
+  // Médaillon solaire en haut à droite : multiplicateur + timer de combo.
+  // À ×5 il s'embrase (orange), à ×10 la flamme bleuit.
+  const mx = w - 48;
+  const my = top + 36;
   const mult = s.run.multiplier;
-  if (mult > 1 || s.jamFlash > 0) {
-    // Petit sursaut juste après chaque coup.
-    const pop = 1 + Math.max(0, 0.25 - (COMBO_WINDOW - Math.min(COMBO_WINDOW, s.run.comboTimer))) * 1.2;
-    const mw = 46;
-    const mx = coinX - 16 - mw / 2;
-    const frac = Math.min(1, s.run.comboTimer / 3);
-    const col = s.jamFlash > 0 ? '#ff4d4d' : fire === 2 ? '#6fd2ff' : fire === 1 ? '#ff8a2a' : GOLD;
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  const frac = Math.min(1, s.run.comboTimer / 3);
+  const fireCol = fire === 2 ? '#6fd2ff' : '#ff8a2a';
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(time * (fire ? 0.9 : 0.3) * (mult > 1 ? 1 : 0));
+  ctx.fillStyle = fire ? fireCol : mult > 1 ? GOLD : '#8a6a3a';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU;
+    const len = fire ? 36 + Math.abs(Math.sin(time * 10 + i * 1.7)) * 5 : 36;
     ctx.beginPath();
-    ctx.roundRect(mx - mw / 2, r1 - 15, mw, 30, 15);
+    ctx.moveTo(Math.cos(a - 0.16) * 26, Math.sin(a - 0.16) * 26);
+    ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+    ctx.lineTo(Math.cos(a + 0.16) * 26, Math.sin(a + 0.16) * 26);
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    // Le pourtour se vide avec le temps restant du combo.
-    ctx.strokeStyle = col;
-    ctx.beginPath();
-    ctx.roundRect(mx - mw / 2, r1 - 15, mw * frac, 30, 15);
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    outlined(ctx, `×${mult}`, mx, r1 + 1, Math.round(19 * pop), fire ? col : CREAM);
   }
+  ctx.restore();
+  if (fire) {
+    const g = ctx.createRadialGradient(mx, my, 20, mx, my, 48);
+    g.addColorStop(0, fire === 2 ? 'rgba(80,160,255,0.5)' : 'rgba(255,120,20,0.5)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(mx, my, 48, 0, TAU);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#2a1a0e';
+  ctx.beginPath();
+  ctx.arc(mx, my, 27, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = s.jamFlash > 0 ? '#ff4d4d' : fire ? fireCol : TURQ;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(mx, my, 27, -Math.PI / 2, -Math.PI / 2 + frac * TAU);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  const pop = 1 + Math.max(0, 0.25 - (COMBO_WINDOW - Math.min(COMBO_WINDOW, s.run.comboTimer))) * 1.6;
+  outlined(ctx, `×${mult}`, mx, my + 1, Math.round(24 * pop), fire ? fireCol : mult > 1 ? GOLD : CREAM);
+  outlined(ctx, s.run.combo > 0 ? `COMBO ${s.run.combo}` : 'COMBO', mx, my + 47, 12, CREAM);
 
-  // Ligne 2, à gauche : les vies (cœur × nombre).
+  // Ligne 2, à gauche : les vies (cœur × nombre), puis les pièces.
   const r2 = top + 52;
   const balls = s.run.balls;
   const low = balls <= 1 && Math.floor(time * 3) % 2 === 0;
   drawHeart(ctx, 26, r2, 10);
   ctx.textAlign = 'left';
-  outlined(ctx, `×${balls}`, 41, r2 + 1, 17, low ? '#ff6a5a' : CREAM);
+  const lives = `×${balls}`;
+  outlined(ctx, lives, 41, r2 + 1, 17, low ? '#ff6a5a' : CREAM);
+  ctx.font = `17px ${FONT}`;
+  const coinX = 41 + ctx.measureText(lives).width + 24;
+  const pulse = 1 + s.coinPulse * 1.2;
+  drawCoinIcon(ctx, coinX, r2, 9 * pulse);
+  outlined(ctx, `${s.run.coins}`, coinX + 13, r2 + 1, 17, GOLD);
 
   // Boulets du niveau : chacun avec son apparence, en silhouette tant qu'il est captif.
   const ids = s.runtime.bouletIds;
@@ -204,7 +224,8 @@ export function drawHud(
   const clock = `${formatTime(s.run.time)}${inTime ? ` / ${formatTime(s.timeGoal)}` : ''}`;
   ctx.font = `13px ${FONT}`;
   const pw = Math.max(ctx.measureText(label).width, ctx.measureText(clock).width * 1.08) + 20;
-  const px = w - 10 - pw / 2;
+  // À gauche du médaillon et de ses rayons.
+  const px = w - 92 - pw / 2;
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
   ctx.roundRect(px - pw / 2, top + 44, pw, 44, 9);

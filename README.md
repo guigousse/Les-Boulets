@@ -132,7 +132,7 @@ Toute l'interface (fonds, boutons, fiches, pause, célébration) prend la palett
 **Identité visuelle** : dalles sculptées, pierres du soleil et méandres aztèques peints dans chaque salle, lianes, torches, jungle en parallaxe, une ambiance colorée par section (aube, jungle, crépuscule, brasier, lagune), têtes de Tlaloc en bumpers, flippers de jade, police *Lilita One*.
 
 ### Règles
-- **Combo** : chaque coup qui rapporte ajoute au combo et relance un timer de 3 s. Le multiplicateur monte d’un cran tous les 8 coups (×10 au maximum) ; une pastille ×N à côté des pièces le montre, son contour se vide avec le timer.
+- **Combo** : chaque coup qui rapporte ajoute au combo et relance un timer de 3 s. Le multiplicateur monte d’un cran tous les 8 coups (×10 au maximum) ; le médaillon solaire en haut à droite le montre, son anneau se vide avec le timer, et il s'embrase à ×5 (orange) puis ×10 (bleu).
 - **Combo en feu** : à **×5**, des flammes orange lèchent le pourtour de l'écran et le boulet s'enflamme : **dégâts ×2** (cages, parois, boucliers ; le boss perd 2 points). À **×10**, les flammes deviennent **bleues** : **dégâts ×5**.
 - **Totem-Compteur** : fragile ; il rapporte +2 au combo et +2 s au timer.
 - **Porteur de Bouclier** : il faut toucher son déclencheur (losange) pour baisser le bouclier pendant 5 s.
@@ -177,7 +177,7 @@ src/
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or)
 │   ├── fire.ts        cœur de vie, flammes du combo en feu (pourtour de l'écran, boulet)
-│   └── hud.ts         bandeau à deux lignes qui laisse libre le haut-centre (encoche / Dynamic Island) : score, ×N et pièces ; vies, boulets X/Y, section et temps à battre ; bannières, SECOUSSE / TIRER et flèches de visée
+│   └── hud.ts         bandeau à deux lignes qui laisse libre le haut-centre (encoche / Dynamic Island) : score et médaillon du combo ; vies et pièces, boulets X/Y, section et temps à battre ; bannières, SECOUSSE / TIRER et flèches de visée
 ├── ui/              écrans DOM : ères, menu d'une ère, fiche (étoiles, compagnon, boosts), pause, plus de boulets, célébration ; eras.ts : identité visuelle de chaque ère
 ├── audio/synth.ts   effets sonores synthétisés (Web Audio)
 ├── input/input.ts   tactile multi-pointeurs et clavier
