@@ -40,7 +40,9 @@ function play(s: GameSession, seconds: number, rand: () => number): boolean {
     if (hold.l > 0) left = --hold.l < 14;
     if (hold.r > 0) right = --hold.r < 14;
     const launch = s.awaitingLaunch && s.cannon!.t > 0.5 && i % 2 === 0;
-    s.update(STEP, { left, right, nudge: launch || (!s.awaitingLaunch && rand() < 0.002) });
+    // Dans un tourbillon : éjecte quand la flèche pointe vers le haut.
+    const eject = !!s.spinning && s.spinning.t > 0.6 && Math.sin(s.spinning.aim) < -0.6 && i % 2 === 0 && rand() < 0.3;
+    s.update(STEP, { left, right, nudge: launch || eject || (!s.awaitingLaunch && !s.spinning && rand() < 0.002) });
     if (!Number.isFinite(b.x) || b.x < 10 || b.x > ROOM_W - 10) bounds = false;
   }
   return bounds;
@@ -78,7 +80,7 @@ describe('mécaniques égyptiennes', () => {
     expect(top).toBeGreaterThan(180);
   });
 
-  test('tourbillon : il happe le boulet, le fait tourner puis le lance dans sa direction', () => {
+  test('tourbillon : il retient le boulet ; ÉJECTER le lance dans la direction de la flèche', () => {
     const s = new GameSession(egypt2());
     const v = s.runtime.entities.find((e): e is Vortex => e instanceof Vortex)!;
     throwBall(s, v.x, v.y - 40, 0, 300);
@@ -88,12 +90,24 @@ describe('mécaniques égyptiennes', () => {
       caught ||= !!s.spinning;
     }
     expect(caught).toBe(true);
-    for (let i = 0; i < 120 && s.spinning; i++) s.update(STEP, idle);
+    // Sans action du joueur, le boulet reste retenu et la flèche tourne.
+    const aims = new Set<number>();
+    for (let i = 0; i < 360; i++) {
+      s.update(STEP, idle);
+      aims.add(Math.round(Math.cos(s.spinning!.aim) * 4));
+    }
+    expect(s.spinning).not.toBeNull();
+    expect(Math.hypot(s.ball.x - v.x, s.ball.y - v.y)).toBeLessThan(v.r);
+    expect(aims.size).toBeGreaterThan(5);
+    // On attend que la flèche pointe vers la droite, puis ÉJECTER.
+    while (Math.cos(s.spinning!.aim) < 0.99) s.update(STEP, idle);
+    s.update(STEP, { ...idle, nudge: true });
     expect(s.spinning).toBeNull();
-    s.update(STEP, idle);
-    // Sortie vers le haut, à pleine vitesse.
-    expect(s.ball.vy).toBeLessThan(-1000);
-    expect(Math.abs(s.ball.vx)).toBeLessThan(80);
+    expect(s.ball.vx).toBeGreaterThan(1000);
+    expect(Math.abs(s.ball.vy)).toBeLessThan(250);
+    // Le boulet éjecté n'est pas repris tout de suite.
+    for (let i = 0; i < 30; i++) s.update(STEP, idle);
+    expect(s.spinning).toBeNull();
   });
 
   test('rayon de Râ : chaque œil solaire est atteignable en tournant les scarabées, et éteint au départ', () => {

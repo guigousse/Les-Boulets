@@ -196,7 +196,8 @@ export function drawHud(
   if (L.launch) drawLaunchButton(ctx, L.launch, time);
   // Secousse : disque de pierre cerclé d'or.
   const n = L.nudge;
-  if (!L.launch) {
+  if (!L.launch && s.spinning) drawEjectButton(ctx, n, time);
+  else if (!L.launch) {
   const ready = s.nudgeCharge >= 1;
   const ng = ctx.createRadialGradient(n.x - 8, n.y - 10, 4, n.x, n.y, n.r);
   ng.addColorStop(0, ready ? '#6a4a28' : '#3a2a1a');
@@ -330,4 +331,30 @@ function easeOutBack(x: number): number {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+
+/** ÉJECTER : remplace la secousse tant que le boulet est retenu dans un tourbillon. */
+function drawEjectButton(ctx: CanvasRenderingContext2D, n: { x: number; y: number; r: number }, time: number): void {
+  const pulse = 0.5 + Math.sin(time * 8) * 0.5;
+  const r = n.r + 4;
+  ctx.save();
+  ctx.globalAlpha = 0.35 + pulse * 0.35;
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(n.x, n.y, r + 6 + pulse * 4, 0, TAU);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  const g = ctx.createRadialGradient(n.x - 8, n.y - 10, 4, n.x, n.y, r);
+  g.addColorStop(0, '#ffe08a');
+  g.addColorStop(1, '#b8741a');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(n.x, n.y, r, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = '#3a2208';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.restore();
+  outlined(ctx, 'ÉJECTER', n.x, n.y + 1, 12, CREAM);
 }

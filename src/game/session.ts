@@ -40,7 +40,10 @@ export function chronoLimit(def: LevelDef): number {
 }
 
 /** Durée d'un tour de tourbillon avant l'éjection (s). */
-const VORTEX_SPIN = 0.85;
+/** Durée de l'aspiration vers le centre du tourbillon. */
+const VORTEX_SPIN = 0.6;
+/** Vitesse de rotation de la flèche de visée autour du tourbillon (rad/s). */
+export const VORTEX_AIM_SPEED = 2.6;
 
 /** Un rayon de Râ : sa ligne brisée et l'œil qu'il touche éventuellement. */
 export interface Beam {
@@ -114,7 +117,11 @@ export class GameSession {
   /** Mode chrono : temps restant (s), null en mode classique. */
   timeLeft: number | null = null;
   /** Tourbillon qui tient le boulet. */
-  spinning: { v: Vortex; t: number; a0: number } | null = null;
+  /**
+   * Boulet retenu dans un tourbillon : il y reste jusqu'à ce que le joueur
+   * appuie sur ÉJECTER ; il part alors dans la direction de la flèche (`aim`).
+   */
+  spinning: { v: Vortex; t: number; a0: number; aim: number } | null = null;
   /** Rayons de Râ du pas courant (pour le rendu). */
   beams: Beam[] = [];
   private inSand = false;
@@ -355,7 +362,10 @@ export class GameSession {
     if (this.cannon) {
       this.updateCannon(dt);
       if (pressed) this.launch();
-    } else if (pressed) this.tryNudge();
+    } else if (pressed) {
+      if (this.spinning) this.ejectVortex();
+      else this.tryNudge();
+    }
 
     // Apparition.
     if (this.spawnTimer > 0) {
@@ -413,7 +423,7 @@ export class GameSession {
   private captureVortex(v: Vortex): void {
     const b = this.ball;
     if (this.spinning || b.frozen || v.rest > 0) return;
-    this.spinning = { v, t: 0, a0: Math.atan2(b.y - v.y, b.x - v.x) };
+    this.spinning = { v, t: 0, a0: Math.atan2(b.y - v.y, b.x - v.x), aim: v.out };
     b.frozen = true;
     b.vx = b.vy = 0;
     v.flash = 0.4;
@@ -427,25 +437,37 @@ export class GameSession {
     const v = s.v;
     const b = this.ball;
     s.t += dt;
+    // La flèche tourne sans fin autour du tourbillon, en partant du bec.
+    s.aim = v.out + s.t * VORTEX_AIM_SPEED;
+    // Le boulet est aspiré en spirale vers le centre, puis y tourne doucement.
     const k = Math.min(1, s.t / VORTEX_SPIN);
-    // Deux tours en se rapprochant du centre, et on finit aligné sur la sortie.
-    const turns = 2;
-    const a = v.out - (1 - k) * turns * Math.PI * 2;
-    const rr = v.r * (0.75 - 0.35 * k);
+    const a = s.a0 + s.t * 9;
+    const rr = v.r * (0.7 * (1 - k) + 0.12 * k);
     b.x = v.x + Math.cos(a) * rr;
     b.y = v.y + Math.sin(a) * rr;
     b.spin += dt * 30;
-    if (k < 1) return;
+    this.stuckTimer = 0;
+  }
+
+  /** ÉJECTER : le boulet part du centre dans la direction de la flèche. */
+  ejectVortex(): boolean {
+    const s = this.spinning;
+    if (!s) return false;
+    const v = s.v;
+    const b = this.ball;
     this.spinning = null;
     b.frozen = false;
-    b.vx = Math.cos(v.out) * v.power;
-    b.vy = Math.sin(v.out) * v.power;
+    b.x = v.x;
+    b.y = v.y;
+    b.vx = Math.cos(s.aim) * v.power;
+    b.vy = Math.sin(s.aim) * v.power;
     v.rest = 0.9;
     v.flash = 0.4;
     this.stuckTimer = 0;
     this.shake = Math.min(14, this.shake + 4);
     this.sink.sfx('nudge', 0.8);
     this.sink.fx('sand', b.x, b.y, 18);
+    return true;
   }
 
   /** Trace les rayons de Râ : ils rebondissent sur les scarabées et allument les yeux solaires. */

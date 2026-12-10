@@ -1620,10 +1620,12 @@ export class WorldRenderer {
       ctx.stroke();
     }
     ctx.restore();
-    // Bec de sortie (gravé dans l'anneau).
+    if (active) this.drawVortexAim(ctx, v, s.spinning!.aim);
+    // Bec (direction de départ de la flèche), gravé dans l'anneau.
     ctx.save();
     ctx.translate(v.x, v.y);
     ctx.rotate(v.out);
+    ctx.globalAlpha = active ? 0.35 : 1;
     ctx.fillStyle = pal.gold;
     ctx.beginPath();
     ctx.moveTo(v.r + 10, 0);
@@ -1637,6 +1639,36 @@ export class WorldRenderer {
     ctx.beginPath();
     ctx.arc(v.x, v.y, v.r + 4, 0, TAU);
     ctx.stroke();
+  }
+
+  /** Flèche de visée qui tourne autour du tourbillon, et pointillés de la trajectoire. */
+  private drawVortexAim(ctx: CanvasRenderingContext2D, v: Vortex, aim: number): void {
+    ctx.save();
+    ctx.translate(v.x, v.y);
+    ctx.rotate(aim);
+    ctx.fillStyle = 'rgba(255,246,200,0.85)';
+    for (let d = v.r + 30; d < v.r + 130; d += 16) {
+      const k = 1 - (d - v.r - 30) / 100;
+      ctx.globalAlpha = 0.25 + k * 0.6;
+      ctx.beginPath();
+      ctx.arc(d, 0, 2.2 + k * 1.5, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    const tip = v.r + 26;
+    ctx.beginPath();
+    ctx.moveTo(tip, 0);
+    ctx.lineTo(tip - 18, -12);
+    ctx.lineTo(tip - 13, 0);
+    ctx.lineTo(tip - 18, 12);
+    ctx.closePath();
+    ctx.fillStyle = '#ffd45c';
+    ctx.strokeStyle = '#3a2208';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
   }
 
   /** Soleil de Râ gravé : disque d'or rayonnant d'où part le rayon. */

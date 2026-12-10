@@ -3,8 +3,8 @@ import type { LevelDef } from '../types';
 /**
  * Ère 2 — Niveau 2 : « Les Greniers du Nil ».
  * Nouvelle mécanique : les TOURBILLONS DE SABLE. Un tourbillon happe le boulet,
- * le fait tourner deux fois puis le projette dans la direction de sa flèche :
- * un lanceur qu'on vise en y envoyant le boulet.
+ * le retient ; une flèche tourne autour, et le bouton ÉJECTER le lance dans la
+ * direction de la flèche au moment de l'appui.
  *
  *   1   L'Aire de Battage      un tourbillon lance droit vers la cage
  *   2   Les Greniers            un grenier en hauteur : le tourbillon y jette le boulet, la lucarne le rend
@@ -37,7 +37,7 @@ export function egypt2(): LevelDef {
               { type: 'target', id: 'l-r', x: 305, y: 170, variant: 'lotus' },
               { type: 'bumper', x: 120, y: 280, r: 18 },
               { type: 'bumper', x: 280, y: 280, r: 18 },
-              { type: 'hint', x: 200, y: 460, text: 'Le tourbillon te projette', icon: 'vortex' },
+              { type: 'hint', x: 200, y: 460, text: 'Vise puis ÉJECTER', icon: 'vortex' },
             ],
           },
         ],
