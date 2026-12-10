@@ -215,7 +215,6 @@ export function drawHud(
 
   // Ligne 3 : les boulets du niveau, en silhouette tant qu'ils sont captifs.
   const ids = s.runtime.bouletIds;
-  const total = ids.length;
   const r3 = top + 80;
   ids.forEach((id, i) => {
     const x = 24 + i * 24;
@@ -226,7 +225,6 @@ export function drawHud(
     if (spr) ctx.drawImage(spr, x - 13, r3 - 13 - hop, 26, 26);
   });
   ctx.textAlign = 'left';
-  outlined(ctx, `${ids.filter((id) => s.collected.has(id) || s.run.freed.has(id)).length}/${total}`, 16 + total * 24, r3 + 1, 15, CREAM);
   ctx.textBaseline = 'top';
 
 
