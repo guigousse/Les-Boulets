@@ -256,7 +256,6 @@ export const FEATURES: Record<string, Feature[]> = {
   'egypt-2': [foe('3B', 'foe-momie-2', 120, 250, 50, 2), red('3A', 177, 250, 'egypt'), { room: '1', elements: [climb(300, 380, 'right')] }],
   'egypt-3': [foe('3A', 'foe-momie-3', 160, 250, 90, 3), red('2', 211, 250, 'egypt'), { room: '3B', elements: [spiral(240, 190, 60, 330, 'right', { style: 'rail' })] }],
   'egypt-4': [foe('3B', 'foe-momie-4', 130, 150, 50, 4), red('3A', 194, 286, 'egypt'), { room: '1', elements: [express(320, 300, 'right', 2, [330, 214])] }],
-  'egypt-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 338, exitY: 210 })] }],
 
   // ——— Ère 3 : l'aiguillage à levier.
   'medieval-1': [
@@ -269,7 +268,6 @@ export const FEATURES: Record<string, Feature[]> = {
     { room: '3A', elements: [tee(330, 330, { down: [90, 250] }, { express: 'right', rooms: 1, land: [330, 214] }, { id: 'm3-r', lever: 'lv-m3' }), lever('lv-m3', 177, 250)] },
   ],
   'medieval-4': [red('2', 245, 250, 'medieval'), { room: '1', elements: [express(330, 330, 'right', 2, [330, 286])] }],
-  'medieval-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 345, exitY: 205 })] }],
 
   // ——— Ère 4.
   'steam-1': [foe('2', 'foe-automate-1a', 120, 230, 50, 10), foe('4', 'foe-automate-1b', 200, 250, 80, 10), red('3B', 211, 250, 'steam'), { room: '1', elements: [spiral(105, 180, 55, 300, 'right')] }],
@@ -281,7 +279,6 @@ export const FEATURES: Record<string, Feature[]> = {
     red('3B', 211, 250, 'steam'),
     { room: '1', elements: [tee(250, 300, { down: [90, 300] }, { climb: 'right' }, { lever: 'lv-s4' }), lever('lv-s4', 160, 286)] },
   ],
-  'steam-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 338, exitY: 230 })] }],
 
   // ——— Ère 5.
   'future-1': [
@@ -292,7 +289,6 @@ export const FEATURES: Record<string, Feature[]> = {
   'future-2': [foe('2', 'foe-drone-2a', 190, 250, 100, 16), foe('3B', 'foe-drone-2b', 270, 150, 60, 16), red('4', 211, 250, 'future'), { room: '3A', elements: [outside(130, 330, 'right', { id: 'f2-b', top: 70, backY: 300, backX: 318 })] }],
   'future-3': [foe('2', 'foe-drone-3a', 150, 310, 80, 17), foe('4', 'foe-drone-3b', 170, 370, 100, 17), red('3B', 211, 250, 'future'), { room: '1', elements: [express(330, 280, 'right', 2, [330, 286])] }],
   'future-4': [foe('3A', 'foe-drone-4', 150, 250, 80, 18), red('4', 177, 250, 'future'), { room: '2', elements: [outside(200, 250, 'left', { id: 'f4-r', style: 'rail', top: 60, backY: 300, backX: 80 })] }],
-  'future-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 338, exitY: 230 })] }],
 };
 
 /** Objets au plus par salle (hors murs, plaques, portail, cages, portes et pièces). */

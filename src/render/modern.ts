@@ -493,9 +493,9 @@ export function drawBoilerTotem(g: G, tt: Totem, t: number, neon: boolean): void
 }
 
 /** Le Colosse à Vapeur : automate-chaudière à deux cheminées. */
-export function drawColossus(g: G, b: BossEntity, t: number, open: boolean): void {
+/** Jet de vapeur du Colosse (préparation pointillée, puis panache). */
+export function drawColossusFx(g: G, b: BossEntity, t: number): void {
   const c = b instanceof ColossusBoss ? b : null;
-  // Jet de vapeur vers le bas (préparation puis souffle).
   if (c && c.blastT > 0) {
     const wind = c.blastT < BLAST_WINDUP;
     if (wind) {
@@ -507,73 +507,25 @@ export function drawColossus(g: G, b: BossEntity, t: number, open: boolean): voi
       g.restore();
     } else plume(g, b.x, b.y + 40, 0, 1, BLAST_LEN, BLAST_HALF, t * 1.5, 1);
   }
-  const hurt = b.hurt > 0;
-  g.save();
-  g.translate(b.x, b.y);
-  if (hurt) g.translate((Math.random() - 0.5) * 6, 0);
-  // Bras-pistons.
-  for (const s of [-1, 1]) {
-    g.fillStyle = '#3a3a42';
-    g.fillRect(s * 44 - 6, -10 + Math.sin(t * 3 + s) * 6, 12, 40);
-    gear(g, s * 50, -14, 14, 8, t * s * 2, '#b87333', '#2a1a0e');
+}
+
+/** Laser (sous le corps) ou bouclier hexagonal (par-dessus) de l'Intelligence. */
+export function drawWardenFx(g: G, b: BossEntity, t: number, open: boolean, layer: 'under' | 'over'): void {
+  const w = b instanceof WardenBoss ? b : null;
+  if (layer === 'under') {
+    if (w?.laserOn) {
+      const x2 = b.x + Math.cos(w.laser) * LASER_LEN;
+      const y2 = b.y + Math.sin(w.laser) * LASER_LEN;
+      neonLine(g, [b.x + Math.cos(w.laser) * 40, b.y + Math.sin(w.laser) * 40, x2, y2], '#ff3a5a', 4, 0.95);
+      glow(g, x2, y2, 18, 'rgba(255,58,90,0.7)');
+    } else if (w) glow(g, b.x, b.y + 30, 22, `rgba(255,58,90,${0.2 + Math.sin(t * 8) * 0.1})`);
+    return;
   }
-  // Cheminées.
-  for (const s of [-1, 1]) {
-    g.fillStyle = '#2a2a30';
-    g.fillRect(s * 22 - 7, -72, 14, 34);
-    g.fillStyle = '#c88a3a';
-    g.fillRect(s * 22 - 9, -74, 18, 5);
-    plume(g, s * 22, -76, 0, -1, 40, 10, t + s, 0.6);
+  if (!open) {
+    const pts: number[] = [];
+    for (let i = 0; i <= 6; i++) pts.push(b.x + Math.cos((i / 6) * TAU + t * 0.3) * 58, b.y + Math.sin((i / 6) * TAU + t * 0.3) * 58);
+    neonLine(g, pts, '#5fe8ff', 2.5, 0.75 + Math.sin(t * 4) * 0.15);
   }
-  // Corps : chaudière riveté.
-  const gr = g.createLinearGradient(-48, -40, 48, 40);
-  gr.addColorStop(0, hurt ? '#ffffff' : '#6a6a74');
-  gr.addColorStop(1, hurt ? '#ffd0c0' : '#2a2a32');
-  g.fillStyle = gr;
-  g.beginPath();
-  g.roundRect(-46, -42, 92, 80, 18);
-  g.fill();
-  g.strokeStyle = '#c88a3a';
-  g.lineWidth = 4;
-  g.stroke();
-  for (let i = 0; i < 8; i++) rivet(g, -38 + i * 11, -35, 2);
-  // Yeux-hublots.
-  for (const s of [-1, 1]) {
-    g.fillStyle = '#c88a3a';
-    g.beginPath();
-    g.arc(s * 20, -14, 11, 0, TAU);
-    g.fill();
-    g.fillStyle = c?.blastT ? '#ff5a2a' : '#ffd45c';
-    g.beginPath();
-    g.arc(s * 20, -14, 7, 0, TAU);
-    g.fill();
-  }
-  // Porte de la chaudière : fermée (grille) ou ouverte (foyer).
-  if (open) {
-    glow(g, 0, 18, 40, 'rgba(255,120,40,0.7)');
-    g.fillStyle = '#5a0f08';
-    g.beginPath();
-    g.roundRect(-20, 4, 40, 28, 6);
-    g.fill();
-    g.fillStyle = '#ffb040';
-    g.beginPath();
-    g.arc(0, 20, 9 + Math.sin(t * 12) * 2, 0, TAU);
-    g.fill();
-  } else {
-    g.fillStyle = '#1a1a1e';
-    g.beginPath();
-    g.roundRect(-20, 4, 40, 28, 6);
-    g.fill();
-    g.strokeStyle = '#8a5a2a';
-    g.lineWidth = 3;
-    for (let x = -12; x <= 12; x += 8) {
-      g.beginPath();
-      g.moveTo(x, 6);
-      g.lineTo(x, 30);
-      g.stroke();
-    }
-  }
-  g.restore();
 }
 
 // ————————————————————————————————————— Néo-Orbite
@@ -862,67 +814,6 @@ export function drawTurret(g: G, c: Crossbowman, t: number): void {
   g.beginPath();
   g.arc(c.x, c.y, 4, 0, TAU);
   g.fill();
-}
-
-/** L’Intelligence Geôlière : un noyau de calcul derrière un bouclier, et son laser. */
-export function drawWarden(g: G, b: BossEntity, t: number, open: boolean): void {
-  const w = b instanceof WardenBoss ? b : null;
-  if (w?.laserOn) {
-    const x2 = b.x + Math.cos(w.laser) * LASER_LEN;
-    const y2 = b.y + Math.sin(w.laser) * LASER_LEN;
-    neonLine(g, [b.x + Math.cos(w.laser) * 40, b.y + Math.sin(w.laser) * 40, x2, y2], '#ff3a5a', 4, 0.95);
-    glow(g, x2, y2, 18, 'rgba(255,58,90,0.7)');
-  } else if (w) {
-    // Pause : le canon se recharge (lueur qui monte).
-    glow(g, b.x, b.y + 30, 22, `rgba(255,58,90,${0.2 + Math.sin(t * 8) * 0.1})`);
-  }
-  const hurt = b.hurt > 0;
-  g.save();
-  g.translate(b.x, b.y);
-  if (hurt) g.translate((Math.random() - 0.5) * 6, 0);
-  // Anneaux orbitaux.
-  for (let i = 0; i < 3; i++) {
-    g.save();
-    g.rotate(t * (0.6 + i * 0.4) * (i % 2 ? -1 : 1));
-    g.strokeStyle = i === 1 ? 'rgba(255,77,216,0.7)' : 'rgba(95,232,255,0.7)';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.ellipse(0, 0, 62 - i * 6, 18 + i * 8, 0, 0, TAU);
-    g.stroke();
-    g.restore();
-  }
-  // Coque.
-  const gr = g.createRadialGradient(-12, -14, 4, 0, 0, 48);
-  gr.addColorStop(0, hurt ? '#ffffff' : '#e0e6f0');
-  gr.addColorStop(0.7, hurt ? '#ffc0d0' : '#6a7488');
-  gr.addColorStop(1, '#1a1e28');
-  g.fillStyle = gr;
-  g.beginPath();
-  g.arc(0, 0, 44, 0, TAU);
-  g.fill();
-  // Œil central.
-  g.fillStyle = '#0c1220';
-  g.beginPath();
-  g.ellipse(0, 0, 24, 18, 0, 0, TAU);
-  g.fill();
-  const look = w?.laser ?? Math.PI / 2;
-  const ec = open ? '#7dff8a' : '#ff3a5a';
-  glow(g, Math.cos(look) * 8, Math.sin(look) * 6, 22, open ? 'rgba(125,255,138,0.6)' : 'rgba(255,58,90,0.6)');
-  g.fillStyle = ec;
-  g.beginPath();
-  g.arc(Math.cos(look) * 8, Math.sin(look) * 6, 8, 0, TAU);
-  g.fill();
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  g.arc(Math.cos(look) * 8 - 2, Math.sin(look) * 6 - 2, 2.5, 0, TAU);
-  g.fill();
-  g.restore();
-  // Bouclier hexagonal (coupé quand la séquence est faite).
-  if (!open) {
-    const pts: number[] = [];
-    for (let i = 0; i <= 6; i++) pts.push(b.x + Math.cos((i / 6) * TAU + t * 0.3) * 56, b.y + Math.sin((i / 6) * TAU + t * 0.3) * 56);
-    neonLine(g, pts, '#5fe8ff', 2.5, 0.75 + Math.sin(t * 4) * 0.15);
-  }
 }
 
 // ————————————————————————————————————— Décor

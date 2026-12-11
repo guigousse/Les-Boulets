@@ -46,6 +46,9 @@ import { BOSS_PHASES, SLAM_RANGE, SLAM_WINDUP,
   Roamer,
   Crossbowman,
   DragonBoss,
+  ColossusBoss,
+  WardenBoss,
+  BLAST_WINDUP,
   SteamVent,
   PipeMouth,
   Ramp,
@@ -78,6 +81,8 @@ import { Camera } from './camera';
 import { castleTile, desertTile, isEgyptLevel, isMedievalLevel, jungleTile, leaf, paintRoom, rng, stoneWall } from './decor';
 import type { Kind } from './decor';
 import { drawRampDeck, drawRampMouth, drawSecret } from './ramps';
+import * as B from './bosses';
+import type { BossLook } from './bosses';
 import { Particles } from './particles';
 import * as M from './modern';
 import type { ModernEra } from './modern';
@@ -2119,78 +2124,40 @@ export class WorldRenderer {
   }
 
   private drawBoss(ctx: CanvasRenderingContext2D, b: BossEntity, s: GameSession): void {
-    if (b.def.id === 'sphinx') return this.drawSphinx(ctx, b, s);
-    if (b.def.id === 'dragon') return this.drawDragon(ctx, b, s);
-    if (b.def.id === 'colossus' || b.def.id === 'warden') {
-      const open = s.runtime.isSolved(b.def.vulnerableWhen);
-      if (b.def.id === 'colossus') M.drawColossus(ctx, b, this.time, open);
-      else M.drawWarden(ctx, b, this.time, open);
-      return this.drawBossBar(ctx, b, s, open);
-    }
     const open = s.runtime.isSolved(b.def.vulnerableWhen);
-    const hurt = b.hurt > 0;
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    if (hurt) ctx.translate((Math.random() - 0.5) * 6, 0);
-    ctx.strokeStyle = '#1f5a40';
-    ctx.lineWidth = 26;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let i = 0; i <= 10; i++) ctx.lineTo(-60 - i * 14, Math.sin(this.time * 3 + i * 0.7) * 14 - 10);
-    ctx.stroke();
-    ctx.strokeStyle = '#3fa078';
-    ctx.lineWidth = 18;
-    ctx.stroke();
-    ctx.fillStyle = hurt ? '#ffffff' : '#3fa078';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 50, 42, 0, 0, TAU);
-    ctx.fill();
-    ctx.strokeStyle = '#123a28';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = '#2f7a5a';
-    for (let i = 0; i < 7; i++) {
-      ctx.beginPath();
-      ctx.arc(-36 + i * 12, -30, 6, 0, TAU);
-      ctx.fill();
-    }
-    const feathers = ['#e0473c', '#ffd45c', '#3fb6c9', '#e0473c', '#ffd45c'];
-    feathers.forEach((c, i) => {
-      ctx.fillStyle = c;
-      ctx.beginPath();
-      ctx.ellipse(-30 + i * 15, -50, 6, 18, (i - 2) * 0.3, 0, TAU);
-      ctx.fill();
-    });
-    for (const side of [-1, 1]) {
-      ctx.fillStyle = '#ffd45c';
-      ctx.beginPath();
-      ctx.ellipse(side * 20, -8, 10, 7, 0, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = '#000';
-      ctx.fillRect(side * 20 - 2, -14, 4, 12);
-    }
-    if (open) {
-      ctx.fillStyle = '#5a0f12';
-      ctx.beginPath();
-      ctx.ellipse(0, 18, 26, 16 + Math.sin(this.time * 10) * 2, 0, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = '#ff5a5a';
-      ctx.beginPath();
-      ctx.arc(0, 18, 8 + Math.sin(this.time * 12) * 2, 0, TAU);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = '#a89c80';
-      ctx.fillRect(-30, 8, 60, 20);
-      ctx.strokeStyle = '#5a5040';
-      ctx.lineWidth = 2;
-      for (let x = -24; x <= 24; x += 12) {
-        ctx.beginPath();
-        ctx.moveTo(x, 8);
-        ctx.lineTo(x, 28);
-        ctx.stroke();
+    const dx = s.ball.x - b.x;
+    const dy = s.ball.y - b.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const look: BossLook = { t: this.time, open, lookX: dx / d, lookY: dy / d, attack: 0 };
+    if (b instanceof DragonBoss) {
+      look.open = b.breathT > 0 || s.isHot();
+      look.attack = b.breathing ? 1 : b.breathT > 0 ? b.breathT / BREATH_WINDUP : 0;
+      if (b.breathing) this.drawBreath(ctx, b);
+      B.drawDragon(ctx, b, look);
+      this.drawBossBar(ctx, b, s, false);
+      if (!s.isHot()) {
+        ctx.font = `12px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#1a0d05';
+        ctx.strokeText('SEUL LE FEU L’ENTAME', b.x, b.y - 96);
+        ctx.fillStyle = '#ffb070';
+        ctx.fillText('SEUL LE FEU L’ENTAME', b.x, b.y - 96);
       }
+      return;
     }
-    ctx.restore();
+    if (b instanceof ColossusBoss) {
+      look.attack = b.blastT > 0 ? Math.min(1, b.blastT / BLAST_WINDUP) : 0;
+      M.drawColossusFx(ctx, b, this.time);
+      B.drawColossus(ctx, b, look);
+    } else if (b instanceof WardenBoss) {
+      look.attack = b.laserOn ? 1 : 0;
+      M.drawWardenFx(ctx, b, this.time, open, 'under');
+      B.drawWarden(ctx, b, look, b.laserOn ? b.laser : null);
+      M.drawWardenFx(ctx, b, this.time, open, 'over');
+    } else if (b.def.id === 'sphinx') B.drawSphinx(ctx, b, look);
+    else B.drawSerpent(ctx, b, look);
     this.drawBossBar(ctx, b, s, open);
   }
 
@@ -2838,144 +2805,6 @@ export class WorldRenderer {
     }
     ctx.restore();
     this.glow(ctx, f.x0 + w / 2, f.y0 + h / 2, Math.max(w, h) * 0.8, 'rgba(255,120,40,0.35)');
-  }
-
-  /** Le Dragon d'Airain : bronze riveté, ailes déployées ; la gueule s'ouvre quand les cloches sonnent. */
-  private drawDragon(ctx: CanvasRenderingContext2D, b: BossEntity, s: GameSession): void {
-    const dragon = b as DragonBoss;
-    // Gueule ouverte : il souffle, ou le boulet est en feu (il peut l'entamer).
-    const open = dragon.breathT > 0 || s.isHot();
-    if (dragon.breathing) this.drawBreath(ctx, dragon);
-    const hurt = b.hurt > 0;
-    const t = this.time;
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    if (hurt) ctx.translate((Math.random() - 0.5) * 6, 0);
-    const bronze = hurt ? '#ffffff' : '#b07a3a';
-    const dark = '#5a3a18';
-    // Ailes.
-    for (const side of [-1, 1]) {
-      const flap = Math.sin(t * 3) * 0.15;
-      ctx.save();
-      ctx.rotate(side * flap);
-      ctx.fillStyle = '#7a4a22';
-      ctx.strokeStyle = dark;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(side * 30, -10);
-      ctx.lineTo(side * 120, -60);
-      ctx.lineTo(side * 110, -20);
-      ctx.lineTo(side * 128, 0);
-      ctx.lineTo(side * 100, 10);
-      ctx.lineTo(side * 108, 34);
-      ctx.lineTo(side * 40, 16);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#c8924a';
-      ctx.lineWidth = 2;
-      for (const [x, y] of [[120, -60], [128, 0], [108, 34]] as const) {
-        ctx.beginPath();
-        ctx.moveTo(side * 34, 0);
-        ctx.lineTo(side * x, y);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-    // Corps.
-    const g = ctx.createRadialGradient(-12, -14, 6, 0, 0, 52);
-    g.addColorStop(0, hurt ? '#ffffff' : '#e8b060');
-    g.addColorStop(1, bronze);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(0, 4, 48, 42, 0, 0, TAU);
-    ctx.fill();
-    ctx.strokeStyle = dark;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    // Écailles rivetées.
-    ctx.fillStyle = 'rgba(90,58,24,0.6)';
-    for (let row = 0; row < 3; row++)
-      for (let i = -2; i <= 2; i++) {
-        ctx.beginPath();
-        ctx.arc(i * 14 + (row % 2) * 7, 14 + row * 10, 3, 0, TAU);
-        ctx.fill();
-      }
-    // Cornes.
-    ctx.fillStyle = '#e8d8b0';
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(side * 14, -30);
-      ctx.quadraticCurveTo(side * 34, -52, side * 30, -66);
-      ctx.quadraticCurveTo(side * 26, -48, side * 6, -34);
-      ctx.closePath();
-      ctx.fill();
-    }
-    // Yeux.
-    for (const side of [-1, 1]) {
-      ctx.fillStyle = open ? '#ff5a3a' : '#ffd45c';
-      ctx.beginPath();
-      ctx.ellipse(side * 18, -14, 9, 6, side * 0.3, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = '#000';
-      ctx.fillRect(side * 18 - 1.5, -19, 3, 10);
-    }
-    // Gueule : fermée par une mâchoire de bronze, ouverte sur le brasier.
-    if (open) {
-      ctx.fillStyle = '#3a0a06';
-      ctx.beginPath();
-      ctx.ellipse(0, 18, 26, 16 + Math.sin(t * 10) * 2, 0, 0, TAU);
-      ctx.fill();
-      const fire = ctx.createRadialGradient(0, 18, 2, 0, 18, 20);
-      fire.addColorStop(0, '#fff0a0');
-      fire.addColorStop(0.5, '#ff8a2a');
-      fire.addColorStop(1, 'rgba(255,60,20,0)');
-      ctx.fillStyle = fire;
-      ctx.beginPath();
-      ctx.arc(0, 18, 18 + Math.sin(t * 12) * 2, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = '#f4ecd8';
-      for (let i = -2; i <= 2; i++) {
-        ctx.beginPath();
-        ctx.moveTo(i * 9 - 4, 4);
-        ctx.lineTo(i * 9, 12);
-        ctx.lineTo(i * 9 + 4, 4);
-        ctx.fill();
-      }
-    } else {
-      ctx.fillStyle = '#8a5a24';
-      ctx.fillRect(-28, 8, 56, 20);
-      ctx.strokeStyle = dark;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-28, 8, 56, 20);
-      ctx.fillStyle = '#d8a050';
-      for (let x = -22; x <= 22; x += 11) {
-        ctx.beginPath();
-        ctx.arc(x, 18, 2.5, 0, TAU);
-        ctx.fill();
-      }
-      // Fumée des naseaux.
-      ctx.fillStyle = 'rgba(200,200,200,0.35)';
-      for (const side of [-1, 1]) {
-        const k = (t * 0.8 + (side > 0 ? 0.5 : 0)) % 1;
-        ctx.beginPath();
-        ctx.arc(side * (8 + k * 10), -2 - k * 26, 3 + k * 6, 0, TAU);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-    this.drawBossBar(ctx, b, s, false);
-    // Écailles d'airain : rappel que seul le feu l'entame.
-    if (!s.isHot()) {
-      ctx.font = `12px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#1a0d05';
-      ctx.strokeText('SEUL LE FEU L’ENTAME', b.x, b.y - 96);
-      ctx.fillStyle = '#ffb070';
-      ctx.fillText('SEUL LE FEU L’ENTAME', b.x, b.y - 96);
-    }
   }
 
   /** Souffle du dragon : cône de flammes vers le bas. */
@@ -3745,112 +3574,6 @@ export class WorldRenderer {
       ctx.stroke();
     }
     ctx.restore();
-  }
-
-  /** Le Sphinx mécanique : tête de pharaon en grès, pattes de lion, ventre d'engrenages. */
-  private drawSphinx(ctx: CanvasRenderingContext2D, b: BossEntity, s: GameSession): void {
-    const open = s.runtime.isSolved(b.def.vulnerableWhen);
-    const hurt = b.hurt > 0;
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    if (hurt) ctx.translate((Math.random() - 0.5) * 6, 0);
-    // Corps de lion allongé, pattes en avant.
-    ctx.fillStyle = hurt ? '#ffffff' : '#c8965a';
-    ctx.beginPath();
-    ctx.ellipse(0, 26, 74, 22, 0, 0, TAU);
-    ctx.fill();
-    for (const side of [-1, 1]) {
-      ctx.fillStyle = hurt ? '#ffffff' : '#b8864a';
-      ctx.beginPath();
-      ctx.roundRect(side * 44 - 16, 30, 32, 16, 8);
-      ctx.fill();
-      ctx.strokeStyle = '#5a3a18';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    // Engrenage du poitrail (tourne ; visible quand la garde est ouverte).
-    ctx.save();
-    ctx.translate(0, 24);
-    ctx.rotate(this.time * (open ? 4 : 1));
-    ctx.fillStyle = open ? '#ff8a3a' : '#7a5a30';
-    for (let i = 0; i < 10; i++) {
-      ctx.rotate(TAU / 10);
-      ctx.fillRect(-3, -17, 6, 6);
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, 12, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-    // Némès rayé bleu et or.
-    ctx.fillStyle = '#2a4a9a';
-    ctx.beginPath();
-    ctx.moveTo(-40, 12);
-    ctx.lineTo(-30, -40);
-    ctx.quadraticCurveTo(0, -60, 30, -40);
-    ctx.lineTo(40, 12);
-    ctx.lineTo(22, 12);
-    ctx.lineTo(22, -14);
-    ctx.lineTo(-22, -14);
-    ctx.lineTo(-22, 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#ffd45c';
-    ctx.lineWidth = 3;
-    for (let k = -3; k <= 3; k++) {
-      ctx.beginPath();
-      ctx.moveTo(k * 9, -50 + Math.abs(k) * 2);
-      ctx.lineTo(k * 12, 10);
-      ctx.stroke();
-    }
-    // Visage.
-    ctx.fillStyle = hurt ? '#ffffff' : '#d8a868';
-    ctx.beginPath();
-    ctx.roundRect(-20, -34, 40, 44, 10);
-    ctx.fill();
-    ctx.strokeStyle = '#5a3a18';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    // Uræus.
-    ctx.fillStyle = '#ffd45c';
-    ctx.beginPath();
-    ctx.ellipse(0, -40, 5, 9, 0, 0, TAU);
-    ctx.fill();
-    // Yeux fardés (rougeoient quand il charge).
-    for (const side of [-1, 1]) {
-      ctx.fillStyle = open ? '#ff5a3a' : '#fff3d0';
-      ctx.beginPath();
-      ctx.ellipse(side * 9, -18, 6, 3.5, 0, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = '#1a1209';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(side * 3, -18);
-      ctx.lineTo(side * 18, -19);
-      ctx.stroke();
-      ctx.fillStyle = '#1a1209';
-      ctx.beginPath();
-      ctx.arc(side * 9, -18, 2, 0, TAU);
-      ctx.fill();
-    }
-    // Bouche / barbe postiche.
-    ctx.fillStyle = '#1a1209';
-    ctx.fillRect(-6, -4, 12, 2);
-    ctx.fillStyle = '#2a4a9a';
-    ctx.beginPath();
-    ctx.roundRect(-5, 10, 10, 14, 3);
-    ctx.fill();
-    ctx.strokeStyle = '#ffd45c';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    if (open) {
-      ctx.strokeStyle = `rgba(255,120,60,${0.5 + Math.sin(this.time * 10) * 0.3})`;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(0, 24, 22, 0, TAU);
-      ctx.stroke();
-    }
-    ctx.restore();
-    this.drawBossBar(ctx, b, s, open);
   }
 
   /** Flipper en jade cerclé d'or. */
