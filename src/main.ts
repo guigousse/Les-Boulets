@@ -49,7 +49,8 @@ progress.claimRewards();
 const synth = new Synth();
 synth.muted = progress.data.muted;
 const music = new Music();
-music.muted = progress.data.muted;
+music.muted = progress.musicOff;
+haptics.enabled = !progress.data.hapticsOff;
 synth.onReady = (c, dest) => music.attach(c, dest);
 // Le son ne peut démarrer qu'après un geste : le premier toucher, où qu'il soit.
 window.addEventListener('pointerdown', () => synth.unlock(), { once: true, capture: true });
@@ -142,10 +143,11 @@ input.onPause = () => {
 
 const menuActions = {
   play: (level: LevelEntry, world: WorldDef) => start(level, world),
-  toggleMute: () => {
-    progress.setMuted(!progress.data.muted);
+  applySettings: () => {
     synth.muted = progress.data.muted;
-    music.muted = progress.data.muted;
+    music.muted = progress.musicOff;
+    haptics.enabled = !progress.data.hapticsOff;
+    if (haptics.enabled) haptics.pulse(30);
   },
   isWorldUnlocked: (id: string) => dev || progress.isWorldUnlocked(id),
   isUnlocked: (id: string) => dev || progress.isUnlocked(id),

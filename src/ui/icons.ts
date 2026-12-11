@@ -29,7 +29,8 @@ export type IconName =
   | 'wind'
   | 'horn'
   | 'vibrate'
-  | 'hand';
+  | 'hand'
+  | 'note';
 
 const P: Record<IconName, string> = {
   shield: '<path d="M12 2.5 20 5.5v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><path class="d" d="M12 6v12M7.5 10.5h9"/>',
@@ -60,6 +61,7 @@ const P: Record<IconName, string> = {
   horn: '<path d="M3 10h3l11-6v16L6 14H3z"/><path d="M17 8a4 4 0 0 1 0 8z"/><path class="d" d="M6 14l1.5 6h3L9 14.8"/>',
   vibrate: '<path d="M8 3h8v18H8z"/><path class="o" d="M4 8v8M20 8v8"/>',
   hand: '<path d="M7 21v-6.5L4.5 11a1.6 1.6 0 0 1 2.4-2l1.6 1.6V4.5a1.5 1.5 0 0 1 3 0V10V3.5a1.5 1.5 0 0 1 3 0V10V5a1.5 1.5 0 0 1 3 0v10c0 3-2 6-5 6z"/>',
+  note: '<path class="o" d="M9 18.5V5l11-2.5v13"/><ellipse cx="6.5" cy="18.5" rx="3.2" ry="2.6"/><ellipse cx="17.5" cy="15.5" rx="3.2" ry="2.6"/>',
 };
 
 /** SVG en ligne, prêt à glisser dans du HTML. */

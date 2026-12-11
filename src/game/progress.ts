@@ -52,7 +52,12 @@ export interface SaveData {
   boulets: Record<string, string[]>;
   knights: string[];
   activeKnight: string | null;
+  /** Effets sonores coupés. */
   muted: boolean;
+  /** Musique coupée (absent des anciennes sauvegardes : suit alors `muted`). */
+  musicOff?: boolean;
+  /** Vibrations coupées. */
+  hapticsOff?: boolean;
   /** Ancien mode chrono (retiré) : niveaux réussis dans le temps, qui gardent leur étoile « temps ». */
   chrono: Record<string, number>;
   /**
@@ -579,6 +584,16 @@ export class Progress {
 
   setMuted(m: boolean): void {
     this.data.muted = m;
+    this.save();
+  }
+
+  get musicOff(): boolean {
+    return this.data.musicOff ?? this.data.muted;
+  }
+
+  /** Réglages : musique, effets sonores, vibrations. */
+  setPref(key: 'muted' | 'musicOff' | 'hapticsOff', off: boolean): void {
+    this.data[key] = off;
     this.save();
   }
 

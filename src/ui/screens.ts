@@ -52,7 +52,8 @@ export interface BoostOffer {
 
 export interface MenuActions {
   play(level: LevelEntry, world: WorldDef): void;
-  toggleMute(): void;
+  /** Les réglages ont changé : à répercuter sur le son et les vibrations. */
+  applySettings(): void;
   isWorldUnlocked(worldId: string): boolean;
   isUnlocked(levelId: string): boolean;
 }
@@ -118,7 +119,7 @@ export class Screens {
     const top = el('header', 'main-top');
     top.append(this.walletButton(actions));
     top.append(button('?', 'icon round', () => this.help()));
-    top.append(this.muteButton(actions));
+    top.append(this.settingsButton(actions));
     this.root.append(top);
 
     const skin = this.progress.activeSkin();
@@ -591,13 +592,46 @@ export class Screens {
     render();
   }
 
-  private muteButton(actions: MenuActions): HTMLButtonElement {
-    const mute = button(icon(this.progress.data.muted ? 'mute' : 'sound'), 'icon round', () => {
-      actions.toggleMute();
-      mute.innerHTML = icon(this.progress.data.muted ? 'mute' : 'sound');
-    });
-    return mute;
+  private settingsButton(actions: MenuActions): HTMLButtonElement {
+    const b = button(icon('gear'), 'icon round', () => this.settings(actions));
+    b.setAttribute('aria-label', 'Réglages');
+    return b;
   }
+
+  /** Réglages : musique, effets sonores, vibrations. */
+  settings(actions: MenuActions): void {
+    const modal = this.modal();
+    const card = modal.querySelector('.card')!;
+    const render = () => {
+      card.innerHTML = '<h2>Réglages</h2>';
+      const list = el('div', 'settings');
+      const row = (ic: Parameters<typeof icon>[0], label: string, on: boolean, flip: () => void) => {
+        const r = button(
+          `${icon(ic)}<span>${label}</span><i class="switch ${on ? 'on' : ''}"><b></b></i>`,
+          `setting ${on ? 'on' : ''}`,
+          () => {
+            flip();
+            actions.applySettings();
+            render();
+          },
+        );
+        r.setAttribute('role', 'switch');
+        r.setAttribute('aria-checked', String(on));
+        list.append(r);
+      };
+      const p = this.progress;
+      row('note', 'Musique', !p.musicOff, () => p.setPref('musicOff', !p.musicOff));
+      row('sound', 'Effets sonores', !p.data.muted, () => p.setPref('muted', !p.data.muted));
+      row('vibrate', 'Vibrations', !p.data.hapticsOff, () => p.setPref('hapticsOff', !p.data.hapticsOff));
+      card.append(list);
+      card.append(el('p', 'hint small credits', 'Les Boulets · conception, code, musique et sons générés en direct.'));
+      const act = el('div', 'actions');
+      act.append(button('Fermer', 'ghost', () => modal.remove()));
+      card.append(act);
+    };
+    render();
+  }
+
 
   /** Rangée des boulets d'un niveau : en couleur si libérés, en silhouette sinon. */
   private portraitRow(lvl: LevelEntry, size: number): string {

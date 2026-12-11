@@ -629,3 +629,14 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .node .num .ico { width: 26px; height: 26px; vertical-align: middle; }
 .node .go .ico { width: 18px; height: 18px; vertical-align: middle; }
 .btn.map-btn { margin: 2px 0 4px; padding: 8px 20px; font: 16px var(--display); letter-spacing: 1px; }
+/* Réglages */
+.settings { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 6px; }
+.btn.setting { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; font: 18px var(--display); }
+.btn.setting .ico { width: 26px; height: 26px; color: #9a8a74; }
+.btn.setting.on .ico { color: var(--gold); }
+.btn.setting span { flex: 1; }
+.switch { position: relative; width: 50px; height: 28px; border-radius: 14px; background: rgba(0,0,0,.45); box-shadow: inset 0 2px 4px rgba(0,0,0,.5); transition: background .2s; flex: none; }
+.switch b { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #d9c9a8; box-shadow: 0 2px 3px rgba(0,0,0,.5); transition: transform .2s; }
+.switch.on { background: color-mix(in srgb, var(--gold) 75%, #6a4208); }
+.switch.on b { transform: translateX(22px); background: #fff7dc; }
+.credits { margin-top: 10px; opacity: .7; text-align: center; }
