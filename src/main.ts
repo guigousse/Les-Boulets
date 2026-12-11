@@ -5,6 +5,8 @@
 import '@fontsource/lilita-one/400.css';
 import './ui/style.css';
 import { Synth } from './audio/synth';
+import { Music } from './audio/music';
+import type { MusicId } from './audio/music';
 import { WORLDS, findLevel } from './data/worlds';
 import type { LevelEntry, WorldDef } from './data/types';
 import { Progress } from './game/progress';
@@ -46,6 +48,11 @@ const progress = new Progress(storage);
 progress.claimRewards();
 const synth = new Synth();
 synth.muted = progress.data.muted;
+const music = new Music();
+music.muted = progress.data.muted;
+synth.onReady = (c, dest) => music.attach(c, dest);
+// Le son ne peut démarrer qu'après un geste : le premier toucher, où qu'il soit.
+window.addEventListener('pointerdown', () => synth.unlock(), { once: true, capture: true });
 const screens = new Screens(ui, progress);
 const renderer = new WorldRenderer(WORLDS[0]!.theme);
 const input = new Input(canvas);
@@ -138,6 +145,7 @@ const menuActions = {
   toggleMute: () => {
     progress.setMuted(!progress.data.muted);
     synth.muted = progress.data.muted;
+    music.muted = progress.data.muted;
   },
   isWorldUnlocked: (id: string) => dev || progress.isWorldUnlocked(id),
   isUnlocked: (id: string) => dev || progress.isUnlocked(id),
@@ -150,6 +158,8 @@ function showMenu(): void {
   session = null;
   input.enabled = false;
   input.clear();
+  music.play('menu');
+  music.setIntensity(0.8);
   if (current) screens.era(current.world, menuActions);
   else screens.home(menuActions);
 }
@@ -162,6 +172,8 @@ function start(level: LevelEntry, world: WorldDef): void {
   screens.setEra(world.id);
   renderer.setTheme(world.theme);
   renderer.reset();
+  music.play(world.id as MusicId, { boss: !!level.isBoss });
+  music.duck(false);
   session = new GameSession(level.load(), sink, {
     knightId: progress.data.activeKnight,
     perks: progress.perks(),
@@ -187,6 +199,7 @@ function pause(): void {
   bankPartial();
   mode = 'paused';
   input.clear();
+  music.duck(true);
   screens.pause(
     resume,
     restart,
@@ -199,6 +212,7 @@ function restart(): void {
 }
 
 function resume(): void {
+  music.duck(false);
   screens.clear();
   mode = 'playing';
   input.clear();
@@ -209,10 +223,12 @@ function gameOver(): void {
   mode = 'over';
   input.clear();
   haptics.notify('error');
+  music.duck(true);
   bankPartial();
   const cp = session.checkpoint.section;
   const label = cp === 0 ? 'début du niveau' : `checkpoint ${cp}`;
   const back = () => {
+    music.duck(false);
     screens.clear();
     mode = 'playing';
     input.clear();
@@ -256,6 +272,7 @@ function celebrate(): void {
   const coins = bankFinal();
   synth.fanfare();
   haptics.notify('success');
+  music.duck(true);
   const lvl = current;
   screens.celebration({
     levelName: lvl.level.name,
@@ -295,6 +312,8 @@ function frame(now: number): void {
       if ((st.left && !held.left) || (st.right && !held.right)) haptics.pulse(6);
       held = { left: st.left, right: st.right };
       session.update(dt, input.state);
+      // La musique s'étoffe avec le multiplicateur de combo.
+      music.setIntensity(0.3 + 0.7 * Math.min(1, (session.run.multiplier - 1) / 4));
       hintTimer = Math.max(0, hintTimer - dt);
       if (session.status === 'dead') gameOver();
       if (session.status === 'complete') {

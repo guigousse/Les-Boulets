@@ -12,6 +12,8 @@ export class Synth {
   private noiseBuf: AudioBuffer | null = null;
   private last = new Map<string, number>();
   muted = false;
+  /** Appelé une fois le contexte audio créé (la musique s'y branche). */
+  onReady: ((ctx: AudioContext, dest: AudioNode) => void) | null = null;
 
   /** À appeler depuis un gestionnaire d'événement utilisateur. */
   unlock(): void {
@@ -27,6 +29,7 @@ export class Synth {
     const comp = this.ctx.createDynamicsCompressor();
     this.master.connect(comp);
     comp.connect(this.ctx.destination);
+    this.onReady?.(this.ctx, comp);
     const len = this.ctx.sampleRate * 0.5;
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
