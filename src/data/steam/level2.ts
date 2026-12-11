@@ -36,7 +36,7 @@ export function steam2(): LevelDef {
               { type: 'target', id: 'jauge-1', x: 72, y: 112, variant: 'gauge' },
               { type: 'pipe', id: 'n-drop', x: 100, y: 52, out: 100, power: 250 },
               { type: 'pipe', id: 'n-out', x: 108, y: 184, out: 0, to: 'h-out', via: [150, 184, 150, 50] },
-              { type: 'pipe', id: 'h-out', x: 200, y: 50, out: 110, power: 300 },
+              { type: 'pipe', id: 'h-out', x: 200, y: 50, out: 115, power: 300 },
               { type: 'pipe', id: 'h-in', x: 250, y: 330, out: -90, to: 'n-drop', via: [250, 240, 180, 240, 180, 30, 100, 30] },
               { type: 'cage', bouletId: 'b1', x: 250, y: 170, hp: 2 },
               { type: 'bumper', x: 160, y: 310, r: 18 },
