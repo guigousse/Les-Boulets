@@ -16,7 +16,7 @@ function validate(def: LevelDef): void {
     elements(def).flatMap((e) =>
       e.type === 'roamer'
         ? [e.id, ...(e.key ? [e.key] : [])]
-        : e.type === 'target' || e.type === 'sunGlyph' || e.type === 'guard' || e.type === 'swordsman' || e.type === 'crossbow'
+        : e.type === 'target' || (e.type === 'ramp' && !!e.id) || e.type === 'sunGlyph' || e.type === 'guard' || e.type === 'swordsman' || e.type === 'crossbow'
           ? [e.id]
           : [],
     ),
@@ -47,6 +47,9 @@ function validate(def: LevelDef): void {
       }
     }
   });
+  // Un nom de miroir n'apparaît qu'une fois dans le niveau (sinon le jumeau d'une autre section répond).
+  const mirrorIds = elements(def).flatMap((e) => (e.type === 'mirror' ? [e.id] : []));
+  expect(new Set(mirrorIds).size, `${def.id} : miroirs en double`).toBe(mirrorIds.length);
   // Miroirs : chaque jumeau existe, dans la même section.
   for (const sec of def.sections) {
     const els = sec.rooms.flatMap((r) => r.elements);
@@ -77,7 +80,7 @@ function validate(def: LevelDef): void {
   for (const s of def.sections) expect(s.rooms[0]!.spawn, `${s.id} : point d'apparition`).toBeDefined();
 }
 
-const ERA1_BASES = new Set(['bumper', 'wall', 'target', 'cage', 'crackedWall', 'door', 'portal', 'boss', 'hint', 'coins', 'jar']);
+const ERA1_BASES = new Set<string>(['bumper', 'wall', 'target', 'cage', 'crackedWall', 'door', 'portal', 'boss', 'hint', 'coins', 'jar']);
 
 describe('Ère 1 — Ruines Aztèques (les bases)', () => {
   const era = WORLDS[0]!.levels;
@@ -132,6 +135,43 @@ describe('registre des mondes', () => {
       expect(w.levels).toHaveLength(5);
       expect(w.levels[4]!.isBoss).toBe(true);
     }
-    expect(playableOrder()).toEqual(['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4', 'aztec-5']);
+    expect(playableOrder()).toEqual(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
+  });
+});
+
+/** Mécanique propre à chaque ère, et celles qu'elle peut reprendre ponctuellement. */
+const ERAS: { id: string; own: string[]; reprises: string[]; knight: string }[] = [
+  { id: 'egypt', own: ['mirror'], reprises: [], knight: 'tonnerre' },
+  { id: 'medieval', own: ['guard', 'swordsman', 'crossbow'], reprises: ['mirror'], knight: 'aimant' },
+  { id: 'steam', own: ['steamVent', 'ramp'], reprises: ['mirror', 'guard'], knight: 'vapeur' },
+  { id: 'future', own: ['antigrav'], reprises: ['mirror', 'guard', 'steamVent'], knight: 'nova' },
+];
+
+describe.each(ERAS)('ère $id : une mécanique, des reprises ponctuelles', (era) => {
+  const levels = WORLDS.find((w) => w.id === era.id)!.levels;
+
+  test.each(levels.map((l) => [l.id, l] as const))('%s : cohérent, rien hors de l’ère', (_id, lvl) => {
+    const def = lvl.load!();
+    validate(def);
+    const allowed = new Set([...ERA1_BASES, ...era.own, ...era.reprises]);
+    for (const e of elements(def)) expect(allowed, `${def.id} : ${e.type}`).toContain(e.type);
+    // Une seule reprise par salle au plus.
+    for (const r of def.sections.flatMap((s) => s.rooms)) {
+      const rep = new Set(r.elements.filter((e) => era.reprises.includes(e.type)).map((e) => e.type));
+      expect(rep.size, `${def.id} salle ${r.id}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('le niveau 1 présente la mécanique de l’ère, sans reprise', () => {
+    const def = levels[0]!.load!();
+    const types = new Set<string>(elements(def).map((e) => e.type));
+    expect(era.own.some((t) => types.has(t))).toBe(true);
+    for (const t of era.reprises) expect(types.has(t), t).toBe(false);
+  });
+
+  test('3 sections par niveau ; le boss libère le chevalier de l’ère', () => {
+    for (const lvl of levels.slice(0, 4)) expect(lvl.load!().sections, lvl.id).toHaveLength(3);
+    const boss = elements(levels[4]!.load!()).find((e) => e.type === 'boss');
+    expect(boss?.type === 'boss' && boss.boss.rewardKnight).toBe(era.knight);
   });
 });

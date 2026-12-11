@@ -32,9 +32,9 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 
 ## Contenu
 
-Les niveaux sont en **refonte complète** (plan : [docs/refonte.md](docs/refonte.md)) : une mécanique par ère, reprise ponctuellement ensuite.
+Les 25 niveaux ont été **refaits de zéro** (plan : [docs/refonte.md](docs/refonte.md)) : une mécanique par ère, reprise ponctuellement dans les ères suivantes. Chaque ère a 5 niveaux de 3 sections, dont un boss qui libère un chevalier.
 
-**Ère 1 — Ruines Aztèques** (jouable) : les bases, sur un plateau peint.
+**Ère 1 — Ruines Aztèques** : les bases, sur un plateau peint.
 
 | Niveau | Nouveauté | Sections |
 |---|---|---|
@@ -44,7 +44,12 @@ Les niveaux sont en **refonte complète** (plan : [docs/refonte.md](docs/refonte
 | 4. Le Marché des Plumes | toutes les bases ensemble | Étal · Galeries · Pyramide |
 | 5. Le Serpent de Jade | premier boss : une garde différente à chaque phase | Arène |
 
-Les ères 2 à 5 sont en construction : Égypte (téléporteurs), médiéval (ennemis), vapeur (jets et rampes), futur (gravité).
+| Ère | Mécanique | Reprises | Boss |
+|---|---|---|---|
+| 2. Désert des Pharaons | les miroirs (téléporteurs) | — | Le Sphinx |
+| 3. Citadelle Médiévale | les ennemis (garde, épéiste, arbalétrier) | miroirs | Le Dragon |
+| 4. Cité Vapeur | les jets de vapeur et les rampes | miroirs, ennemis | Le Colosse |
+| 5. Néo-Orbite | les bulles de gravité | jets, miroirs, ennemis | Le Gardien |
 
 ## Architecture
 

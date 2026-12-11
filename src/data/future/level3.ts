@@ -1,0 +1,101 @@
+import type { LevelDef } from '../types';
+
+/**
+ * Ère 5 — Niveau 3 : « Le Cœur Quantique ». Bulles, avec les reprises des
+ * ères passées : un jet de vapeur, une niche à miroir, un drone à abattre.
+ *   1  Le Réacteur    jet à gauche, bulle à droite
+ *   2  Le Coffre      un nœud caché derrière un miroir
+ *   3  Le Noyau       le drone et deux nœuds perchés
+ */
+export function future3(): LevelDef {
+  return {
+    id: 'future-3',
+    name: 'Le Cœur Quantique',
+    parTime: 210,
+    sections: [
+      {
+        id: 's1',
+        name: 'Le Réacteur',
+        kind: 'puzzle',
+        ambience: 'quantum',
+        puzzles: [{ id: 'p-reacteur', kind: 'all', targets: ['n-1', 'n-2'] }],
+        rooms: [
+          {
+            id: '1',
+            label: '1',
+            exit: { side: 'right', requires: 'p-reacteur' },
+            spawn: { x: 200, y: 340 },
+            elements: [
+              { type: 'steamVent', x: 60, y: 260, w: 70, h: 180, period: 3, on: 1.1 },
+              { type: 'antigrav', x: 270, y: 100, w: 90, h: 350, period: 4.5, on: 2.8 },
+              { type: 'target', id: 'n-1', x: 95, y: 150, variant: 'node' },
+              { type: 'target', id: 'n-2', x: 315, y: 120, variant: 'node' },
+              { type: 'cage', bouletId: 'b1', x: 200, y: 180, hp: 2 },
+              { type: 'bumper', x: 200, y: 320, r: 20 },
+              { type: 'coins', path: [95, 420, 95, 250], n: 4 },
+              { type: 'coins', path: [315, 420, 315, 250], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: 'Jet et bulle', icon: 'float' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 's2',
+        name: 'Le Coffre',
+        kind: 'puzzle',
+        ambience: 'quantum',
+        checkpoint: true,
+        puzzles: [{ id: 'p-coffre', kind: 'all', targets: ['n-1', 'n-2'] }],
+        rooms: [
+          {
+            id: '2',
+            label: '2',
+            exit: { side: 'left', requires: 'p-coffre' },
+            spawn: { x: 200, y: 340 },
+            elements: [
+              { type: 'wall', points: [140, 20, 140, 170] },
+              { type: 'wall', points: [20, 140, 140, 175] },
+              { type: 'target', id: 'n-2', x: 60, y: 68, variant: 'node' },
+              { type: 'mirror', id: 'm-n', x: 116, y: 151, to: 'm-f' },
+              { type: 'mirror', id: 'm-f', x: 110, y: 330, to: 'm-n' },
+              { type: 'antigrav', x: 250, y: 100, w: 90, h: 230, period: 4.5, on: 2.8 },
+              { type: 'target', id: 'n-1', x: 295, y: 130, variant: 'node' },
+              { type: 'cage', bouletId: 'b2', x: 200, y: 240, hp: 2 },
+              { type: 'bumper', x: 260, y: 360, r: 18 },
+              { type: 'coins', path: [200, 420, 200, 300], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: 'Un nœud est caché', icon: 'mirror' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 's3',
+        name: 'Le Noyau',
+        kind: 'enemies',
+        ambience: 'core',
+        checkpoint: true,
+        puzzles: [{ id: 'p-noyau', kind: 'all', targets: ['d-1', 'n-1', 'n-2'] }],
+        rooms: [
+          {
+            id: '3',
+            label: '3',
+            spawn: { x: 200, y: 340 },
+            elements: [
+              { type: 'portal', x: 200, y: 70, requires: 'p-noyau' },
+              { type: 'guard', id: 'd-1', x: 200, y: 260, dx: 80, period: 4, hp: 7 },
+              { type: 'antigrav', x: 40, y: 140, w: 80, h: 310, period: 4.5, on: 2.8 },
+              { type: 'antigrav', x: 280, y: 140, w: 80, h: 310, period: 4.5, on: 2.8, phase: 2.2 },
+              { type: 'target', id: 'n-1', x: 80, y: 120, variant: 'node' },
+              { type: 'target', id: 'n-2', x: 320, y: 120, variant: 'node' },
+              { type: 'cage', bouletId: 'b3', x: 200, y: 165, hp: 2 },
+              { type: 'jar', x: 200, y: 380, coins: 8 },
+              { type: 'coins', path: [80, 420, 80, 300], n: 3 },
+              { type: 'coins', path: [320, 420, 320, 300], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Le drone et 2 nœuds', icon: 'guard' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}

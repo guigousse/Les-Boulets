@@ -60,6 +60,7 @@ describe('aucun blocage du boulet', () => {
       }
     });
     spy.mockRestore();
+    if (bad.length) console.log(`BLOQUÉ ${def.id}\n  ${bad.join('\n  ')}`);
     expect(bad).toEqual([]);
   }, 120_000);
 

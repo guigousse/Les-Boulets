@@ -4,21 +4,37 @@
  * (glyphe, flamme) et cristaux de jade.
  */
 import type { Bumper, Target } from '../game/entities';
-import type { Palette } from './ambience';
 
 type G = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 
-const JADE = '#2fa884';
-const JADE_DARK = '#0f3a2e';
-const GOLD = '#f2c14e';
-const GOLD_DARK = '#8a5a14';
-const STONE = '#8c7a5e';
-const STONE_DARK = '#3a3022';
 const INK = '#140d06';
 
-/** Bumper : jupe de jade crantée, chapeau d'or gravé d'un soleil, gemme au centre. */
-export function popBumper(g: G, b: Bumper, t: number): void {
+/** Couleurs des pièces de flipper, par ère. */
+export interface Kit {
+  skirt: string;
+  skirtLit: string;
+  notch: string;
+  capLight: string;
+  cap: string;
+  capDark: string;
+  gem: string;
+  stone: string;
+  stoneDark: string;
+  rim: string;
+  glyph: string;
+}
+
+export const KITS: Record<'aztec' | 'egypt' | 'medieval' | 'steam' | 'future', Kit> = {
+  aztec: { skirt: '#2fa884', skirtLit: '#7af0c8', notch: '#0f3a2e', capLight: '#ffe9a8', cap: '#f2c14e', capDark: '#8a5a14', gem: '#3fd6c0', stone: '#8c7a5e', stoneDark: '#3a3022', rim: '#b89a5a', glyph: '#3fd6c0' },
+  egypt: { skirt: '#2a5aa8', skirtLit: '#7ab0ff', notch: '#10224a', capLight: '#fff0b8', cap: '#e8b84a', capDark: '#7a5414', gem: '#3fb6c9', stone: '#c8a46a', stoneDark: '#6a4a24', rim: '#2a5aa8', glyph: '#2a8ac0' },
+  medieval: { skirt: '#a02a2a', skirtLit: '#ff7a6a', notch: '#3a0c0c', capLight: '#ffffff', cap: '#c8ccd4', capDark: '#5a5e68', gem: '#e8c04a', stone: '#7a7f88', stoneDark: '#30333a', rim: '#c8ccd4', glyph: '#e05a4a' },
+  steam: { skirt: '#a85a20', skirtLit: '#ffb060', notch: '#3a1c08', capLight: '#fff0c0', cap: '#d8a24a', capDark: '#6a4010', gem: '#ff8a2a', stone: '#6a5040', stoneDark: '#2a1c12', rim: '#d8a24a', glyph: '#ffb04a' },
+  future: { skirt: '#1a2a50', skirtLit: '#5fe8ff', notch: '#5fe8ff', capLight: '#e8ffff', cap: '#7ad8f0', capDark: '#1a4a6a', gem: '#ff4dd8', stone: '#1e2638', stoneDark: '#0a0e18', rim: '#5fe8ff', glyph: '#5fe8ff' },
+};
+
+/** Bumper : jupe crantée, chapeau gravé d'un soleil, gemme au centre (couleurs de l'ère). */
+export function popBumper(g: G, b: Bumper, t: number, k: Kit = KITS.aztec): void {
   const f = b.flash > 0 ? b.flash / 0.18 : 0;
   const r = b.r;
   g.save();
@@ -33,11 +49,11 @@ export function popBumper(g: G, b: Bumper, t: number): void {
   g.beginPath();
   g.arc(0, 0, r + 3, 0, TAU);
   g.fill();
-  g.fillStyle = f > 0 ? '#7af0c8' : JADE;
+  g.fillStyle = f > 0 ? k.skirtLit : k.skirt;
   g.beginPath();
   g.arc(0, 0, r + 1, 0, TAU);
   g.fill();
-  g.fillStyle = JADE_DARK;
+  g.fillStyle = k.notch;
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU + t * 0.0;
     g.beginPath();
@@ -47,9 +63,9 @@ export function popBumper(g: G, b: Bumper, t: number): void {
   // Chapeau.
   const cr = r * 0.72 * (1 + f * 0.08);
   const cap = g.createRadialGradient(-cr * 0.35, -cr * 0.4, 1, 0, 0, cr);
-  cap.addColorStop(0, f > 0 ? '#fffbe6' : '#ffe9a8');
-  cap.addColorStop(0.55, f > 0 ? '#ffe27a' : GOLD);
-  cap.addColorStop(1, GOLD_DARK);
+  cap.addColorStop(0, f > 0 ? '#fffbe6' : k.capLight);
+  cap.addColorStop(0.55, f > 0 ? k.capLight : k.cap);
+  cap.addColorStop(1, k.capDark);
   g.fillStyle = cap;
   g.beginPath();
   g.arc(0, 0, cr, 0, TAU);
@@ -68,7 +84,7 @@ export function popBumper(g: G, b: Bumper, t: number): void {
     g.stroke();
   }
   // Gemme.
-  g.fillStyle = f > 0 ? '#ffffff' : '#3fd6c0';
+  g.fillStyle = f > 0 ? '#ffffff' : k.gem;
   g.beginPath();
   g.arc(0, 0, cr * 0.3, 0, TAU);
   g.fill();
@@ -101,14 +117,14 @@ function halo(g: G, x: number, y: number, r: number, color: string): void {
 }
 
 /** Stèle : pierre à bord d'or ; le motif s'illumine quand la cible est allumée. */
-function stele(g: G, lit: boolean): void {
+function stele(g: G, lit: boolean, k: Kit = KITS.aztec): void {
   g.fillStyle = 'rgba(0,0,0,0.4)';
   g.beginPath();
   g.roundRect(-14, -13, 32, 32, 6);
   g.fill();
   const body = g.createLinearGradient(0, -16, 0, 16);
-  body.addColorStop(0, lit ? '#c9a46a' : STONE);
-  body.addColorStop(1, lit ? '#7a5a30' : STONE_DARK);
+  body.addColorStop(0, lit ? k.capLight : k.stone);
+  body.addColorStop(1, lit ? k.capDark : k.stoneDark);
   g.fillStyle = body;
   g.beginPath();
   g.roundRect(-16, -16, 32, 32, 6);
@@ -116,7 +132,7 @@ function stele(g: G, lit: boolean): void {
   g.strokeStyle = INK;
   g.lineWidth = 2.5;
   g.stroke();
-  g.strokeStyle = lit ? GOLD : '#b89a5a';
+  g.strokeStyle = lit ? k.cap : k.rim;
   g.lineWidth = 1.5;
   g.beginPath();
   g.roundRect(-12.5, -12.5, 25, 25, 4);
@@ -228,11 +244,79 @@ export function crystalTarget(g: G, tg: Target, t: number): void {
   g.restore();
 }
 
-/** Les cibles de l'ère aztèque dessinées par ce module. */
-export const AZTEC_TARGETS = new Set(['glyph', 'flame', 'crystal']);
+/** Stèle de l'ère avec son pictogramme (ânkh, jauge, nœud). */
+function iconTarget(g: G, tg: Target, t: number, k: Kit, icon: (g: G, lit: boolean, t: number) => void): void {
+  const lit = tg.lit;
+  if (lit) halo(g, tg.x, tg.y, 42, k.skirtLit + '99');
+  g.save();
+  g.translate(tg.x, tg.y);
+  stele(g, lit, k);
+  const pulse = 0.5 + Math.sin(t * 5 + tg.x) * 0.5;
+  g.globalAlpha = lit ? 1 : 0.55 + pulse * 0.4;
+  icon(g, lit, t);
+  g.restore();
+}
 
-export function aztecTarget(g: G, tg: Target, t: number, _pal: Palette): void {
+function ankhIcon(k: Kit) {
+  return (g: G, lit: boolean): void => {
+    g.strokeStyle = lit ? '#fff6d0' : k.glyph;
+    g.lineWidth = 3;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.ellipse(0, -6, 4.5, 5.5, 0, 0, TAU);
+    g.moveTo(0, -0.5);
+    g.lineTo(0, 10);
+    g.moveTo(-7, 2);
+    g.lineTo(7, 2);
+    g.stroke();
+  };
+}
+
+function gaugeIcon(k: Kit) {
+  return (g: G, lit: boolean, t: number): void => {
+    g.fillStyle = '#f4ead0';
+    g.beginPath();
+    g.arc(0, 0, 9.5, 0, TAU);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 1.5;
+    g.stroke();
+    const a = lit ? -0.4 + Math.sin(t * 10) * 0.08 : -2.6;
+    g.strokeStyle = lit ? '#d02a1a' : k.capDark;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(a) * 8, Math.sin(a) * 8);
+    g.stroke();
+  };
+}
+
+function nodeIcon(k: Kit) {
+  return (g: G, lit: boolean, t: number): void => {
+    g.strokeStyle = lit ? '#ffffff' : k.glyph;
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + (lit ? t * 2 : 0);
+      g.lineTo(Math.cos(a) * 9, Math.sin(a) * 9);
+    }
+    g.closePath();
+    g.stroke();
+    g.fillStyle = lit ? k.gem : k.glyph;
+    g.beginPath();
+    g.arc(0, 0, 3.5, 0, TAU);
+    g.fill();
+  };
+}
+
+/** Les cibles dessinées par ce module. */
+export const KIT_TARGETS = new Set(['glyph', 'flame', 'crystal', 'ankh', 'gauge', 'node']);
+
+export function kitTarget(g: G, tg: Target, t: number, k: Kit): void {
   if (tg.variant === 'flame') flameTarget(g, tg, t);
   else if (tg.variant === 'crystal') crystalTarget(g, tg, t);
+  else if (tg.variant === 'ankh') iconTarget(g, tg, t, k, ankhIcon(k));
+  else if (tg.variant === 'gauge') iconTarget(g, tg, t, k, gaugeIcon(k));
+  else if (tg.variant === 'node') iconTarget(g, tg, t, k, nodeIcon(k));
   else glyphTarget(g, tg, t);
 }

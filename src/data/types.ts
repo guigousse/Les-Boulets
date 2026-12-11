@@ -157,9 +157,9 @@ export type ElementDef =
   | { type: 'guard'; id: string; x: number; y: number; dx: number; period?: number; hp?: number; respawn?: number }
   // (`respawn` : renversé, il se relève au bout de ce nombre de secondes.)
   /** Chevalier à l'épée : patrouille (±dx) ; à portée, il frappe le boulet qui part n'importe où. */
-  | { type: 'swordsman'; id: string; x: number; y: number; dx: number; hp?: number }
+  | { type: 'swordsman'; id: string; x: number; y: number; dx: number; hp?: number; respawn?: number }
   /** Arbalétrier : posté, il tire un carreau sur le boulet toutes les `period` secondes. */
-  | { type: 'crossbow'; id: string; x: number; y: number; period?: number; hp?: number }
+  | { type: 'crossbow'; id: string; x: number; y: number; period?: number; hp?: number; respawn?: number }
   /** Bouton mural : un coup lève la herse latérale `id`. */
   | { type: 'gateButton'; id: string; x: number; y: number }
   /** Herse dans le mur latéral (côté `side`, centrée en hauteur sur `y`). */

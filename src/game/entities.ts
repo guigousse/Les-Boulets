@@ -1393,8 +1393,9 @@ export class DragonBoss extends BossEntity {
   get breathing(): boolean {
     return this.breathT > BREATH_WINDUP;
   }
+  /** Le feu de son souffle l'entame ; renverser sa garde aussi. */
   override vulnerable(h: Hooks): boolean {
-    return h.isHot();
+    return h.isHot() || super.vulnerable(h);
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
@@ -1423,7 +1424,7 @@ export class DragonBoss extends BossEntity {
       h.sfx('clank');
       h.fx('spark', this.x, this.y + 30, 6);
       h.score(50, this.x, this.y + 50);
-      if (this.cooldown <= 0) h.popup('IL FAUT LE FEU !', this.x, this.y + 70, '#ffb050');
+      if (this.cooldown <= 0) h.popup('SA GARDE OU LE FEU !', this.x, this.y + 70, '#ffb050');
       this.cooldown = 0.6;
       return;
     }

@@ -11,7 +11,7 @@ import { FONT } from './ambience';
 import type { Palette } from './ambience';
 import { modernHintIcon } from './modern';
 import { paintBackdrop } from './backdrops';
-import { paintAztecTable } from './table';
+import { paintTable } from './table';
 
 const TAU = Math.PI * 2;
 
@@ -48,9 +48,9 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   const rand = rng(room.index * 7919 + rt.def.id.length * 31 + 17);
 
   const kind = (['aztec', 'egypt', 'medieval', 'steam', 'future'].includes(rt.def.id.split('-')[0]!) ? rt.def.id.split('-')[0] : 'aztec') as Kind;
-  // Refonte : les ères refaites ont un vrai plateau peint, sans voile.
-  const table = kind === 'aztec';
-  if (table) paintAztecTable(g, room, rt, pal);
+  // Refonte : toutes les ères ont un vrai plateau peint, sans voile.
+  const table = true;
+  if (table) paintTable(g, room, rt, pal, kind);
   else paintScene(g, room, rt, pal);
 
   // 4. Fosse de vidange (salle de base) ou trou vers la sous-zone du dessous.

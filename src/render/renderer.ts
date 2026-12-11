@@ -1175,13 +1175,13 @@ export class WorldRenderer {
     M.drawNode(ctx, t, this.time, order, next);
   }
 
-  /** Refonte : l'ère aztèque a ses propres pièces de flipper. */
-  private get aztec(): boolean {
-    return !this.era && !this.egypt && !this.castle;
+  /** Refonte : chaque ère a ses pièces de flipper (mêmes formes, couleurs de l'ère). */
+  private get kit(): A.Kit {
+    return A.KITS[this.era ?? (this.castle ? 'medieval' : this.egypt ? 'egypt' : 'aztec')];
   }
 
   private drawBumper(ctx: CanvasRenderingContext2D, b: Bumper, pal: Palette): void {
-    if (this.aztec) return A.popBumper(ctx, b, this.time);
+    return A.popBumper(ctx, b, this.time, this.kit);
     if (this.era === 'steam') return M.drawGearBumper(ctx, b, this.time);
     if (this.era === 'future') return M.drawNeonBumper(ctx, b, this.time);
     if (this.egypt) return this.drawBumperEgypt(ctx, b, pal);
@@ -1290,7 +1290,7 @@ export class WorldRenderer {
   }
 
   private drawTarget(ctx: CanvasRenderingContext2D, t: Target, pal: Palette): void {
-    if (this.aztec && A.AZTEC_TARGETS.has(t.variant)) return A.aztecTarget(ctx, t, this.time, pal);
+    if (A.KIT_TARGETS.has(t.variant)) return A.kitTarget(ctx, t, this.time, this.kit);
     const lit = t.lit;
     const pulse = 0.5 + Math.sin(this.time * 6 + t.x) * 0.5;
     switch (t.variant) {

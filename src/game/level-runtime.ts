@@ -447,10 +447,18 @@ export class LevelRuntime {
         break;
       }
       case 'swordsman':
-        this.entities.push(new Swordsman(i, el.x, el.y + oy, el.id, el.dx, el.hp ?? 12));
+        {
+          const sw = new Swordsman(i, el.x, el.y + oy, el.id, el.dx, el.hp ?? 12);
+          sw.respawn = el.respawn ?? 0;
+          this.entities.push(sw);
+        }
         break;
       case 'crossbow':
-        this.entities.push(new Crossbowman(i, el.x, el.y + oy, el.id, el.period ?? 3.5, el.hp ?? 4));
+        {
+          const cb = new Crossbowman(i, el.x, el.y + oy, el.id, el.period ?? 3.5, el.hp ?? 4);
+          cb.respawn = el.respawn ?? 0;
+          this.entities.push(cb);
+        }
         break;
       case 'steamVent':
         this.entities.push(
