@@ -131,6 +131,9 @@ export interface RecordFlags {
   newStars: StarKind[];
 }
 
+/** Ères toutes ouvertes (refonte en cours). */
+export const ALL_ERAS_OPEN = true;
+
 export const SAVE_KEY = 'les-boulets-save-v1';
 
 export function emptySave(): SaveData {
@@ -197,6 +200,11 @@ function refundRetired(d: SaveData): SaveData {
 
 export class Progress {
   data: SaveData;
+  /**
+   * Toutes les ères ouvertes d'emblée (pendant la refonte des niveaux, pour
+   * pouvoir jouer chaque ère). À false, chaque ère exige la précédente.
+   */
+  allErasOpen = ALL_ERAS_OPEN;
   /** Appelé après chaque enregistrement (synchronisation en ligne). */
   onSave: ((data: SaveData) => void) | null = null;
   /** État de la sauvegarde en ligne, affiché dans le menu. */
@@ -649,7 +657,7 @@ export class Progress {
   isWorldUnlocked(worldId: string, worlds: WorldDef[] = WORLDS): boolean {
     const i = worlds.findIndex((w) => w.id === worldId);
     if (i < 0) return false;
-    if (i === 0) return true;
+    if (i === 0 || this.allErasOpen) return true;
     const prev = worlds[i - 1]!;
     if (!this.isWorldUnlocked(prev.id, worlds)) return false;
     const st = this.worldStatus(prev, worlds);

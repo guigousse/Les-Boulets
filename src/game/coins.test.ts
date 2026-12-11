@@ -237,6 +237,11 @@ describe('boosts en jeu', () => {
     const s = new GameSession(load('aztec-1'), undefined, { boosts: ['cannon'], onBoostSpent: (id) => spent.push(id) });
     for (let i = 0; i < 200; i++) s.update(STEP, idle);
     expect(s.cannonReady).toBe(true);
+    // Pas tant qu'un canon attend son tir (boulet tombé au départ) : on tire, puis on attend qu'il soit libre.
+    for (let i = 0; i < 1200 && !s.canUseBoost('cannon'); i++) {
+      if (s.awaitingLaunch) s.launch();
+      s.update(STEP, idle);
+    }
     expect(s.useBoost('cannon')).toBe(true);
     expect(spent).toEqual(['cannon']);
     expect(s.cannonReady).toBe(false);

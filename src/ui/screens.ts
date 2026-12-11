@@ -350,7 +350,7 @@ export class Screens {
         <p class="goal-hint">${
           !next
             ? 'Dernière ère : libérez-les tous !'
-            : st.bossBeaten && st.freed >= st.quota
+            : this.progress.allErasOpen || (st.bossBeaten && st.freed >= st.quota)
               ? `✓ Ère suivante ouverte : <b>${next.name}</b>`
               : `Pour ouvrir <b>${next.name}</b> : vaincre le boss et secourir <b>${st.quota}</b> boulets.`
         }</p>

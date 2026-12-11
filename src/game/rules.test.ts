@@ -146,11 +146,20 @@ describe('progression persistante', () => {
     expect(p.isUnlocked('aztec-2')).toBe(false);
     p.submit(result());
     expect(p.isUnlocked('aztec-2')).toBe(true);
-    expect(p.isUnlocked('egypt-1')).toBe(false);
+  });
+
+  test('refonte : toutes les ères sont ouvertes, chacune par son premier niveau', () => {
+    const p = new Progress(new MemoryStorage());
+    for (const w of WORLDS) {
+      expect(p.isWorldUnlocked(w.id)).toBe(true);
+      expect(p.isUnlocked(`${w.id}-1`)).toBe(true);
+      expect(p.isUnlocked(`${w.id}-2`)).toBe(false);
+    }
   });
 
   test('ère suivante : boss de l’ère vaincu ET au moins la moitié de ses boulets secourus', () => {
     const p = new Progress(new MemoryStorage());
+    p.allErasOpen = false;
     const aztec = WORLDS[0]!;
     const st = p.worldStatus(aztec);
     expect(st.unlocked).toBe(true);
@@ -173,6 +182,7 @@ describe('progression persistante', () => {
 
   test('ère suivante : assez de boulets ne suffit pas sans le boss', () => {
     const p = new Progress(new MemoryStorage());
+    p.allErasOpen = false;
     for (const id of ['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4']) p.submit(result({ levelId: id, freedIds: ['b1', 'b2', 'b3', 'b4'] }));
     expect(p.worldStatus(WORLDS[0]!).freed).toBe(14);
     expect(p.isWorldUnlocked('egypt')).toBe(false);
