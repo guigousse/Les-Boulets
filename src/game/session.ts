@@ -3,7 +3,7 @@
  * sections/checkpoints, vidange, fin de niveau. Indépendante du rendu : les
  * effets passent par `FxSink` (particules, son), no-op en test.
  */
-import { DRAIN_Y, FLIPPER_Y, HOLE_X0, HOLE_X1, LANE_TOP, ROOM_H, ROOM_W } from '../data/geometry';
+import { DRAIN_Y, FLIPPER_Y, HOLE_X0, HOLE_X1, LANE_TOP, ROOM_H, ROOM_W, WALL_L, WALL_R } from '../data/geometry';
 import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
@@ -25,6 +25,8 @@ import type { LevelResult } from './progress';
 export const STEP = 1 / 120;
 const SPAWN_DELAY = 0.9;
 /** Durée de la chauffe à la forge (s). */
+/** Barrière de « balle sauvée » après chaque tir du canon (s). */
+export const BALL_SAVE_TIME = 4;
 export const HEAT_TIME = 6;
 const NUDGE_RECHARGE = 4;
 const STUCK_TIME = 4;
@@ -582,6 +584,19 @@ export class GameSession {
       }
     }
     if (flippers.length && Math.hypot(b.vx, b.vy) > 900) this.sink.haptic?.(8);
+    // Garde-fou : une pièce mobile (aiguillage, porte) ne pousse jamais le
+    // boulet au travers des murs latéraux de la table.
+    if (!b.frozen && !this.piping) {
+      const lo = WALL_L + b.r;
+      const hi = WALL_R - b.r;
+      if (b.x < lo) {
+        b.x = lo;
+        b.vx = Math.abs(b.vx) * 0.5;
+      } else if (b.x > hi) {
+        b.x = hi;
+        b.vx = -Math.abs(b.vx) * 0.5;
+      }
+    }
 
     for (const p of rt.puzzles.values()) {
       const ev = p.update(dt);

@@ -84,6 +84,12 @@ describe('aucun blocage du boulet', () => {
           for (let i = 0; i < 20 / STEP && s.status === 'playing'; i++) {
             s.update(STEP, { left: false, right: false, nudge: false });
             const ly = b.y - r.originY;
+            // Repasser par une autre salle (trou central, puis couloir) est
+            // le circuit normal de la table, pas un rebond en boucle.
+            if (s.currentRoom !== r.index) {
+              back = 0;
+              above = false;
+            }
             if (ly < 460) above = true;
             if (above && Math.abs(b.x - cx) < 22 && ly > 500 && ly < 700) {
               back++;

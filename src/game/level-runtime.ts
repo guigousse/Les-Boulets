@@ -4,6 +4,8 @@
  * tient l'état des énigmes, des sections et des courants ascendants.
  */
 import { makeFlipper, PhysicsWorld, segment } from '../core/physics';
+import { levelDifficulty, tableTuning } from './difficulty';
+import type { TableTuning } from './difficulty';
 import type { Flipper } from '../core/physics';
 import { buildShell, ROOM_H } from '../data/geometry';
 import { coinPositions, JAR_COINS } from '../data/coins';
@@ -165,11 +167,16 @@ export class LevelRuntime {
   private readonly taken: ReadonlySet<string>;
   private readonly lives: ReadonlySet<string>;
 
+  /** Réglages de table liés à la place du niveau dans la courbe de difficulté. */
+  readonly tuning: TableTuning;
+
   constructor(
     readonly def: LevelDef,
     opts: RuntimeOptions = {},
   ) {
     const freed = opts.freed ?? new Set<string>();
+    this.tuning = tableTuning(levelDifficulty(def.id));
+    this.world.gravity = this.tuning.gravity;
     this.taken = opts.taken ?? new Set<string>();
     this.lives = opts.lives ?? new Set<string>();
     const flat: { room: RoomDef; section: number }[] = [];
@@ -238,7 +245,7 @@ export class LevelRuntime {
       } else this.addStatic(i, s.ax, s.ay + oy, s.bx, s.by + oy, s.role, s.role === 'dropGate');
     }
     for (const f of room.shell.flippers) {
-      const fl = makeFlipper(f.side, f.x, f.y + oy);
+      const fl = makeFlipper(f.side, f.x, f.y + oy, null, { length: this.tuning.flipperLength, rest: this.tuning.flipperRest });
       this.world.flippers.push(fl);
       this.flipperRoom.set(fl, i);
     }

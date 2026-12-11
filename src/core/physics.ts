@@ -117,15 +117,21 @@ export function circle(
   return { ...defaults(), vx: 0, vy: 0, ...opts, kind: 'circle', x, y, r };
 }
 
-export function makeFlipper(side: 'left' | 'right', px: number, py: number, owner: unknown = null): Flipper {
-  const rest = 0.5;
+export function makeFlipper(
+  side: 'left' | 'right',
+  px: number,
+  py: number,
+  owner: unknown = null,
+  tune: { length?: number; rest?: number } = {},
+): Flipper {
+  const rest = tune.rest ?? 0.5;
   const active = -0.45;
   const restAngle = side === 'left' ? rest : Math.PI - rest;
   const activeAngle = side === 'left' ? active : Math.PI - active;
   return {
     px,
     py,
-    length: 64,
+    length: tune.length ?? 64,
     r0: 12,
     r1: 6.5,
     restAngle,
