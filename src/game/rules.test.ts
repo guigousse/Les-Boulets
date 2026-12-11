@@ -154,16 +154,16 @@ describe('progression persistante', () => {
     const aztec = WORLDS[0]!;
     const st = p.worldStatus(aztec);
     expect(st.unlocked).toBe(true);
-    expect(st.total).toBe(17);
-    expect(st.quota).toBe(9);
+    expect(st.total).toBe(15);
+    expect(st.quota).toBe(8);
     expect(p.isWorldUnlocked('egypt')).toBe(false);
     // Boss vaincu, mais trop peu de boulets.
     p.submit(result({ levelId: 'aztec-5', freedIds: ['kb1'] }));
     expect(p.worldStatus(aztec).bossBeaten).toBe(true);
     expect(p.isWorldUnlocked('egypt')).toBe(false);
-    p.submit(result({ levelId: 'aztec-1', freedIds: ['b1', 'b2', 'b3', 'b4'] }));
+    p.submit(result({ levelId: 'aztec-1', freedIds: ['b1', 'b2', 'b3'] }));
     p.submit(result({ levelId: 'aztec-2', freedIds: ['b1', 'b2', 'b3'] }));
-    expect(p.worldStatus(aztec).freed).toBe(8);
+    expect(p.worldStatus(aztec).freed).toBe(7);
     expect(p.isWorldUnlocked('egypt')).toBe(false);
     p.submit(result({ levelId: 'aztec-3', freedIds: ['b1'] }));
     expect(p.isWorldUnlocked('egypt')).toBe(true);
@@ -174,7 +174,7 @@ describe('progression persistante', () => {
   test('ère suivante : assez de boulets ne suffit pas sans le boss', () => {
     const p = new Progress(new MemoryStorage());
     for (const id of ['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4']) p.submit(result({ levelId: id, freedIds: ['b1', 'b2', 'b3', 'b4'] }));
-    expect(p.worldStatus(WORLDS[0]!).freed).toBe(16);
+    expect(p.worldStatus(WORLDS[0]!).freed).toBe(14);
     expect(p.isWorldUnlocked('egypt')).toBe(false);
   });
 

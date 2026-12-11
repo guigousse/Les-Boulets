@@ -1,10 +1,11 @@
 import type { LevelDef } from '../types';
 
 /**
- * Monde 1 — Niveau 5 (prototype de boss) : « Le Serpent de Jade ».
- * Toucher les cristaux ouvre la garde du boss ; chaque coup porté pendant ce
- * temps l'entame. Phase 1 : deux cristaux posés. Phase 2 : deux cristaux qui
- * glissent, à toucher en 8 s. Phase 3 : trois cristaux, dont un sous lui.
+ * Ère 1 — Niveau 5 (boss) : « Le Serpent de Jade ». Toucher les cristaux
+ * ouvre sa garde ; chaque coup porté pendant ce temps l'entame.
+ *   Phase 1 : deux cristaux, sans hâte.
+ *   Phase 2 : trois cristaux en 9 s.
+ *   Phase 3 : les trois cristaux dans l'ordre (un seul visible à la fois).
  * Vaincu, il libère le Chevalier Brise-Roc.
  */
 export function level5Boss(): LevelDef {
@@ -19,15 +20,15 @@ export function level5Boss(): LevelDef {
         kind: 'boss',
         ambience: 'dusk',
         puzzles: [
-          { id: 'p-cristaux', kind: 'timed', targets: ['cr-l', 'cr-r'], window: 8, rearmAfter: 8 },
-          { id: 'p-cristaux-2', kind: 'timed', targets: ['cm-l', 'cm-r'], window: 8, rearmAfter: 8 },
-          { id: 'p-cristaux-3', kind: 'timed', targets: ['cm-l', 'cm-r', 'cr-c'], window: 9, rearmAfter: 8 },
+          { id: 'p-1', kind: 'timed', targets: ['cr-l', 'cr-r'], window: 20, rearmAfter: 8 },
+          { id: 'p-2', kind: 'timed', targets: ['cr-l', 'cr-c', 'cr-r'], window: 9, rearmAfter: 8 },
+          { id: 'p-3', kind: 'sequence', targets: ['cr-c', 'cr-l', 'cr-r'], rearmAfter: 8 },
         ],
         rooms: [
           {
             id: 'B',
             label: 'Boss',
-            spawn: { x: 200, y: 300 },
+            spawn: { x: 200, y: 330 },
             elements: [
               {
                 type: 'boss',
@@ -36,23 +37,27 @@ export function level5Boss(): LevelDef {
                 boss: {
                   id: 'serpent-jade',
                   name: 'Le Serpent de Jade',
-                  hp: 5,
-                  vulnerableWhen: 'p-cristaux',
-                  phases: ['p-cristaux', 'p-cristaux-2', 'p-cristaux-3'],
-                  phaseHints: ['', 'Les cristaux glissent ! Vise aussi son ventre', 'Trois cristaux : celui du centre aussi !'],
+                  hp: 6,
+                  vulnerableWhen: 'p-1',
+                  phases: ['p-1', 'p-2', 'p-3'],
+                  phaseHints: ['', 'Trois cristaux en 9 s', 'Les cristaux, un à un'],
                   rewardKnight: 'brise-roc',
                   bouletId: 'kb1',
-                  sweep: 110,
+                  sweep: 100,
                 },
               },
               { type: 'portal', x: 200, y: 70, requires: 'boss-defeated' },
-              { type: 'target', id: 'cr-l', x: 85, y: 310, variant: 'crystal' },
-              { type: 'target', id: 'cr-r', x: 315, y: 310, variant: 'crystal' },
-              { type: 'target', id: 'cm-l', x: 120, y: 360, variant: 'crystal', dx: 55, period: 3.2 },
-              { type: 'target', id: 'cm-r', x: 280, y: 360, variant: 'crystal', dx: 55, period: 3.2 },
-              { type: 'target', id: 'cr-c', x: 200, y: 300, variant: 'crystal' },
-              { type: 'bumper', x: 145, y: 420, r: 18 },
-              { type: 'bumper', x: 255, y: 420, r: 18 },
+              { type: 'target', id: 'cr-l', x: 90, y: 300, variant: 'crystal' },
+              { type: 'target', id: 'cr-c', x: 200, y: 310, variant: 'crystal' },
+              { type: 'target', id: 'cr-r', x: 310, y: 300, variant: 'crystal' },
+              { type: 'bumper', x: 140, y: 400, r: 16 },
+              { type: 'bumper', x: 260, y: 400, r: 16 },
+              { type: 'jar', x: 60, y: 120, coins: 8 },
+              { type: 'coins', path: [60, 430, 60, 220], n: 5 },
+              { type: 'coins', path: [340, 430, 340, 220], n: 5 },
+              { type: 'coins', path: [120, 360, 200, 380, 280, 360], n: 5 },
+              { type: 'coins', path: [300, 90, 340, 120], n: 2 },
+              { type: 'hint', x: 200, y: 440, text: 'Touche les cristaux', icon: 'target' },
             ],
           },
         ],

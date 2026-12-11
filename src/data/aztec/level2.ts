@@ -1,144 +1,97 @@
 import type { LevelDef } from '../types';
 
 /**
- * Monde 1 — Niveau 2 : « Les Jardins Suspendus ».
- * Nouvelle mécanique : les COURANTS D'EAU et les VANNES.
- * Un courant porte le boulet dans sa direction ; frapper une vanne
- * inverse (ou coupe) les courants qui lui sont reliés.
- *
- *   1   Le Bassin d'Entrée     une fontaine porte le boulet vers le haut (découverte)
- *   2   Les Canaux             une vanne inverse le canal : à gauche le boulet, à droite la sortie
- *   3A  Cascade basse    ┐
- *   3B  Cascade médiane  │     ascension : éviter une cascade, couper une cascade avec une vanne
- *   3C  Cascade haute    ┘
- *   4   Le Jardin Suspendu     manège d'eau, 4 Lotus en 14 s → portail
+ * Ère 1 — Niveau 2 : « Les Jardins Suspendus ». Nouveauté : le chrono.
+ *   1  L'Alcôve        2 glyphes ouvrent l'alcôve de la cage
+ *   2  La Terrasse     3 flammes en 14 s ouvrent la sortie
+ *   3  Le Belvédère    4 cristaux en 18 s ouvrent le portail
  */
 export function level2(): LevelDef {
   return {
     id: 'aztec-2',
     name: 'Les Jardins Suspendus',
-    parTime: 240,
+    parTime: 170,
     sections: [
       {
         id: 's1',
-        name: 'Le Bassin d’Entrée',
+        name: 'L’Alcôve',
         kind: 'puzzle',
-        ambience: 'lagoon',
-        puzzles: [{ id: 'p-bassin', kind: 'all', targets: ['g-l', 'g-r'] }],
+        ambience: 'jungle',
+        puzzles: [{ id: 'p-alcove', kind: 'all', targets: ['g-l', 'g-r'] }],
         rooms: [
           {
             id: '1',
             label: '1',
-            exit: { side: 'right', requires: 'p-bassin' },
-            spawn: { x: 120, y: 240 },
+            exit: { side: 'right' },
+            spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'current', x: 170, y: 190, w: 60, h: 250, dir: 'up', strength: 1900 },
-              { type: 'cage', bouletId: 'b1', x: 200, y: 100, hp: 2 },
-              { type: 'target', id: 'g-l', x: 90, y: 150, variant: 'glyph' },
-              { type: 'target', id: 'g-r', x: 300, y: 150, variant: 'glyph' },
-              { type: 'bumper', x: 110, y: 330, r: 20 },
-              { type: 'bumper', x: 290, y: 330, r: 20 },
-              { type: 'hint', x: 200, y: 470, text: 'L’eau porte le boulet', icon: 'water' },
+              { type: 'wall', points: [140, 80, 260, 80] },
+              { type: 'wall', points: [140, 80, 140, 210] },
+              { type: 'wall', points: [260, 80, 260, 210] },
+              { type: 'door', puzzle: 'p-alcove', x1: 140, y1: 210, x2: 260, y2: 210 },
+              { type: 'cage', bouletId: 'b1', x: 200, y: 145, hp: 2 },
+              { type: 'target', id: 'g-l', x: 80, y: 290, variant: 'glyph' },
+              { type: 'target', id: 'g-r', x: 320, y: 290, variant: 'glyph' },
+              { type: 'bumper', x: 200, y: 320, r: 20 },
+              { type: 'coins', path: [60, 420, 60, 200, 80, 90], n: 5 },
+              { type: 'coins', path: [340, 420, 340, 200], n: 5 },
+              { type: 'hint', x: 200, y: 440, text: '2 glyphes, puis la cage', icon: 'target' },
             ],
           },
         ],
       },
       {
         id: 's2',
-        name: 'Les Canaux',
-        kind: 'puzzle',
-        ambience: 'lagoon',
+        name: 'La Terrasse',
+        kind: 'sprint',
+        ambience: 'jungle',
         checkpoint: true,
-        puzzles: [{ id: 'p-canal', kind: 'all', targets: ['canal-cible'] }],
+        puzzles: [{ id: 'p-flammes', kind: 'timed', targets: ['fl-1', 'fl-2', 'fl-3'], window: 14 }],
         rooms: [
           {
             id: '2',
             label: '2',
-            exit: { side: 'left', requires: 'p-canal' },
-            spawn: { x: 200, y: 210 },
+            exit: { side: 'left', requires: 'p-flammes' },
+            spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'current', x: 28, y: 270, w: 344, h: 50, dir: 'left', sluice: 'vanne-canal', altDir: 'right' },
-              { type: 'cage', bouletId: 'b2', x: 54, y: 295, hp: 2 },
-              { type: 'target', id: 'canal-cible', x: 345, y: 295, variant: 'glyph' },
-              { type: 'sluice', id: 'vanne-canal', x: 200, y: 405 },
-              { type: 'totem', x: 145, y: 165 },
-              { type: 'bumper', x: 265, y: 160, r: 20 },
-              { type: 'hint', x: 200, y: 470, text: 'La vanne inverse le courant', icon: 'sluice' },
+              { type: 'target', id: 'fl-1', x: 100, y: 250, variant: 'flame' },
+              { type: 'target', id: 'fl-2', x: 200, y: 160, variant: 'flame' },
+              { type: 'target', id: 'fl-3', x: 300, y: 250, variant: 'flame' },
+              { type: 'bumper', x: 150, y: 350, r: 18 },
+              { type: 'bumper', x: 250, y: 350, r: 18 },
+              { type: 'cage', bouletId: 'b2', x: 330, y: 110, hp: 2 },
+              { type: 'jar', x: 70, y: 110, coins: 8 },
+              { type: 'coins', path: [200, 250, 200, 220], n: 2 },
+              { type: 'coins', path: [60, 420, 60, 220], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: '3 flammes en 14 s', icon: 'timer' },
             ],
           },
         ],
       },
       {
         id: 's3',
-        name: 'La Grande Cascade',
-        kind: 'ascent',
-        ambience: 'jungle',
-        checkpoint: true,
-        rooms: [
-          {
-            id: '3A',
-            label: '3A',
-            exit: { side: 'right' },
-            spawn: { x: 120, y: 200 },
-            elements: [
-              { type: 'current', x: 175, y: 20, w: 50, h: 300, dir: 'down', strength: 1500 },
-              { type: 'bumper', x: 115, y: 260 },
-              { type: 'bumper', x: 275, y: 340 },
-              { type: 'totem', x: 120, y: 380 },
-              { type: 'hint', x: 200, y: 470, text: 'Contourne la cascade', icon: 'climb' },
-            ],
-          },
-          {
-            id: '3B',
-            label: '3B',
-            exit: { side: 'left' },
-            elements: [
-              // Cascade qui barre la montée à gauche, coupée par la vanne.
-              { type: 'current', x: 22, y: 20, w: 88, h: 330, dir: 'down', strength: 2600, sluice: 'vanne-cascade', altDir: 'off' },
-              { type: 'sluice', id: 'vanne-cascade', x: 300, y: 260 },
-              { type: 'cage', bouletId: 'b3', x: 300, y: 120, hp: 2 },
-              { type: 'bumper', x: 180, y: 300 },
-              { type: 'totem', x: 235, y: 385 },
-            ],
-          },
-          {
-            id: '3C',
-            label: '3C',
-            exit: { side: 'right' },
-            elements: [
-              { type: 'current', x: 175, y: 300, w: 50, h: 200, dir: 'up', strength: 1700 },
-              { type: 'totem', x: 110, y: 210 },
-              { type: 'totem', x: 290, y: 230 },
-              { type: 'bumper', x: 200, y: 165 },
-              { type: 'jammer', x: 200, y: 260, dx: 80, dy: 0, period: 3.6 },
-            ],
-          },
-        ],
-      },
-      {
-        id: 's4',
-        name: 'Le Jardin Suspendu',
+        name: 'Le Belvédère',
         kind: 'sprint',
-        ambience: 'dusk',
+        ambience: 'blaze',
         checkpoint: true,
-        puzzles: [{ id: 'p-lotus', kind: 'timed', targets: ['l-1', 'l-2', 'l-3', 'l-4'], window: 14 }],
+        puzzles: [{ id: 'p-cristaux', kind: 'timed', targets: ['cr-1', 'cr-2', 'cr-3', 'cr-4'], window: 18 }],
         rooms: [
           {
-            id: '4',
-            label: '4',
-            spawn: { x: 200, y: 245 },
+            id: '3',
+            label: '3',
+            spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'portal', x: 200, y: 82, requires: 'p-lotus' },
-              // Manège d'eau : monte à gauche, traverse en haut, redescend à droite.
-              { type: 'current', x: 25, y: 150, w: 55, h: 300, dir: 'up', strength: 1800 },
-              { type: 'current', x: 25, y: 150, w: 300, h: 45, dir: 'right', strength: 1600 },
-              { type: 'current', x: 320, y: 150, w: 55, h: 260, dir: 'down', strength: 900 },
-              { type: 'target', id: 'l-1', x: 52, y: 300, variant: 'lotus' },
-              { type: 'target', id: 'l-2', x: 200, y: 172, variant: 'lotus' },
-              { type: 'target', id: 'l-3', x: 120, y: 330, variant: 'lotus' },
-              { type: 'target', id: 'l-4', x: 280, y: 330, variant: 'lotus' },
-              { type: 'cage', bouletId: 'b4', x: 200, y: 285, hp: 3 },
-              { type: 'hint', x: 200, y: 470, text: '4 lotus en 14 s', icon: 'timer' },
+              { type: 'portal', x: 200, y: 75, requires: 'p-cristaux' },
+              { type: 'target', id: 'cr-1', x: 85, y: 215, variant: 'crystal' },
+              { type: 'target', id: 'cr-2', x: 155, y: 140, variant: 'crystal' },
+              { type: 'target', id: 'cr-3', x: 245, y: 140, variant: 'crystal' },
+              { type: 'target', id: 'cr-4', x: 315, y: 215, variant: 'crystal' },
+              { type: 'cage', bouletId: 'b3', x: 200, y: 255, hp: 3 },
+              { type: 'bumper', x: 120, y: 340, r: 18 },
+              { type: 'bumper', x: 280, y: 340, r: 18 },
+              { type: 'coins', path: [70, 300, 200, 330, 330, 300], n: 5 },
+              { type: 'coins', path: [340, 430, 340, 330], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: '4 cristaux en 18 s', icon: 'timer' },
             ],
           },
         ],

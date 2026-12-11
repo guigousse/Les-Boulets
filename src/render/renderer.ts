@@ -82,6 +82,7 @@ import { castleTile, desertTile, isEgyptLevel, isMedievalLevel, jungleTile, leaf
 import type { Kind } from './decor';
 import { drawRampDeck, drawRampMouth, drawSecret } from './ramps';
 import * as B from './bosses';
+import * as A from './aztec';
 import type { BossLook } from './bosses';
 import { Particles } from './particles';
 import * as M from './modern';
@@ -1174,7 +1175,13 @@ export class WorldRenderer {
     M.drawNode(ctx, t, this.time, order, next);
   }
 
+  /** Refonte : l'ère aztèque a ses propres pièces de flipper. */
+  private get aztec(): boolean {
+    return !this.era && !this.egypt && !this.castle;
+  }
+
   private drawBumper(ctx: CanvasRenderingContext2D, b: Bumper, pal: Palette): void {
+    if (this.aztec) return A.popBumper(ctx, b, this.time);
     if (this.era === 'steam') return M.drawGearBumper(ctx, b, this.time);
     if (this.era === 'future') return M.drawNeonBumper(ctx, b, this.time);
     if (this.egypt) return this.drawBumperEgypt(ctx, b, pal);
@@ -1283,6 +1290,7 @@ export class WorldRenderer {
   }
 
   private drawTarget(ctx: CanvasRenderingContext2D, t: Target, pal: Palette): void {
+    if (this.aztec && A.AZTEC_TARGETS.has(t.variant)) return A.aztecTarget(ctx, t, this.time, pal);
     const lit = t.lit;
     const pulse = 0.5 + Math.sin(this.time * 6 + t.x) * 0.5;
     switch (t.variant) {

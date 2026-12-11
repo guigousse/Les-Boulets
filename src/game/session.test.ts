@@ -13,6 +13,7 @@ import { CANNON, CANNON_LEN, GameSession, STEP, timeGoal } from './session';
 import { COMBO_PER_LEVEL, fireDamage, START_BALLS } from './scoring';
 import { DRAIN_Y } from '../data/geometry';
 import type { InputState } from './session';
+import type { LevelDef } from '../data/types';
 
 function seeded(seed: number): () => number {
   let s = seed;
@@ -72,7 +73,7 @@ describe('simulation de partie', () => {
       const { maxRoom, bounds } = play(s, 400, seeded(seed));
       expect(bounds).toBe(true);
       expect(s.escapes).toBe(0);
-      expect(maxRoom).toBeGreaterThanOrEqual(3);
+      expect(maxRoom).toBeGreaterThanOrEqual(2);
       if (s.status === 'complete') {
         completed++;
         expect(s.completion!.total).toBeGreaterThan(s.run.score - 1);
@@ -120,7 +121,7 @@ describe('simulation de partie', () => {
     expect(s.runtime.entities.some((e) => e instanceof Cage && e.bouletId === 'b1')).toBe(false);
   });
 
-  test('le niveau 2 se termine : courants et vannes, aucune fuite', () => {
+  test('le niveau 2 se termine : le chrono, aucune fuite', () => {
     let completed = 0;
     for (let seed = 1; seed <= 3; seed++) {
       const s = new GameSession(level2());
@@ -132,22 +133,19 @@ describe('simulation de partie', () => {
     expect(completed).toBeGreaterThan(0);
   });
 
-  test('le niveau 3 se termine : les miroirs téléportent sans fuite', () => {
+  test('le niveau 3 se termine : ascension et parois fissurées, aucune fuite', () => {
     let completed = 0;
-    let warps = 0;
     for (let seed = 1; seed <= 3; seed++) {
       const s = new GameSession(level3());
       const { bounds } = play(s, 500, seeded(seed));
       expect(bounds).toBe(true);
       expect(s.escapes).toBe(0);
-      warps += s.warps;
       if (s.status === 'complete') completed++;
     }
-    expect(warps).toBeGreaterThan(0);
     expect(completed).toBeGreaterThan(0);
   });
 
-  test('le niveau 4 se termine : aiguillages et leviers, aucune fuite', () => {
+  test('le niveau 4 se termine : toutes les bases, aucune fuite', () => {
     let completed = 0;
     for (let seed = 1; seed <= 3; seed++) {
       const s = new GameSession(level4());
@@ -170,9 +168,34 @@ describe('simulation de partie', () => {
   });
 
   const idle = { left: false, right: false, nudge: false };
+  /** Une salle avec une paire de miroirs (la mécanique revient avec l'Égypte). */
+  const mirrorLevel = (): LevelDef => ({
+    id: 'test-miroirs',
+    name: 'Miroirs',
+    parTime: 60,
+    sections: [
+      {
+        id: 's',
+        name: 's',
+        kind: 'puzzle',
+        rooms: [
+          {
+            id: '1',
+            label: '1',
+            spawn: { x: 200, y: 330 },
+            elements: [
+              { type: 'portal', x: 200, y: 80 },
+              { type: 'mirror', id: 'm-champ', x: 110, y: 330, to: 'm-niche' },
+              { type: 'mirror', id: 'm-niche', x: 290, y: 150, to: 'm-champ' },
+            ],
+          },
+        ],
+      },
+    ],
+  });
 
   test('miroir : le boulet ressort du jumeau avec exactement sa vitesse, sans aller-retour', () => {
-    const s = new GameSession(level3());
+    const s = new GameSession(mirrorLevel());
     s.spawnTimer = 0;
     const from = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === 'm-champ')!;
     const to = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === from.to)!;
@@ -194,7 +217,7 @@ describe('simulation de partie', () => {
   });
 
   test('miroir : un boulet immobile entre deux miroirs ne boucle pas sans fin', () => {
-    const s = new GameSession(level3());
+    const s = new GameSession(mirrorLevel());
     s.spawnTimer = 0;
     const m = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === 'm-champ')!;
     // Pire cas : on replace le boulet dans un miroir armé à chaque pas.

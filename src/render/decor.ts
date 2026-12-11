@@ -11,6 +11,7 @@ import { FONT } from './ambience';
 import type { Palette } from './ambience';
 import { modernHintIcon } from './modern';
 import { paintBackdrop } from './backdrops';
+import { paintAztecTable } from './table';
 
 const TAU = Math.PI * 2;
 
@@ -46,21 +47,11 @@ export function offfield(room: RuntimeRoom): Pt[][] {
 export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palette): void {
   const rand = rng(room.index * 7919 + rt.def.id.length * 31 + 17);
 
-  // 1. Tableau de fond propre au lieu, légèrement flou (profondeur de champ).
-  const amb = rt.sections[room.sectionIndex]?.def.ambience ?? 'jungle';
-  const k = g.getTransform().a || 1;
-  const tmp = document.createElement('canvas');
-  tmp.width = Math.ceil(ROOM_W * k);
-  tmp.height = Math.ceil(ROOM_H * k);
-  const t = tmp.getContext('2d')!;
-  t.scale(k, k);
-  paintBackdrop(t, amb, room, rt.def.id, pal);
-  g.save();
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.filter = `blur(${(1.1 * k).toFixed(2)}px)`;
-  g.drawImage(tmp, 0, 0);
-  g.filter = 'none';
-  g.restore();
+  const kind = (['aztec', 'egypt', 'medieval', 'steam', 'future'].includes(rt.def.id.split('-')[0]!) ? rt.def.id.split('-')[0] : 'aztec') as Kind;
+  // Refonte : les ères refaites ont un vrai plateau peint, sans voile.
+  const table = kind === 'aztec';
+  if (table) paintAztecTable(g, room, rt, pal);
+  else paintScene(g, room, rt, pal);
 
   // 4. Fosse de vidange (salle de base) ou trou vers la sous-zone du dessous.
   const pit = g.createLinearGradient(0, 610, 0, ROOM_H);
@@ -84,6 +75,43 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
 
   // 5. Voile : le décor recule (désaturé, assombri, refroidi), pour que les
   // éléments de jeu, peints en pleine couleur et cernés, ressortent.
+  if (!table) veil(g);
+
+  // 7. Maçonnerie hors-jeu (sous les pentes, derrière les murs).
+  const exit = room.def.exit?.side;
+  masonry(g, pal, rand, kind, (gg) => {
+    for (const p of offfield(room)) {
+      poly(gg, p);
+      gg.fill();
+    }
+    gg.fillRect(0, 0, 20, ROOM_H);
+    gg.fillRect(ROOM_W - 20, 0, 20, ROOM_H);
+    gg.fillRect(exit === 'left' ? 60 : 0, 0, ROOM_W - (exit ? 60 : 0), CEILING_Y);
+  });
+  wallsAndHints(g, room, rt, pal, kind, table);
+}
+
+/** Ancien décor : tableau du lieu, légèrement flou (profondeur de champ). */
+function paintScene(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palette): void {
+  const amb = rt.sections[room.sectionIndex]?.def.ambience ?? 'jungle';
+  const k = g.getTransform().a || 1;
+  const tmp = document.createElement('canvas');
+  tmp.width = Math.ceil(ROOM_W * k);
+  tmp.height = Math.ceil(ROOM_H * k);
+  const t = tmp.getContext('2d')!;
+  t.scale(k, k);
+  paintBackdrop(t, amb, room, rt.def.id, pal);
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.filter = `blur(${(1.1 * k).toFixed(2)}px)`;
+  g.drawImage(tmp, 0, 0);
+  g.filter = 'none';
+  g.restore();
+
+}
+
+/** Voile : le décor recule, pour que les éléments de jeu ressortent ; puis vignettage. */
+function veil(g: G): void {
   g.save();
   g.globalCompositeOperation = 'saturation';
   g.fillStyle = 'rgba(128,128,128,0.4)';
@@ -100,20 +128,10 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   g.fillStyle = vig;
   g.fillRect(0, 0, ROOM_W, ROOM_H);
 
-  // 7. Maçonnerie hors-jeu (sous les pentes, derrière les murs).
-  const exit = room.def.exit?.side;
-  const kind = (['aztec', 'egypt', 'medieval', 'steam', 'future'].includes(rt.def.id.split('-')[0]!) ? rt.def.id.split('-')[0] : 'aztec') as Kind;
-  masonry(g, pal, rand, kind, (gg) => {
-    for (const p of offfield(room)) {
-      poly(gg, p);
-      gg.fill();
-    }
-    gg.fillRect(0, 0, 20, ROOM_H);
-    gg.fillRect(ROOM_W - 20, 0, 20, ROOM_H);
-    gg.fillRect(exit === 'left' ? 60 : 0, 0, ROOM_W - (exit ? 60 : 0), CEILING_Y);
-  });
+}
 
-
+/** Murs du plateau, supports de torche et plaques d'indice. */
+function wallsAndHints(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palette, kind: Kind, table: boolean): void {
   // 9. Murs en blocs de pierre.
   for (const s of rt.statics) {
     if (s.room !== room.index) continue;
@@ -134,7 +152,7 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   }
 
   // 10. Torches murales (supports ; la flamme est animée).
-  for (const x of [20, 380]) {
+  if (!table) for (const x of [20, 380]) {
     g.fillStyle = '#3a2614';
     g.fillRect(x - 5, 292, 10, 18);
     g.fillStyle = pal.gold;
@@ -214,7 +232,7 @@ function masonry(g: G, pal: Palette, rand: () => number, kind: Kind, clipShape: 
 
 /** Teintes des murs du plateau : corps, reflet, et reflet des murs d'éléments. */
 const WALL: Record<Kind, { body: string; edge: string; light: string; joint: number }> = {
-  aztec: { body: '#6e5a40', edge: '#1a1209', light: '#b8a078', joint: 22 },
+  aztec: { body: '#2a7a64', edge: '#0a1812', light: '#e8c46a', joint: 46 },
   egypt: { body: '#a87a40', edge: '#2a1808', light: '#f0d090', joint: 26 },
   medieval: { body: '#5e626a', edge: '#14161a', light: '#b8bcc4', joint: 20 },
   steam: { body: '#7a4a20', edge: '#1a0e06', light: '#f0b070', joint: 54 },
