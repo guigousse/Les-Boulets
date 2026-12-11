@@ -676,6 +676,22 @@ export class WorldRenderer {
 
   private drawEntity(ctx: CanvasRenderingContext2D, e: AnyEntity, s: GameSession, pal: Palette): void {
     const t = this.time;
+    if (e instanceof Target && e.hidden) return;
+    if (e instanceof Target && e.shown < 0.35) {
+      // Éclosion d'une borne de séquence : elle surgit en rebondissant.
+      const k = e.shown / 0.35;
+      const sc = Math.max(0.05, 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2));
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.scale(sc, sc);
+      ctx.translate(-e.x, -e.y);
+      e.shown += 1e3;
+      this.drawEntity(ctx, e, s, pal);
+      e.shown -= 1e3;
+      ctx.restore();
+      this.glow(ctx, e.x, e.y, 60 * (1 - k), 'rgba(166,255,240,0.6)');
+      return;
+    }
     if (e instanceof Ramp) return drawRampMouth(ctx, e, this.kind, t, this.rampLocked(e, s.runtime));
     if (e instanceof Target && e.variant === 'secret') return drawSecret(ctx, e, pal, t);
     if (e instanceof SteamVent) return M.drawSteamVent(ctx, e, t);
@@ -685,7 +701,9 @@ export class WorldRenderer {
     if (e instanceof AntiGrav) return M.drawAntiGrav(ctx, e, t);
     if (e instanceof ForceField) return M.drawForceField(ctx, e, t);
     if (e instanceof Booster) return M.drawBooster(ctx, e, t);
-    if (this.era === 'future' && e instanceof Guard) return this.drawEnemy(ctx, e, () => M.drawDrone(ctx, e, t));
+    if (this.era === 'future' && e instanceof Guard) return e.alive ? this.drawEnemy(ctx, e, () => M.drawDrone(ctx, e, t)) : undefined;
+    if (this.era === 'steam' && e instanceof Guard) return e.alive ? this.drawEnemy(ctx, e, () => M.drawAutomaton(ctx, e, t)) : undefined;
+    if (this.egypt && e instanceof Guard) return e.alive ? this.drawEnemy(ctx, e, () => this.drawMummy(ctx, e)) : undefined;
     if (this.era === 'future' && e instanceof Crossbowman) return this.drawEnemy(ctx, e, () => M.drawTurret(ctx, e, t));
     if (e instanceof Target && e.variant === 'gauge') return M.drawGauge(ctx, e, t);
     if (e instanceof Target && e.variant === 'node') return this.drawNodeTarget(ctx, e, s);
@@ -2575,6 +2593,68 @@ export class WorldRenderer {
       ctx.arc(k.x + Math.cos(a) * 22, k.y + bob + Math.sin(a) * 14, 1.8, 0, TAU);
       ctx.fill();
     }
+  }
+
+  /** Momie : bandelettes défaites qui flottent, yeux de braise. */
+  private drawMummy(ctx: CanvasRenderingContext2D, g: Guard): void {
+    const t = this.time;
+    ctx.save();
+    ctx.translate(g.x, g.y + Math.abs(Math.sin(t * 5)) * -2);
+    if (g.hurt > 0) ctx.translate((Math.random() - 0.5) * 4, 0);
+    const linen = g.flash > 0 ? '#ffffff' : '#e2d6b4';
+    const shade = '#9a8a62';
+    // Bras tendus en avant.
+    ctx.strokeStyle = linen;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    for (const k of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(g.dir * 6, -2 + k * 4);
+      ctx.lineTo(g.dir * 24, -6 + k * 4 + Math.sin(t * 4 + k) * 2);
+      ctx.stroke();
+    }
+    // Corps.
+    ctx.fillStyle = linen;
+    ctx.strokeStyle = '#5a4a2a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 14, 16, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    // Tête.
+    ctx.beginPath();
+    ctx.arc(0, -15, 11, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    // Bandelettes.
+    ctx.strokeStyle = shade;
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) {
+      const y = -22 + i * 7;
+      const w = y < -4 ? 10 : 13;
+      ctx.beginPath();
+      ctx.moveTo(-w, y + 2);
+      ctx.lineTo(w, y - 1);
+      ctx.stroke();
+    }
+    // Bout de bandelette qui flotte.
+    ctx.strokeStyle = linen;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-g.dir * 10, -14);
+    ctx.quadraticCurveTo(-g.dir * 22, -18 + Math.sin(t * 6) * 5, -g.dir * 30, -10 + Math.sin(t * 6 + 1) * 6);
+    ctx.stroke();
+    // Yeux de braise.
+    ctx.fillStyle = '#1a1208';
+    ctx.fillRect(-8 + g.dir * 2, -18, 16, 5);
+    ctx.fillStyle = '#ffb43a';
+    for (const ex of [-3.5, 3.5]) {
+      ctx.beginPath();
+      ctx.arc(ex + g.dir * 2, -15.5, 1.8, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+    this.glow(ctx, g.x + g.dir * 2, g.y - 15, 12, 'rgba(255,180,58,0.35)');
   }
 
   /** Garde en armure : heaume, plastron et hallebarde ; ses points de vie en écus. */

@@ -231,146 +231,89 @@ function red(room: string, x: number, y: number, era: keyof typeof RUSH): Featur
   return { room, elements: [{ type: 'redCoin', x, y, ...RUSH[era]! }] };
 }
 
+/**
+ * Ennemi d'ère (momie, automate, drone…) : il patrouille sur ±dx. Ses points de
+ * vie grandissent d'une ère à l'autre.
+ */
+function foe(room: string, id: string, x: number, y: number, dx: number, hp: number): Feature {
+  return { room, elements: [{ type: 'guard', id, x, y, dx, period: 4 + dx / 40, hp }] };
+}
+
 const hint = (text: string, icon: 'ramp' | 'secret', y = 450): ElementDef => ({ type: 'hint', x: 200, y, text, icon });
 
+/**
+ * Relief ajouté aux niveaux. Pour ne pas surcharger les tables : au plus une
+ * rampe (ou un rail) et une pièce rouge par niveau, jamais dans la même salle.
+ * Les secrets sont retirés pour l'instant (`nook` reste disponible).
+ */
 export const FEATURES: Record<string, Feature[]> = {
-  // ——— Ère 1 : le premier niveau reste plat ; un secret, puis une rampe.
-  'aztec-2': [nook('1', 'sec-a2', { x: 330, y: 250 }, 'left', { w: 75, h: 100 })],
-  'aztec-3': [
-    { room: '3B', elements: [loop(290, 320, 'left', { exitY: 330 }), hint('Rampe : frappe franc !', 'ramp')] },
-    nook('4', 'sec-a3', { x: 150, y: 230 }, 'right', { w: 75, h: 100 }),
-  ],
-  'aztec-4': [
-    red('4', 245, 250, 'aztec'),
-    { room: '1', elements: [outside(330, 290, 'left', { top: 64, backY: 300, backX: 86 })] },
-    nook('3B', 'sec-a4', { x: 330, y: 250 }, 'left', { w: 90, h: 105 }),
-  ],
+  // ——— Ère 1 : deux niveaux plats, puis la première rampe et la pièce rouge.
+  'aztec-3': [{ room: '3B', elements: [loop(290, 320, 'left', { exitY: 330 }), hint('Rampe : frappe franc !', 'ramp')] }],
+  'aztec-4': [red('4', 245, 250, 'aztec'), { room: '1', elements: [outside(330, 290, 'left', { top: 64, backY: 300, backX: 86 })] }],
 
-  // ——— Ère 2 : arrivée des rails et des rampes d'ascension.
-  'egypt-1': [
-    red('2', 245, 250, 'egypt'),
-    { room: '3A', elements: [climb(330, 330, 'right')] },
-    nook('1', 'sec-e1', { x: 210, y: 250 }, 'left', { w: 80, h: 100 }),
-  ],
-  'egypt-2': [
-    red('3A', 177, 250, 'egypt'),
-    { room: '1', elements: [climb(300, 380, 'right')] },
-    { room: '3B', elements: [loop(150, 400, 'right', { style: 'rail', exitX: 330, exitY: 260 }), hint('Rail : il se prend en douceur', 'ramp')] },
-    nook('4', 'sec-e2', { x: 150, y: 220 }, 'right', { w: 70, h: 95 }),
-  ],
-  'egypt-3': [
-    red('2', 211, 250, 'egypt'),
-    { room: '1', elements: [climb(240, 380, 'right')] },
-    { room: '3B', elements: [spiral(240, 190, 60, 330, 'right', { style: 'rail' })] },
-    nook('4', 'sec-e3a', { x: 130, y: 240 }, 'left', { w: 80, h: 110 }),
-    nook('3A', 'sec-e3b', { x: 200, y: 260 }, 'left', { w: 80, h: 100 }),
-  ],
-  'egypt-4': [
-    red('3A', 194, 286, 'egypt'),
-    { room: '1', elements: [express(320, 300, 'right', 2, [330, 214])] },
-    { room: '3B', elements: [loop(150, 390, 'left', { top: 90, exitY: 190, style: 'rail' })] },
-    nook('4', 'sec-e4', { x: 150, y: 250 }, 'right', { w: 75, h: 110 }),
-  ],
+  // ——— Ère 2 : rails et rampes d'ascension.
+  'egypt-1': [foe('1', 'foe-momie-1', 200, 200, 50, 2), red('2', 245, 250, 'egypt'), { room: '3A', elements: [climb(330, 330, 'right')] }],
+  'egypt-2': [foe('3B', 'foe-momie-2', 120, 250, 50, 2), red('3A', 177, 250, 'egypt'), { room: '1', elements: [climb(300, 380, 'right')] }],
+  'egypt-3': [foe('3A', 'foe-momie-3', 160, 250, 90, 3), red('2', 211, 250, 'egypt'), { room: '3B', elements: [spiral(240, 190, 60, 330, 'right', { style: 'rail' })] }],
+  'egypt-4': [foe('3B', 'foe-momie-4', 130, 150, 50, 4), red('3A', 194, 286, 'egypt'), { room: '1', elements: [express(320, 300, 'right', 2, [330, 214])] }],
   'egypt-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 338, exitY: 210 })] }],
 
-  // ——— Ère 3 : deux rampes et un rail ; un secret demande de prendre la rampe.
+  // ——— Ère 3 : l'aiguillage à levier.
   'medieval-1': [
     red('3B', 177, 250, 'medieval'),
-    { room: '1', elements: [climb(330, 380, 'right')] },
-    { room: '2', elements: [loop(130, 280, 'right', { style: 'rail', exitX: 300, exitY: 290 })] },
     { room: '3A', elements: [tee(300, 300, { down: [82, 300] }, { express: 'right', rooms: 1, land: [330, 286] }, { id: 'm1-r', lever: 'lv-m1' }), lever('lv-m1', 160, 286)] },
-    nook('3A', 'sec-m1a', { x: 110, y: 250 }, 'left', { w: 80, h: 100, also: ['m1-r'] }),
-    nook('4', 'sec-m1b', { x: 110, y: 220 }, 'left', { w: 80, h: 95 }),
   ],
-  'medieval-2': [
-    red('3B', 177, 250, 'medieval'),
-    { room: '1', elements: [climb(335, 330, 'right')] },
-    { room: '2', elements: [outside(110, 330, 'right', { style: 'rail', top: 80, backY: 250, backX: 300 })] },
-    { room: '3A', elements: [spiral(190, 190, 60, 330, 'left', { id: 'm2-r' })] },
-    nook('4', 'sec-m2b', { x: 300, y: 250 }, 'left', { w: 75, h: 90 }),
-  ],
+  'medieval-2': [red('3B', 177, 250, 'medieval'), { room: '2', elements: [outside(110, 330, 'right', { style: 'rail', top: 80, backY: 250, backX: 300 })] }],
   'medieval-3': [
     red('4', 211, 250, 'medieval'),
-    { room: '1', elements: [climb(240, 300, 'right')] },
-    { room: '2', elements: [outside(330, 300, 'left', { style: 'rail', top: 60, backY: 280, backX: 90 })] },
     { room: '3A', elements: [tee(330, 330, { down: [90, 250] }, { express: 'right', rooms: 1, land: [330, 214] }, { id: 'm3-r', lever: 'lv-m3' }), lever('lv-m3', 177, 250)] },
-    nook('3A', 'sec-m3a', { x: 300, y: 220 }, 'left', { w: 80, h: 100, also: ['m3-r'] }),
-    nook('2', 'sec-m3b', { x: 150, y: 230 }, 'right', { w: 80, h: 100 }),
   ],
-  'medieval-4': [
-    red('2', 245, 250, 'medieval'),
-    { room: '1', elements: [express(330, 330, 'right', 2, [330, 286])] },
-    { room: '2', elements: [loop(130, 250, 'right', { style: 'rail', exitX: 300, exitY: 290 })] },
-    { room: '3A', elements: [spiral(240, 180, 60, 300, 'right')] },
-  ],
+  'medieval-4': [red('2', 245, 250, 'medieval'), { room: '1', elements: [express(330, 330, 'right', 2, [330, 286])] }],
   'medieval-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 345, exitY: 205 })] }],
 
-  // ——— Ère 4 : tables chargées, énigmes à rampes.
-  'steam-1': [
-    red('3B', 211, 250, 'steam'),
-    { room: '1', elements: [spiral(105, 180, 55, 300, 'right')] },
-    { room: '2', elements: [climb(110, 300, 'left')] },
-    { room: '3A', elements: [tee(200, 260, { down: [90, 230] }, { express: 'right', rooms: 1, land: [330, 214] }, { id: 's1-r', lever: 'lv-s1', style: 'rail', top: 60 }), lever('lv-s1', 245, 250)] },
-    nook('3A', 'sec-s1a', { x: 300, y: 240 }, 'left', { w: 80, h: 100, also: ['s1-r'] }),
-    nook('4', 'sec-s1b', { x: 110, y: 300 }, 'left', { w: 75, h: 95 }),
-  ],
-  'steam-2': [
-    red('2', 177, 250, 'steam'),
-    { room: '3A', elements: [outside(250, 240, 'left', { id: 's2-a', top: 60, backY: 220, backX: 90 })] },
-    { room: '3B', elements: [loop(330, 300, 'left', { style: 'rail', top: 180, exitX: 90, exitY: 300 })] },
-    nook('3A', 'sec-s2a', { x: 180, y: 420 }, 'left', { w: 75, h: 90, also: ['s2-a'] }),
-  ],
-  'steam-3': [
-    red('3B', 211, 250, 'steam'),
-    { room: '1', elements: [express(110, 330, 'left', 2, [75, 250])] },
-    { room: '2', elements: [spiral(140, 200, 60, 330, 'right', { style: 'rail' })] },
-    { room: '3A', elements: [loop(110, 300, 'right', { id: 's3-a', exitY: 260 })] },
-    nook('4', 'sec-s3', { x: 130, y: 330 }, 'left', { w: 70, h: 85 }),
-  ],
+  // ——— Ère 4.
+  'steam-1': [foe('2', 'foe-automate-1a', 120, 230, 50, 10), foe('4', 'foe-automate-1b', 200, 250, 80, 10), red('3B', 211, 250, 'steam'), { room: '1', elements: [spiral(105, 180, 55, 300, 'right')] }],
+  'steam-2': [foe('3A', 'foe-automate-2a', 190, 180, 120, 11), foe('4', 'foe-automate-2b', 190, 260, 60, 11), red('2', 177, 250, 'steam'), { room: '3B', elements: [loop(330, 300, 'left', { style: 'rail', top: 180, exitX: 90, exitY: 300 })] }],
+  'steam-3': [foe('2', 'foe-automate-3a', 240, 180, 90, 12), foe('3A', 'foe-automate-3b', 200, 360, 110, 12), red('3B', 211, 250, 'steam'), { room: '1', elements: [express(110, 330, 'left', 2, [75, 250])] }],
   'steam-4': [
+    foe('2', 'foe-automate-4a', 160, 330, 90, 13),
+    foe('3A', 'foe-automate-4b', 240, 220, 90, 13),
     red('3B', 211, 250, 'steam'),
     { room: '1', elements: [tee(250, 300, { down: [90, 300] }, { climb: 'right' }, { lever: 'lv-s4' }), lever('lv-s4', 160, 286)] },
-    { room: '2', elements: [climb(140, 320, 'left')] },
-    { room: '3A', elements: [spiral(160, 160, 50, 280, 'right', { style: 'rail' })] },
-    nook('4', 'sec-s4', { x: 300, y: 280 }, 'left', { w: 75, h: 90 }),
   ],
   'steam-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 338, exitY: 230 })] }],
 
-  // ——— Ère 5 : le grand jeu.
+  // ——— Ère 5.
   'future-1': [
+    foe('3B', 'foe-drone-1', 130, 150, 60, 15),
     red('2', 211, 250, 'future'),
-    { room: '1', elements: [spiral(100, 180, 50, 300, 'right')] },
-    { room: '2', elements: [climb(140, 260, 'left')] },
     { room: '3A', elements: [tee(200, 360, { down: [90, 240] }, { express: 'right', rooms: 1, land: [330, 286] }, { id: 'f1-r', lever: 'lv-f1', style: 'rail', top: 160 }), lever('lv-f1', 245, 250)] },
-    nook('3A', 'sec-f1a', { x: 290, y: 230 }, 'left', { w: 80, h: 100, also: ['f1-r'] }),
-    nook('4', 'sec-f1b', { x: 320, y: 250 }, 'left', { w: 75, h: 90 }),
   ],
-  'future-2': [
-    red('4', 211, 250, 'future'),
-    { room: '1', elements: [loop(250, 240, 'left', { top: 150, exitX: 120, exitY: 250 })] },
-    { room: '2', elements: [loop(200, 290, 'left', { style: 'rail', top: 200, exitX: 120, exitY: 250 })] },
-    { room: '3A', elements: [outside(130, 330, 'right', { id: 'f2-b', top: 70, backY: 300, backX: 318 })] },
-    nook('1', 'sec-f2', { x: 60, y: 240 }, 'right', { w: 75, h: 90 }),
-  ],
-  'future-3': [
-    red('3B', 211, 250, 'future'),
-    { room: '1', elements: [express(330, 280, 'right', 2, [330, 286])] },
-    { room: '2', elements: [climb(110, 300, 'left')] },
-    { room: '3A', elements: [loop(200, 330, 'left', { id: 'f3-r', style: 'rail', exitY: 280 })] },
-    nook('3A', 'sec-f3a', { x: 300, y: 250 }, 'left', { w: 75, h: 90, also: ['f3-r'] }),
-    nook('4', 'sec-f3b', { x: 60, y: 260 }, 'right', { w: 75, h: 95 }),
-  ],
-  'future-4': [
-    red('4', 177, 250, 'future'),
-    red('3B', 177, 250, 'future'),
-    { room: '1', elements: [tee(130, 360, { down: [330, 330] }, { express: 'left', rooms: 2, land: [75, 250] }, { id: 'f4-a', lever: 'lv-f4' }), lever('lv-f4', 228, 286)] },
-    { room: '2', elements: [outside(200, 250, 'left', { id: 'f4-r', style: 'rail', top: 60, backY: 300, backX: 80 })] },
-    { room: '3A', elements: [spiral(170, 190, 60, 330, 'left', { style: 'rail' })] },
-    nook('2', 'sec-f4a', { x: 260, y: 220 }, 'left', { w: 80, h: 100, also: ['f4-r'] }),
-    nook('1', 'sec-f4b', { x: 130, y: 200 }, 'right', { w: 75, h: 95, also: ['f4-a'] }),
-  ],
+  'future-2': [foe('2', 'foe-drone-2a', 190, 250, 100, 16), foe('3B', 'foe-drone-2b', 270, 150, 60, 16), red('4', 211, 250, 'future'), { room: '3A', elements: [outside(130, 330, 'right', { id: 'f2-b', top: 70, backY: 300, backX: 318 })] }],
+  'future-3': [foe('2', 'foe-drone-3a', 150, 310, 80, 17), foe('4', 'foe-drone-3b', 170, 370, 100, 17), red('3B', 211, 250, 'future'), { room: '1', elements: [express(330, 280, 'right', 2, [330, 286])] }],
+  'future-4': [foe('3A', 'foe-drone-4', 150, 250, 80, 18), red('4', 177, 250, 'future'), { room: '2', elements: [outside(200, 250, 'left', { id: 'f4-r', style: 'rail', top: 60, backY: 300, backX: 80 })] }],
   'future-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 338, exitY: 230 })] }],
 };
+
+/** Objets au plus par salle (hors murs, plaques, portail, cages, portes et pièces). */
+export const MAX_ITEMS = 8;
+const FIXTURES = new Set(['wall', 'hint', 'portal', 'cage', 'door', 'coins']);
+/** Ce qu'on retire d'abord d'une salle trop chargée (rien dont une énigme dépend). */
+const TRINKETS = ['totem', 'jar', 'jammer'];
+
+export function itemCount(elements: ElementDef[]): number {
+  return elements.filter((e) => !FIXTURES.has(e.type)).length;
+}
+
+function declutter(elements: ElementDef[]): void {
+  for (const kind of TRINKETS) {
+    while (itemCount(elements) > MAX_ITEMS) {
+      const i = elements.findIndex((e) => e.type === kind);
+      if (i < 0) break;
+      elements.splice(i, 1);
+    }
+  }
+}
 
 /** Ajoute le relief d'un niveau (rampes, rails, secrets) à sa définition. */
 export function withFeatures(load: () => LevelDef): () => LevelDef {
@@ -393,6 +336,8 @@ export function withFeatures(load: () => LevelDef): () => LevelDef {
     for (const sec of def.sections)
       for (const room of sec.rooms)
         if (room.elements.some((e) => e.type === 'redCoin')) room.elements = room.elements.filter((e) => e.type !== 'coins');
+    // Pas de table surchargée : au-delà de MAX_ITEMS objets, les bibelots partent.
+    for (const sec of def.sections) for (const room of sec.rooms) declutter(room.elements);
     return def;
   };
 }

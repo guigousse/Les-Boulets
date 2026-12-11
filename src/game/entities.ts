@@ -198,9 +198,24 @@ export class Sling extends Entity {
 export class Target extends Entity {
   readonly kind = 'target';
   lit = false;
+  /** Borne de séquence qui n'est pas (ou plus) en jeu : invisible et intangible. */
+  hidden = false;
+  /** Secondes depuis son apparition (animation d'éclosion). */
+  shown = 1;
   constructor(room: number, x: number, y: number, public id: string, public variant: TargetVariant, public r = 15) {
     super(room, x, y);
     this.own(circle(x, y, r, { restitution: 0.55, kick: 300, kickThreshold: 60 }));
+  }
+  /** Montre ou cache la borne (séquences : une seule à la fois). */
+  setHidden(hidden: boolean): void {
+    if (hidden === this.hidden) return;
+    this.hidden = hidden;
+    if (!hidden) this.shown = 0;
+    for (const c of this.colliders) c.active = !hidden && this.alive;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.shown += dt;
   }
   override onHit(_c: Contact, h: Hooks): void {
     this.flash = 0.25;

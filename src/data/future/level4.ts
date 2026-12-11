@@ -57,7 +57,7 @@ export function future4(): LevelDef {
             exit: { side: 'right', requires: 'p-carrefour' },
             spawn: { x: 200, y: 280 },
             elements: [
-              { type: 'guard', id: 'drone-1', x: 200, y: 140, dx: 110, period: 5, hp: 8 },
+              { type: 'guard', id: 'drone-1', x: 200, y: 140, dx: 110, period: 5, hp: 15 },
               { type: 'booster', x: 95, y: 390, angle: -70 },
               { type: 'booster', x: 305, y: 390, angle: -110 },
               { type: 'target', id: 'noeud-3', x: 110, y: 250, variant: 'node' },
@@ -116,7 +116,7 @@ export function future4(): LevelDef {
             spawn: { x: 200, y: 290 },
             elements: [
               { type: 'portal', x: 200, y: 70, requires: 'p-tour' },
-              { type: 'guard', id: 'drone-2', x: 200, y: 170, dx: 90, period: 4.5, hp: 12 },
+              { type: 'guard', id: 'drone-2', x: 200, y: 170, dx: 90, period: 4.5, hp: 18 },
               { type: 'crossbow', id: 'tourelle-2', x: 320, y: 120, period: 3.5, hp: 4 },
               { type: 'target', id: 'noeud-5', x: 90, y: 260, variant: 'node' },
               { type: 'target', id: 'noeud-6', x: 310, y: 260, variant: 'node' },

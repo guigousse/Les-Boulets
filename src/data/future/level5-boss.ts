@@ -45,7 +45,7 @@ export function future5Boss(): LevelDef {
               { type: 'target', id: 'k3', x: 200, y: 320, variant: 'node' },
               { type: 'booster', x: 110, y: 420, angle: -75 },
               { type: 'booster', x: 290, y: 420, angle: -105 },
-              { type: 'hint', x: 200, y: 480, text: 'Les nœuds, dans l’ordre', icon: 'sequence' },
+              { type: 'hint', x: 200, y: 480, text: 'Les nœuds, un à un', icon: 'sequence' },
             ],
           },
         ],

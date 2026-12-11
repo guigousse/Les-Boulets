@@ -1043,3 +1043,80 @@ export function modernHintIcon(g: G, icon: HintIcon): boolean {
       return false;
   }
 }
+
+/** Ennemi de la Cité Vapeur : automate de laiton sur roue, chaudière au ventre. */
+export function drawAutomaton(g: G, d: Guard, t: number): void {
+  g.save();
+  g.translate(d.x, d.y);
+  if (d.hurt > 0) g.translate((Math.random() - 0.5) * 4, 0);
+  const brass = d.flash > 0 ? '#ffffff' : '#c8963c';
+  const dark = '#4a3214';
+  // Roue.
+  g.fillStyle = '#2e2a26';
+  g.beginPath();
+  g.arc(0, 16, 8, 0, TAU);
+  g.fill();
+  g.strokeStyle = '#8a7a5a';
+  g.lineWidth = 1.5;
+  for (let k = 0; k < 4; k++) {
+    const a = t * 6 * d.dir + (k * Math.PI) / 2;
+    g.beginPath();
+    g.moveTo(0, 16);
+    g.lineTo(Math.cos(a) * 7, 16 + Math.sin(a) * 7);
+    g.stroke();
+  }
+  // Bras-pinces.
+  g.strokeStyle = dark;
+  g.lineWidth = 4;
+  for (const s of [-1, 1]) {
+    const sw = Math.sin(t * 5 + s) * 0.3;
+    g.beginPath();
+    g.moveTo(s * 13, -2);
+    g.lineTo(s * 22, 6 + sw * 10);
+    g.stroke();
+  }
+  // Chaudière (corps).
+  g.fillStyle = brass;
+  g.strokeStyle = dark;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.roundRect(-14, -12, 28, 24, 6);
+  g.fill();
+  g.stroke();
+  g.fillStyle = dark;
+  for (const [rx, ry] of [[-10, -8], [10, -8], [-10, 8], [10, 8]] as const) {
+    g.beginPath();
+    g.arc(rx, ry, 1.6, 0, TAU);
+    g.fill();
+  }
+  // Foyer rougeoyant.
+  const f = 0.6 + Math.sin(t * 9) * 0.25;
+  g.fillStyle = `rgba(255,${110 + f * 60},40,${f})`;
+  g.beginPath();
+  g.roundRect(-6, 0, 12, 7, 2);
+  g.fill();
+  glow(g, 0, 4, 14, 'rgba(255,140,40,0.4)');
+  // Tête : hublot.
+  g.fillStyle = brass;
+  g.beginPath();
+  g.arc(0, -20, 9, 0, TAU);
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#1a2a30';
+  g.beginPath();
+  g.arc(d.dir * 2, -20, 5, 0, TAU);
+  g.fill();
+  g.fillStyle = '#9fe8ff';
+  g.beginPath();
+  g.arc(d.dir * 3, -21, 1.8, 0, TAU);
+  g.fill();
+  // Cheminée et panache.
+  g.fillStyle = '#3a3430';
+  g.fillRect(-d.dir * 6 - 2, -34, 4, 8);
+  const p = (t * 1.5) % 1;
+  g.fillStyle = `rgba(230,230,230,${0.5 * (1 - p)})`;
+  g.beginPath();
+  g.arc(-d.dir * 6, -38 - p * 12, 3 + p * 5, 0, TAU);
+  g.fill();
+  g.restore();
+}

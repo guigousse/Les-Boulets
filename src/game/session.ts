@@ -291,6 +291,7 @@ export class GameSession {
     this.currentRoom = this.runtime.sections[section]?.baseRoom ?? 0;
     this.heat = 0;
     this.rush = null;
+    this.syncSequences(true);
   }
 
   get ball() {
@@ -458,6 +459,26 @@ export class GameSession {
     this.banners.push({ title, sub, t: 0, tone });
   }
 
+  /**
+   * Séquences : seule la borne attendue est en jeu. Touchée, elle disparaît et
+   * la suivante surgit ; la séquence finie, toutes restent cachées (jusqu'au
+   * réarmement d'un boss).
+   */
+  private syncSequences(quiet = false): void {
+    for (const p of this.runtime.puzzles.values()) {
+      if (p.def.kind !== 'sequence') continue;
+      for (const e of this.runtime.entities) {
+        if (!(e instanceof Target) || !p.owns(e.id)) continue;
+        const show = p.next === e.id;
+        if (show && e.hidden && !quiet) {
+          this.sink.fx('neon', e.x, e.y, 14);
+          if (!quiet && e.room === this.currentRoom) this.sink.sfx('spawn', 0.6);
+        }
+        e.setHidden(!show);
+      }
+    }
+  }
+
   private onTarget(id: string): void {
     for (const p of this.runtime.puzzles.values()) {
       if (!p.owns(id)) continue;
@@ -489,6 +510,7 @@ export class GameSession {
         this.hooks.score(25, x, y - 22);
       }
     }
+    this.syncSequences();
   }
 
   private onFree(id: string, x: number, y: number, knight?: string, life = false): void {
@@ -642,6 +664,7 @@ export class GameSession {
       }
     }
     for (const e of rt.entities) if (e instanceof Target || e instanceof SunGlyph) e.lit = this.targetLit(e.id);
+    this.syncSequences();
 
     if (this.run.tick(dt)) this.sink.sfx('comboLost', 1);
 
