@@ -100,6 +100,9 @@ export class WorldRenderer {
   private lastWarps = 0;
   /** Niveau de l'ère égyptienne : décor et éléments au style des pharaons. */
   private egypt = false;
+  /** Dernière rampe empruntée, et quand le boulet l'a quittée. */
+  private lastRamp: Ramp | null = null;
+  private leftRampAt = -1;
   private castle = false;
   /** Cité Vapeur ou Néo-Orbite (ères 4 et 5). */
   private era: ModernEra | null = null;
@@ -205,24 +208,45 @@ export class WorldRenderer {
     this.drawPuzzleTimers(ctx, rt);
     this.drawBeams(ctx, session);
     for (const f of rt.world.flippers) if (f.py > top && f.py < bottom) this.drawFlipper(ctx, f);
-    // Rampes et rails : au-dessus du plateau et de ses éléments.
-    for (const e of rt.entities) {
-      if (!(e instanceof Ramp)) continue;
+    // Rampes et rails : au-dessus du plateau, de ses éléments et du boulet qui
+    // roule dessous. Le boulet ne passe devant que la rampe qu'il emprunte.
+    // Juste à la sortie, le boulet tombe encore du bec : il reste devant.
+    if (session.riding) {
+      this.lastRamp = session.riding.ramp;
+      this.leftRampAt = this.time;
+    }
+    const ridden = session.riding?.ramp ?? (this.time - this.leftRampAt < 0.3 ? this.lastRamp : null);
+    this.drawShield(ctx, session);
+    if (session.cannon) this.drawCannon(ctx, session);
+    this.drawAllies(ctx, session);
+    if (!ridden) this.drawBall(ctx, session);
+    const decks = rt.entities.filter((e): e is Ramp => e instanceof Ramp && e !== ridden);
+    if (ridden) decks.push(ridden);
+    for (const e of decks) {
       // Un parcours peut monter jusqu'aux salles du dessus.
       let y0 = e.y;
       let y1 = e.y;
       for (const r of e.routes) for (let k = 1; k < r.path.length; k += 2) (y0 = Math.min(y0, r.path[k]!)), (y1 = Math.max(y1, r.path[k]!));
       if (y1 < top - 60 || y0 > bottom + 60) continue;
       drawRampDeck(ctx, e, this.kind, this.pal(rt, rt.rooms[e.room]!), this.time, {
-        ridden: session.riding?.ramp === e ? session.riding.route : null,
+        ridden: e === ridden ? (session.riding?.route ?? null) : null,
         locked: this.rampLocked(e, rt),
       });
     }
-
-    this.drawShield(ctx, session);
-    if (session.cannon) this.drawCannon(ctx, session);
-    this.drawAllies(ctx, session);
-    this.drawBall(ctx, session);
+    if (ridden) this.drawBall(ctx, session);
+    else if (decks.length && !session.ball.frozen) {
+      // Sous une rampe, on devine encore le boulet : un fin contour pointillé.
+      const b = session.ball;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,244,214,0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.lineDashOffset = -this.time * 20;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r + 1, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (session.magnetTime > 0) this.drawMagnet(ctx, session);
     this.particles.draw(ctx);
     this.drawPopups(ctx, session);

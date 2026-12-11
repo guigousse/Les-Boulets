@@ -233,8 +233,12 @@ describe('mécaniques médiévales', () => {
     first(s, Guard).hp = 0;
     s.runtime.puzzles.get('p-barbacane')!.hit('soldat-2a');
     steps(s, 0.2);
-    throwBall(s, key.x, key.y, 0, 0);
-    s.update(STEP, idle);
+    // On pose le boulet sur la clé (quelques pas : un arrêt sur image peut en manger un).
+    for (let i = 0; i < 10 && key.alive; i++) {
+      throwBall(s, key.x, key.y, 0, 0);
+      s.hitstop = 0;
+      s.update(STEP, idle);
+    }
     expect(key.alive).toBe(false);
     expect(s.runtime.isSolved('p-barbacane')).toBe(true);
   });
