@@ -34,6 +34,8 @@ Le jeu est aussi une app iOS (Capacitor, dossier `ios/`), compilée et envoyée 
 
 Les 25 niveaux ont été **refaits de zéro** (plan : [docs/refonte.md](docs/refonte.md)) : une mécanique par ère, reprise ponctuellement dans les ères suivantes. Chaque ère a 5 niveaux de 3 sections, dont un boss qui libère un chevalier.
 
+**Les boulets.** Les captifs des niveaux sont génériques, un par ère (plumes, némès, capuche, lunettes, visière). Chaque boulet libéré donne une bille de plus dans la partie, puis rejoint la réserve qui **entraîne les chevaliers** : niveau 2 pour 4 boulets, niveau 3 pour 8, chaque niveau renforçant leur pouvoir. Les **apparences exclusives** sont rares, avec une matière animée (or, jade, cuivre, lave, givre, holographique, cosmique) : l'armure de chaque chevalier libéré, six boulets en boutique (400 à 1 200 pièces) et le boulet cosmique des 125 étoiles.
+
 **Ère 1 — Ruines Aztèques** : les bases, sur un plateau peint.
 
 | Niveau | Nouveauté | Sections |
@@ -75,7 +77,7 @@ src/
 ├── render/          Canvas 2D
 │   ├── camera.ts      caméra par sous-zone, glissement vertical, tremblement
 │   ├── renderer.ts    décor procédural mis en cache par salle, entités, flippers, traînée
-│   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque de chevalier) et ses icônes
+│   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque, matières exclusives) et ses icônes
 │   ├── backdrops.ts   tableaux de fond, un par ambiance (jungle et temples, cénote, volcan, désert, tombeau, Nil, remparts, forge, lice, cachot, antre, gare, tuyauteries, usine, dirigeable, chaufferie, orbite, serre, quantique, ville néon, cœur)
 │   ├── modern.ts      Cité Vapeur et Néo-Orbite : machines, boss, habillages et décor des deux dernières ères
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or, vapeur, néon)

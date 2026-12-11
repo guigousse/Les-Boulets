@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { allLevels, bouletIdsOf, findLevel, WORLDS } from '../data/worlds';
-import { medalScores, medalTimes, PLANNED_STARS, scoreMedal, PRIZE, SPECIAL_SKINS, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
+import { medalScores, medalTimes, PLANNED_STARS, scoreMedal, PRIZE, SKINS, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
 import { MemoryStorage, Progress } from './progress';
 import type { LevelResult } from './progress';
 import { GameSession, STEP, timeGoal } from './session';
@@ -140,28 +140,93 @@ describe('étoiles et primes', () => {
     expect(p.coins).toBe(paid.reduce((n, r) => n + r.coins, 0));
   });
 
-  test('une ère entièrement libérée : prime d’ère et apparence dorée', () => {
+  test('une ère entièrement libérée : prime d’ère', () => {
     const p = new Progress(new MemoryStorage());
     const aztec = WORLDS.find((w) => w.id === 'aztec')!;
     let flags = null;
     for (const l of aztec.levels) if (l.load) flags = p.submit(all(l.id));
     expect(flags!.rewards.some((r) => r.key === 'era:aztec' && r.coins === PRIZE.era)).toBe(true);
-    expect(flags!.newSkins.some((k) => k.id === 'gold-aztec')).toBe(true);
-    const gold = SPECIAL_SKINS.find((k) => k.id === 'gold-aztec')!;
-    p.setSkin(gold.id);
-    expect(p.activeSkin()?.name).toBe(gold.name);
-    expect(p.skins().find((k) => k.skin.id === 'gold-egypt')?.owned ?? false).toBe(false);
+  });
+});
+
+describe('apparences exclusives', () => {
+  test('peu nombreuses : une armure par chevalier, la boutique, les étoiles', () => {
+    expect(SKINS.length).toBeLessThanOrEqual(14);
+    expect(SKINS.filter((k) => k.source.kind === 'knight')).toHaveLength(5);
+    expect(SKINS.filter((k) => k.source.kind === 'stars')).toHaveLength(1);
+    expect(new Set(SKINS.map((k) => k.id)).size).toBe(SKINS.length);
+    for (const k of SKINS) expect(k.look.finish, k.id).toBeDefined();
   });
 
-  test('un boulet libéré devient une apparence ; une apparence verrouillée est refusée', () => {
+  test('vaincre un boss donne l’armure de son chevalier', () => {
     const p = new Progress(new MemoryStorage());
-    const ids = bouletIdsOf(entry('aztec-2'));
-    p.setSkin(`aztec-2/${ids[0]}`);
+    p.setSkin('k-brise-roc');
     expect(p.activeSkin()).toBeUndefined();
-    const f = p.submit(result('aztec-2', { boulets: 1, freedIds: [ids[0]!] }));
-    expect(f.newSkins.map((k) => k.id)).toEqual([`aztec-2/${ids[0]}`]);
-    p.setSkin(`aztec-2/${ids[0]}`);
-    expect(p.activeSkin()?.id).toBe(`aztec-2/${ids[0]}`);
+    const f = p.submit(all('aztec-5', { knightsFreed: ['brise-roc'] }));
+    expect(f.newSkins.map((k) => k.id)).toEqual(['k-brise-roc']);
+    p.setSkin('k-brise-roc');
+    expect(p.activeSkin()?.id).toBe('k-brise-roc');
+  });
+
+  test('la boutique vend les autres : achat avec les pièces, porté aussitôt', () => {
+    const p = new Progress(new MemoryStorage());
+    expect(p.buySkin('jade')).toBe(false);
+    p.data.coinsEarned = 450;
+    expect(p.skinPrice('jade')).toBe(400);
+    expect(p.buySkin('k-tonnerre')).toBe(false);
+    expect(p.buySkin('jade')).toBe(true);
+    expect(p.coins).toBe(50);
+    expect(p.activeSkin()?.id).toBe('jade');
+    expect(p.buySkin('jade')).toBe(false);
+  });
+
+  test('les captifs des niveaux sont génériques, plus des apparences', () => {
+    const p = new Progress(new MemoryStorage());
+    const f = p.submit(all('aztec-1'));
+    expect(f.newSkins).toEqual([]);
+    expect(p.skins().every((k) => SKINS.includes(k.skin))).toBe(true);
+  });
+});
+
+describe('entraînement des chevaliers', () => {
+  test('les boulets libérés entraînent les chevaliers, jusqu’au niveau 3', () => {
+    const p = new Progress(new MemoryStorage());
+    expect(p.troop).toBe(0);
+    for (const id of ['aztec-1', 'aztec-2', 'aztec-3', 'aztec-4']) p.submit(all(id));
+    const earned = p.troop;
+    expect(earned).toBeGreaterThanOrEqual(12);
+    // Pas de chevalier : rien à entraîner.
+    expect(p.trainKnight('brise-roc')).toBe(false);
+    p.submit(all('aztec-5', { knightsFreed: ['brise-roc'] }));
+    // Le chevalier libéré ne compte pas comme boulet à dépenser.
+    expect(p.troop).toBe(earned);
+    expect(p.knightLevel('brise-roc')).toBe(1);
+    expect(p.trainCost('brise-roc')).toBe(4);
+    expect(p.trainKnight('brise-roc')).toBe(true);
+    expect(p.knightLevel('brise-roc')).toBe(2);
+    expect(p.trainKnight('brise-roc')).toBe(true);
+    expect(p.knightLevel('brise-roc')).toBe(3);
+    expect(p.trainCost('brise-roc')).toBeNull();
+    expect(p.trainKnight('brise-roc')).toBe(false);
+    expect(p.troop).toBe(earned - 12);
+  });
+
+  test('fusion : le niveau le plus haut et les boulets dépensés sont gardés', () => {
+    const a = new Progress(new MemoryStorage());
+    for (const id of ['aztec-1', 'aztec-2', 'aztec-3']) a.submit(all(id));
+    a.submit(all('aztec-5', { knightsFreed: ['brise-roc'] }));
+    a.trainKnight('brise-roc');
+    const b = new Progress(new MemoryStorage());
+    b.merge(a.data);
+    expect(b.knightLevel('brise-roc')).toBe(2);
+    expect(b.troop).toBe(a.troop);
+  });
+
+  test('le niveau du chevalier renforce son pouvoir en partie', () => {
+    const lvl = (n: number) => new GameSession(entry('aztec-1').load!(), undefined, { knightId: 'nova', knightLevel: n });
+    expect(lvl(1).run.multiplier).toBe(2);
+    expect(lvl(2).run.multiplier).toBe(3);
+    expect(lvl(3).run.comboFloor).toBeGreaterThan(lvl(2).run.comboFloor);
   });
 });
 

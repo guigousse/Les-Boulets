@@ -2,7 +2,7 @@
  * Le boulet : petite boule de poils brune, ronde et expressive.
  * Contour clair + halo chaud pour se détacher nettement du décor de pierre.
  */
-import type { CharacterLook } from '../data/boulets';
+import type { CharacterLook, Finish } from '../data/boulets';
 
 export type Mood = 'idle' | 'fast' | 'hit' | 'happy' | 'scared' | 'captive';
 
@@ -36,9 +36,10 @@ export function drawBoulet(ctx: CanvasRenderingContext2D, x: number, y: number, 
   const spin = look.spin ?? 0;
   const mood = look.mood ?? 'idle';
   const ch = look.character;
-  const FUR = ch?.fur ?? FUR_BASE;
-  const FUR_LIGHT = ch?.furLight ?? FUR_LIGHT_BASE;
-  const FUR_DARK = ch?.furDark ?? FUR_DARK_BASE;
+  const fin = ch?.finish ? FINISH[ch.finish] : null;
+  const FUR = fin?.mid ?? ch?.fur ?? FUR_BASE;
+  const FUR_LIGHT = fin?.light ?? ch?.furLight ?? FUR_LIGHT_BASE;
+  const FUR_DARK = fin?.dark ?? ch?.furDark ?? FUR_DARK_BASE;
 
   ctx.save();
   ctx.translate(x, y);
@@ -52,6 +53,8 @@ export function drawBoulet(ctx: CanvasRenderingContext2D, x: number, y: number, 
     ctx.arc(0, 0, r * 2.4, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  if (fin) finishAura(ctx, r, t, fin);
 
   // Écrasement/étirement selon la vitesse.
   const dir = Math.atan2(vy, vx);
@@ -67,32 +70,54 @@ export function drawBoulet(ctx: CanvasRenderingContext2D, x: number, y: number, 
     outfitBack(ctx, r, ch, t);
   }
 
-  // Fourrure : touffes en couronne, qui tournent avec la bille.
-  drawFur(ctx, r, spin, t, ch?.furStyle ?? 'spiky', FUR_DARK);
-  // Liseré clair pour la lisibilité.
-  ctx.strokeStyle = 'rgba(255,226,180,0.85)';
-  ctx.lineWidth = Math.max(1, r * 0.09);
+  // Fourrure en deux couches de touffes arrondies, qui tournent avec la bille.
+  const style = ch?.furStyle ?? 'spiky';
+  drawFur(ctx, r, spin, t, style, fin ? metal(ctx, r, fin.deep, fin.mid, fin.dark) : FUR_DARK, 1);
+  ctx.strokeStyle = fin?.outline ?? 'rgba(24,10,2,0.9)';
+  ctx.lineWidth = Math.max(1, r * 0.07);
+  ctx.lineJoin = 'round';
   ctx.stroke();
+  drawFur(ctx, r * 0.9, spin + 0.12, t, style, fin ? metal(ctx, r, fin.mid, fin.light, fin.deep) : FUR, 0.7);
 
-  const body = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
-  body.addColorStop(0, FUR_LIGHT);
-  body.addColorStop(1, FUR);
+  // Corps : modelé doux, ombre portée en bas, reflet en haut à gauche.
+  const body = ctx.createRadialGradient(-r * 0.32, -r * 0.38, r * 0.05, 0, r * 0.05, r * 0.95);
+  if (fin) {
+    // Métal / pierre : reflet net, teinte saturée, bords profonds.
+    body.addColorStop(0, fin.light);
+    body.addColorStop(0.1, fin.mid);
+    body.addColorStop(0.6, fin.deep);
+    body.addColorStop(1, fin.dark);
+  } else {
+    body.addColorStop(0, FUR_LIGHT);
+    body.addColorStop(0.55, FUR);
+    body.addColorStop(1, FUR_DARK);
+  }
   ctx.fillStyle = body;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
   ctx.fill();
-
-  // Petites mèches internes.
-  ctx.strokeStyle = 'rgba(40,20,8,0.45)';
-  ctx.lineWidth = Math.max(0.8, r * 0.06);
-  for (let i = 0; i < 6; i++) {
-    const a = spin * 1 + i * 1.05;
-    const rr = r * (0.45 + (i % 3) * 0.15);
+  // Mèches internes, en petites virgules.
+  ctx.strokeStyle = 'rgba(30,14,4,0.35)';
+  ctx.lineWidth = Math.max(0.8, r * 0.055);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < (fin ? 0 : 7); i++) {
+    const a = spin + i * 0.9;
+    const rr = r * (0.5 + (i % 3) * 0.1);
     ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-    ctx.lineTo(Math.cos(a + 0.25) * (rr + r * 0.18), Math.sin(a + 0.25) * (rr + r * 0.18));
+    ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, r * 0.14, a + 0.6, a + 2);
     ctx.stroke();
   }
+  const sheen = ctx.createRadialGradient(-r * 0.3, -r * 0.45, 0, -r * 0.3, -r * 0.45, r * 0.5);
+  sheen.addColorStop(0, 'rgba(255,240,215,0.35)');
+  sheen.addColorStop(1, 'rgba(255,240,215,0)');
+  ctx.fillStyle = sheen;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+  if (!fin) ctx.fill();
+  if (fin) finishSurface(ctx, r, t, spin, fin);
+  // L'épi : trois mèches sur le dessus, toujours droites (signature du boulet).
+  if (!look.knightColor && !hidesTuft(ch)) drawTuft(ctx, r, t, FUR, FUR_DARK, fin?.outline);
+  if (fin) finishSparkles(ctx, r, t, fin);
 
   if (ch) outfitBody(ctx, r, ch);
   if (look.knightColor) drawHelmet(ctx, r, look.knightColor);
@@ -106,20 +131,34 @@ export function drawBoulet(ctx: CanvasRenderingContext2D, x: number, y: number, 
   const faceX = lx * r * 0.18;
   const faceY = ly * r * 0.12 - r * 0.05;
   const eyeStyle = ch?.eyes ?? 'round';
-  const eyeBase = eyeStyle === 'big' ? 0.36 : eyeStyle === 'tiny' ? 0.2 : 0.28;
+  const eyeBase = eyeStyle === 'big' ? 0.36 : eyeStyle === 'tiny' ? 0.22 : 0.3;
   const eyeR = r * (mood === 'fast' || mood === 'scared' ? eyeBase + 0.04 : eyeBase);
   const blink = mood === 'idle' && t % 3.2 < 0.12;
+  const INK = '#1a0b03';
+  // Joues roses.
+  if (r > 7) {
+    ctx.fillStyle = 'rgba(255,110,100,0.38)';
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(faceX + side * r * 0.52, faceY + r * 0.2, r * 0.15, r * 0.09, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   for (const side of [-1, 1]) {
-    const ex = faceX + side * r * 0.33;
+    const ex = faceX + side * r * 0.3;
     const ey = faceY - r * 0.1;
-    if (mood === 'hit' || blink) {
-      ctx.strokeStyle = '#1a0d05';
-      ctx.lineWidth = r * 0.12;
+    if (mood === 'hit' || blink || mood === 'happy') {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = r * 0.11;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       if (mood === 'hit') {
-        ctx.moveTo(ex - eyeR * 0.7, ey - eyeR * 0.5 * side * -1);
-        ctx.lineTo(ex + eyeR * 0.1 * side, ey);
-        ctx.lineTo(ex - eyeR * 0.7, ey + eyeR * 0.5 * side * -1);
+        ctx.moveTo(ex - eyeR * 0.7 * side, ey - eyeR * 0.6);
+        ctx.lineTo(ex + eyeR * 0.5 * side, ey);
+        ctx.lineTo(ex - eyeR * 0.7 * side, ey + eyeR * 0.6);
+      } else if (mood === 'happy') {
+        // Yeux plissés de joie, en arcs.
+        ctx.arc(ex, ey + eyeR * 0.35, eyeR * 0.75, Math.PI * 1.15, Math.PI * 1.85);
       } else {
         ctx.moveTo(ex - eyeR * 0.8, ey);
         ctx.lineTo(ex + eyeR * 0.8, ey);
@@ -127,58 +166,99 @@ export function drawBoulet(ctx: CanvasRenderingContext2D, x: number, y: number, 
       ctx.stroke();
       continue;
     }
-    ctx.fillStyle = '#fff';
+    // Blanc de l'œil, ombré sous la paupière.
+    const wg = ctx.createLinearGradient(ex, ey - eyeR, ex, ey + eyeR);
+    wg.addColorStop(0, '#e6dccd');
+    wg.addColorStop(0.35, '#ffffff');
+    ctx.fillStyle = wg;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(0.8, r * 0.05);
     ctx.beginPath();
     ctx.ellipse(ex, ey, eyeR, eyeR * 1.15, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#120804';
-    const pr = eyeR * (mood === 'scared' ? 0.35 : eyeStyle === 'tiny' ? 0.7 : 0.55);
+    ctx.stroke();
+    // Iris noisette, pupille, deux reflets.
+    const ix = ex + lx * eyeR * 0.35;
+    const iy = ey + ly * eyeR * 0.35;
+    const ir = eyeR * (mood === 'scared' ? 0.42 : eyeStyle === 'tiny' ? 0.78 : 0.64);
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(ex + lx * eyeR * 0.4, ey + ly * eyeR * 0.4, pr, 0, Math.PI * 2);
+    ctx.ellipse(ex, ey, eyeR, eyeR * 1.15, 0, 0, Math.PI * 2);
+    ctx.clip();
+    const ig = ctx.createRadialGradient(ix, iy + ir * 0.3, 0, ix, iy, ir);
+    ig.addColorStop(0, '#e8a64a');
+    ig.addColorStop(1, '#7a4214');
+    ctx.fillStyle = ig;
+    ctx.beginPath();
+    ctx.arc(ix, iy, ir, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(ix, iy, ir * 0.55, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.arc(ex + lx * eyeR * 0.4 - pr * 0.35, ey + ly * eyeR * 0.4 - pr * 0.4, pr * 0.32, 0, Math.PI * 2);
+    ctx.arc(ix - ir * 0.35, iy - ir * 0.4, ir * 0.32, 0, Math.PI * 2);
     ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ix + ir * 0.35, iy + ir * 0.35, ir * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     if (eyeStyle === 'sleepy' && mood !== 'scared' && mood !== 'fast') {
       // Paupière lourde.
       ctx.fillStyle = FUR_DARK;
       ctx.beginPath();
-      ctx.ellipse(ex, ey, eyeR * 1.08, eyeR * 1.2, 0, Math.PI, 0);
-      ctx.lineTo(ex + eyeR * 1.08, ey + eyeR * 0.05);
+      ctx.ellipse(ex, ey, eyeR * 1.1, eyeR * 1.22, 0, Math.PI, 0);
+      ctx.lineTo(ex + eyeR * 1.1, ey + eyeR * 0.05);
       ctx.fill();
     }
   }
-  // Sourcils.
-  ctx.strokeStyle = FUR_DARK;
-  ctx.lineWidth = r * 0.1;
+  // Sourcils arrondis.
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = r * 0.09;
+  ctx.lineCap = 'round';
   for (const side of [-1, 1]) {
-    const ex = faceX + side * r * 0.33;
-    const ey = faceY - r * 0.1 - eyeR * 1.35;
-    const tilt = mood === 'fast' ? 0.25 : mood === 'captive' || mood === 'scared' ? -0.3 : 0;
+    const ex = faceX + side * r * 0.3;
+    const ey = faceY - r * 0.1 - eyeR * 1.45;
+    const tilt = mood === 'fast' ? 0.3 : mood === 'captive' || mood === 'scared' ? -0.35 : mood === 'happy' ? -0.1 : 0;
     ctx.beginPath();
-    ctx.moveTo(ex - eyeR * 0.7, ey + side * tilt * eyeR);
-    ctx.lineTo(ex + eyeR * 0.7, ey - side * tilt * eyeR);
+    ctx.moveTo(ex - eyeR * 0.65, ey + side * tilt * eyeR);
+    ctx.quadraticCurveTo(ex, ey - eyeR * 0.25, ex + eyeR * 0.65, ey - side * tilt * eyeR);
     ctx.stroke();
   }
   // Bouche.
   const mx = faceX;
-  const my = faceY + r * 0.38;
-  ctx.fillStyle = '#2a0f05';
-  ctx.strokeStyle = '#2a0f05';
-  ctx.lineWidth = r * 0.09;
-  ctx.beginPath();
+  const my = faceY + r * 0.36;
+  ctx.fillStyle = '#3a0f08';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = r * 0.08;
+  ctx.lineCap = 'round';
   if (mood === 'fast' || mood === 'scared') {
-    ctx.ellipse(mx, my, r * 0.14, r * 0.18, 0, 0, Math.PI * 2);
+    ctx.beginPath();
+    ctx.ellipse(mx, my, r * 0.13, r * 0.17, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (mood === 'happy') {
-    ctx.arc(mx, my - r * 0.08, r * 0.25, 0.1, Math.PI - 0.1);
+    // Grand sourire ouvert, langue rose.
+    ctx.beginPath();
+    ctx.moveTo(mx - r * 0.24, my - r * 0.1);
+    ctx.quadraticCurveTo(mx, my - r * 0.02, mx + r * 0.24, my - r * 0.1);
+    ctx.quadraticCurveTo(mx + r * 0.2, my + r * 0.24, mx, my + r * 0.24);
+    ctx.quadraticCurveTo(mx - r * 0.2, my + r * 0.24, mx - r * 0.24, my - r * 0.1);
     ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#ff7a8a';
+    ctx.beginPath();
+    ctx.ellipse(mx, my + r * 0.22, r * 0.14, r * 0.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   } else if (mood === 'captive') {
-    ctx.arc(mx, my + r * 0.12, r * 0.15, Math.PI + 0.3, -0.3);
+    ctx.beginPath();
+    ctx.arc(mx, my + r * 0.12, r * 0.14, Math.PI + 0.35, -0.35);
     ctx.stroke();
   } else {
-    ctx.arc(mx, my - r * 0.1, r * 0.16, 0.3, Math.PI - 0.3);
+    ctx.beginPath();
+    ctx.arc(mx, my - r * 0.1, r * 0.15, 0.35, Math.PI - 0.35);
     ctx.stroke();
   }
   if (ch) outfitFace(ctx, r, ch, faceX, faceY, eyeR);
@@ -192,34 +272,264 @@ const SHAPE_SCALE: Record<CharacterLook['shape'], [number, number]> = {
   small: [0.88, 0.88],
 };
 
-function drawFur(ctx: CanvasRenderingContext2D, r: number, spin: number, t: number, style: CharacterLook['furStyle'], color: string): void {
+function drawFur(ctx: CanvasRenderingContext2D, r: number, spin: number, t: number, style: CharacterLook['furStyle'], color: string | CanvasGradient, wobble: number): void {
   ctx.fillStyle = color;
   ctx.beginPath();
   if (style === 'curly') {
-    const n = 14;
+    const n = 13;
     for (let i = 0; i < n; i++) {
       const a = spin + (i / n) * Math.PI * 2;
-      const cx = Math.cos(a) * r * 0.92;
-      const cy = Math.sin(a) * r * 0.92;
-      ctx.moveTo(cx + r * 0.26, cy);
-      ctx.arc(cx, cy, r * 0.26, 0, Math.PI * 2);
+      const cx = Math.cos(a) * r * 0.9;
+      const cy = Math.sin(a) * r * 0.9;
+      ctx.moveTo(cx + r * 0.27, cy);
+      ctx.arc(cx, cy, r * 0.27, 0, Math.PI * 2);
     }
     ctx.fill();
     return;
   }
-  const tufts = style === 'soft' ? 30 : style === 'shaggy' ? 13 : 18;
+  // Touffes à pointe arrondie (courbes), plus douces que des dents de scie.
+  const tufts = style === 'soft' ? 22 : style === 'shaggy' ? 12 : 16;
+  const base = r * 0.9;
   for (let i = 0; i < tufts; i++) {
     const a = spin + (i / tufts) * Math.PI * 2;
-    const len = style === 'soft' ? 1.1 : style === 'shaggy' ? 1.18 + ((i * 7) % 5) * 0.06 : 1.22;
-    const wob = 1 + Math.sin(t * 9 + i * 1.7) * 0.06;
-    const a0 = a - Math.PI / tufts;
-    const a1 = a + Math.PI / tufts;
-    ctx.lineTo(Math.cos(a0) * r * 0.92, Math.sin(a0) * r * 0.92);
-    ctx.lineTo(Math.cos(a) * r * len * wob, Math.sin(a) * r * len * wob);
-    ctx.lineTo(Math.cos(a1) * r * 0.92, Math.sin(a1) * r * 0.92);
+    const len = style === 'soft' ? 1.1 : style === 'shaggy' ? 1.2 + ((i * 7) % 5) * 0.05 : 1.22;
+    const wob = 1 + Math.sin(t * 9 + i * 1.7) * 0.05 * wobble;
+    const half = Math.PI / tufts;
+    const tip = r * len * wob;
+    const a0 = a - half;
+    const a1 = a + half;
+    if (i === 0) ctx.moveTo(Math.cos(a0) * base, Math.sin(a0) * base);
+    // Montée vers la pointe (légèrement couchée dans le sens de rotation), puis retour.
+    ctx.quadraticCurveTo(Math.cos(a - half * 0.6) * tip * 0.98, Math.sin(a - half * 0.6) * tip * 0.98, Math.cos(a + half * 0.25) * tip, Math.sin(a + half * 0.25) * tip);
+    ctx.quadraticCurveTo(Math.cos(a1) * tip * 0.88, Math.sin(a1) * tip * 0.88, Math.cos(a1) * base, Math.sin(a1) * base);
   }
   ctx.closePath();
   ctx.fill();
+}
+
+/** Les coiffes qui couvrent le haut de la tête cachent l'épi. */
+function hidesTuft(ch: CharacterLook | undefined): boolean {
+  if (!ch) return false;
+  return ['plumes', 'nemes', 'hood', 'crown', 'jester', 'tophat', 'knight', 'jaguar', 'priest', 'sun-crown', 'poncho'].includes(ch.outfit);
+}
+
+/** L'épi : trois mèches recourbées sur le dessus de la tête. */
+function drawTuft(ctx: CanvasRenderingContext2D, r: number, t: number, fur: string, dark: string, outline?: string): void {
+  const sway = Math.sin(t * 3) * 0.06;
+  ctx.save();
+  ctx.translate(0, -r * 0.95);
+  ctx.rotate(sway);
+  ctx.fillStyle = fur;
+  ctx.strokeStyle = outline ?? 'rgba(24,10,2,0.9)';
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.lineJoin = 'round';
+  for (const [dx, h, bend] of [[-0.16, 0.42, -0.5], [0.16, 0.38, 0.55], [0, 0.55, 0.15]] as const) {
+    ctx.beginPath();
+    ctx.moveTo((dx - 0.17) * r, r * 0.14);
+    ctx.quadraticCurveTo((dx + bend * 0.1 - 0.12) * r, -h * r * 0.6, (dx + bend * 0.5) * r, -h * r);
+    ctx.quadraticCurveTo((dx + bend * 0.1 + 0.16) * r, -h * r * 0.35, (dx + 0.17) * r, r * 0.14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = dark;
+  ctx.globalAlpha = 0.5;
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.1, r * 0.2, r * 0.07, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+interface FinishStyle {
+  kind: Finish;
+  light: string;
+  mid: string;
+  dark: string;
+  /** Entre le ton moyen et le sombre. */
+  deep: string;
+  outline: string;
+  /** Couleur des éclats et du halo. */
+  glow: string;
+}
+
+const FINISH: Record<Finish, FinishStyle> = {
+  gold: { kind: 'gold', light: '#fff6b0', mid: '#ffd21a', deep: '#f0a000', dark: '#8a4e00', outline: '#4a2c02', glow: '#ffe27a' },
+  jade: { kind: 'jade', light: '#d8fff0', mid: '#34d08a', deep: '#14905a', dark: '#06402a', outline: '#06301e', glow: '#8affc8' },
+  copper: { kind: 'copper', light: '#ffc89a', mid: '#e8782e', deep: '#a84e1a', dark: '#4a1e06', outline: '#3a1606', glow: '#ffb070' },
+  holo: { kind: 'holo', light: '#ffffff', mid: '#b8e4ff', deep: '#8a8ae8', dark: '#4a3ab0', outline: '#2a2a6a', glow: '#ff8af0' },
+  lava: { kind: 'lava', light: '#6a5450', mid: '#3a2a26', deep: '#221614', dark: '#0e0606', outline: '#0a0404', glow: '#ff7a1a' },
+  ice: { kind: 'ice', light: '#ffffff', mid: '#d0f0ff', deep: '#86c4ec', dark: '#3a78b8', outline: '#1e4a7a', glow: '#d8f4ff' },
+  cosmic: { kind: 'cosmic', light: '#b49aff', mid: '#4a30b0', deep: '#2a1a70', dark: '#0e0630', outline: '#06021a', glow: '#c8b0ff' },
+};
+
+/** Dégradé « métal » en diagonale : clair en haut à gauche, sombre en bas. */
+function metal(ctx: CanvasRenderingContext2D, r: number, a: string, b: string, c: string): CanvasGradient {
+  const g = ctx.createLinearGradient(-r, -r, r, r);
+  g.addColorStop(0, b);
+  g.addColorStop(0.45, a);
+  g.addColorStop(1, c);
+  return g;
+}
+
+/** Halo coloré derrière les apparences exclusives. */
+function finishAura(ctx: CanvasRenderingContext2D, r: number, t: number, f: FinishStyle): void {
+  const pulse = 1 + Math.sin(t * 3) * 0.06;
+  const g = ctx.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 1.8 * pulse);
+  g.addColorStop(0, hexA(f.glow, 0.45));
+  g.addColorStop(1, hexA(f.glow, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.8 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function hexA(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/** Matière du corps : reflet qui balaie, veines, motifs propres à chaque matière. */
+function finishSurface(ctx: CanvasRenderingContext2D, r: number, t: number, spin: number, f: FinishStyle): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+  ctx.clip();
+  switch (f.kind) {
+    case 'gold':
+    case 'copper': {
+      // Bandes de métal poli.
+      ctx.strokeStyle = hexA(f.light, 0.35);
+      ctx.lineWidth = r * 0.08;
+      for (const k of [-0.45, 0.1]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r * (0.7 + k * 0.2), Math.PI * (1.1 + k), Math.PI * (1.45 + k));
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'jade': {
+      // Veines laiteuses de la pierre.
+      ctx.strokeStyle = 'rgba(220,255,235,0.35)';
+      ctx.lineWidth = r * 0.06;
+      for (let i = 0; i < 3; i++) {
+        const a = spin + i * 2.1;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.bezierCurveTo(Math.cos(a + 1) * r * 0.3, Math.sin(a + 1) * r * 0.3, Math.cos(a + 2) * r * 0.5, Math.sin(a + 2) * r * 0.2, Math.cos(a + 2.6) * r, Math.sin(a + 2.6) * r);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'holo': {
+      // Irisation qui défile.
+      const g = ctx.createLinearGradient(-r, -r, r, r);
+      const hues = [0, 60, 130, 200, 280, 340];
+      hues.forEach((h, i) => g.addColorStop(i / (hues.length - 1), `hsla(${(h + t * 90) % 360},100%,65%,0.55)`));
+      ctx.fillStyle = g;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      break;
+    }
+    case 'lava': {
+      // Fissures incandescentes qui palpitent.
+      const glow = 0.65 + Math.sin(t * 4) * 0.25;
+      ctx.strokeStyle = `rgba(255,${Math.round(120 + glow * 80)},30,${glow})`;
+      ctx.lineWidth = r * 0.09;
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < 4; i++) {
+        const a = spin + i * 1.6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95);
+        ctx.lineTo(Math.cos(a + 0.4) * r * 0.55, Math.sin(a + 0.4) * r * 0.55);
+        ctx.lineTo(Math.cos(a + 0.1) * r * 0.25, Math.sin(a + 0.1) * r * 0.25);
+        ctx.lineTo(Math.cos(a + 0.9) * r * 0.1, Math.sin(a + 0.9) * r * 0.1);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'ice': {
+      // Givre : petits cristaux blancs.
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = r * 0.04;
+      for (let i = 0; i < 5; i++) {
+        const a = spin + i * 1.25;
+        const cx = Math.cos(a) * r * 0.6;
+        const cy = Math.sin(a) * r * 0.6;
+        for (let k = 0; k < 3; k++) {
+          const b = (k / 3) * Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(cx - Math.cos(b) * r * 0.12, cy - Math.sin(b) * r * 0.12);
+          ctx.lineTo(cx + Math.cos(b) * r * 0.12, cy + Math.sin(b) * r * 0.12);
+          ctx.stroke();
+        }
+      }
+      break;
+    }
+    case 'cosmic': {
+      // Ciel étoilé et petite nébuleuse.
+      const n = ctx.createRadialGradient(r * 0.3, r * 0.3, 0, r * 0.3, r * 0.3, r * 0.7);
+      n.addColorStop(0, 'rgba(255,90,200,0.45)');
+      n.addColorStop(1, 'rgba(255,90,200,0)');
+      ctx.fillStyle = n;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      for (let i = 0; i < 12; i++) {
+        const a = spin * 0.5 + i * 2.39996;
+        const d = r * (0.15 + ((i * 37) % 70) / 100);
+        const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + i));
+        ctx.fillStyle = `rgba(255,255,255,${tw})`;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * d, Math.sin(a) * d, r * (i % 4 === 0 ? 0.05 : 0.03), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+  }
+  // Reflet qui balaie le corps de gauche à droite, toutes les 2,5 s (éclaircit sans délaver).
+  if (f.kind !== 'lava') {
+    const p = ((t % 2.5) / 2.5) * 3.6 - 1.8;
+    const g = ctx.createLinearGradient((p - 0.18) * r, -r, (p + 0.18) * r, r);
+    g.addColorStop(0, hexA(f.light, 0));
+    g.addColorStop(0.5, hexA(f.light, 0.5));
+    g.addColorStop(1, hexA(f.light, 0));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = g;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // Liseré de lumière renvoyée en bas, et point de brillance net en haut à gauche.
+  ctx.strokeStyle = hexA(f.light, f.kind === 'lava' ? 0.15 : 0.55);
+  ctx.lineWidth = r * 0.07;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.8, Math.PI * 0.2, Math.PI * 0.8);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.4, -r * 0.5, r * 0.2, r * 0.1, -0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Éclats en étoile qui scintillent autour du boulet. */
+function finishSparkles(ctx: CanvasRenderingContext2D, r: number, t: number, f: FinishStyle): void {
+  if (r < 8) return;
+  const color = f.kind === 'lava' ? '#ffb040' : f.kind === 'holo' ? `hsl(${(t * 120) % 360},100%,80%)` : '#ffffff';
+  for (let i = 0; i < 4; i++) {
+    const phase = (t * 0.9 + i * 0.37) % 1.5;
+    if (phase > 1) continue;
+    const k = Math.sin(phase * Math.PI);
+    const a = i * 1.9 + 0.6;
+    const d = r * (1.05 + (i % 2) * 0.25);
+    const x = Math.cos(a) * d;
+    const y = Math.sin(a) * d - r * 0.1;
+    const s = r * 0.22 * k;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - s);
+    ctx.quadraticCurveTo(x, y, x + s * 0.5, y);
+    ctx.quadraticCurveTo(x, y, x, y + s);
+    ctx.quadraticCurveTo(x, y, x - s * 0.5, y);
+    ctx.quadraticCurveTo(x, y, x, y - s);
+    ctx.fill();
+  }
 }
 
 function feather(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, w: number, rot: number, color: string, tip?: string): void {

@@ -5,7 +5,7 @@
  */
 import { DRAIN_Y, FLIPPER_Y, HOLE_X0, HOLE_X1, LANE_TOP, ROOM_H, ROOM_W, WALL_L, WALL_R } from '../data/geometry';
 import type { KnightPower, LevelDef } from '../data/types';
-import { knightById } from '../data/knights';
+import { atLevel, KNIGHT_STATS, knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { Ball, Contact } from '../core/physics';
 import type { FxKind, Hooks, RampRoute, SfxName } from './entities';
@@ -104,8 +104,6 @@ export const RED_COIN_POINTS = 300;
 export const RUSH_COIN_POINTS = 40;
 export const RUSH_ALL_POINTS = 2000;
 /** Chevalier Vapeur : secousse rechargée deux fois plus vite, et plus haute. */
-const STEAM_NUDGE_FACTOR = 2;
-const STEAM_NUDGE_LIFT = 640;
 
 /** Un rayon de Râ : sa ligne brisée et l'œil qu'il touche éventuellement. */
 export interface Beam {
@@ -115,6 +113,8 @@ export interface Beam {
 
 export interface SessionOptions {
   knightId?: string | null;
+  /** Niveau d'entraînement du chevalier (1 à 3). */
+  knightLevel?: number;
   /** Talents débloqués par les étoiles. */
   perks?: Perks;
   /** Apparence de la bille. */
@@ -240,6 +240,8 @@ export class GameSession {
   readonly banners: Banner[] = [];
   readonly knightsFreed: string[] = [];
   readonly knightPower: KnightPower | null;
+  /** Niveau d'entraînement du chevalier (1 à 3). */
+  readonly knightLevel: number;
   readonly knightColor: string | null;
   readonly perks: Perks;
   /** Boulets déjà sauvés lors de parties précédentes. */
@@ -284,7 +286,11 @@ export class GameSession {
     if (this.perks.guardian) this.guardianLeft = 1;
     if (this.perks.longCombo) this.run.comboBonus = LONG_COMBO_TIME;
     if (this.perks.fanfare) this.shieldTime = FANFARE_SHIELD;
-    if (knightById(opts.knightId ?? null)?.power === 'nova') this.run.comboFloor = this.run.combo = COMBO_PER_LEVEL;
+    this.knightLevel = opts.knightLevel ?? 1;
+    if (knightById(opts.knightId ?? null)?.power === 'nova') {
+      this.run.comboFloor = (this.kstat(KNIGHT_STATS.novaFloor) - 1) * COMBO_PER_LEVEL;
+      this.run.combo = (this.kstat(KNIGHT_STATS.novaStart) - 1) * COMBO_PER_LEVEL;
+    }
     this.onBoostSpent = opts.onBoostSpent ?? (() => {});
     const kit = new Set(opts.boosts ?? []);
     if (kit.has('shield')) this.shieldCharge = 1;
@@ -400,11 +406,11 @@ export class GameSession {
         return hg && hg.time > 0 ? hg.left / hg.time : 0;
       },
       ballPos: () => this.ball,
-      damage: () => (this.knightPower === 'breaker' ? 3 : 1) * fireDamage(this.run.multiplier) * (this.heat > 0 ? 2 : 1),
+      damage: () => (this.knightPower === 'breaker' ? this.kstat(KNIGHT_STATS.breakerDamage) : 1) * fireDamage(this.run.multiplier) * (this.heat > 0 ? 2 : 1),
       popup: (text, x, y, color) => this.popup(text, x, y, color),
       isHot: () => this.isHot(),
       heatBall: () => this.heatBall(),
-      enemyDamage: () => (this.knightPower === 'breaker' ? 2 : 1) * this.run.multiplier * (this.isHot() ? 2 : 1),
+      enemyDamage: () => (this.knightPower === 'breaker' ? this.kstat(KNIGHT_STATS.breakerEnemy) : 1) * this.run.multiplier * (this.isHot() ? 2 : 1),
       openGate: (id) => {
         for (const e of this.runtime.entities) {
           if (e instanceof SideGate && e.id === id && !e.opening) {
@@ -730,7 +736,7 @@ export class GameSession {
     this.nudgeCharge = Math.min(
       1,
       this.nudgeCharge +
-        (dt / NUDGE_RECHARGE) * (this.perks.quickNudge ? QUICK_NUDGE_FACTOR : 1) * (this.knightPower === 'steam' ? STEAM_NUDGE_FACTOR : 1),
+        (dt / NUDGE_RECHARGE) * (this.perks.quickNudge ? QUICK_NUDGE_FACTOR : 1) * (this.knightPower === 'steam' ? this.kstat(KNIGHT_STATS.steamRecharge) : 1),
     );
     const pressed = input.nudge && !this.prevNudge;
     this.prevNudge = input.nudge;
@@ -1389,7 +1395,9 @@ export class GameSession {
     this.inSand = sand;
     if (this.knightPower === 'magnet') {
       let best: Target | null = null;
-      let bestD = 150;
+      const range = this.kstat(KNIGHT_STATS.magnetRange);
+      const force = this.kstat(KNIGHT_STATS.magnetForce);
+      let bestD = range;
       for (const e of rt.entities) {
         if (!(e instanceof Target) || e.lit || !e.alive) continue;
         const d = Math.hypot(e.x - b.x, e.y - b.y);
@@ -1399,18 +1407,23 @@ export class GameSession {
         }
       }
       if (best) {
-        rt.world.extraAx += ((best.x - b.x) / bestD) * 650;
-        rt.world.extraAy += ((best.y - b.y) / bestD) * 650;
+        rt.world.extraAx += ((best.x - b.x) / bestD) * force;
+        rt.world.extraAy += ((best.y - b.y) / bestD) * force;
       }
     }
     void dt;
+  }
+
+  /** Effet du pouvoir du chevalier à son niveau. */
+  private kstat(table: readonly number[]): number {
+    return atLevel(table, this.knightLevel);
   }
 
   tryNudge(): boolean {
     const b = this.ball;
     if (this.nudgeCharge < 1 || b.frozen || this.status !== 'playing') return false;
     this.nudgeCharge = 0;
-    b.vy -= this.knightPower === 'steam' ? STEAM_NUDGE_LIFT : 420;
+    b.vy -= this.knightPower === 'steam' ? this.kstat(KNIGHT_STATS.steamLift) : 420;
     b.vx += (b.x < ROOM_W / 2 ? 1 : -1) * 140;
     if (this.knightPower === 'steam') this.sink.fx('steam', b.x, b.y + 10, 12);
     this.shake = Math.min(14, this.shake + 6);
@@ -1418,7 +1431,7 @@ export class GameSession {
     if (this.knightPower === 'shockwave') {
       this.sink.fx('shock', b.x, b.y, 30);
       for (const e of this.runtime.entities) {
-        if (!e.alive || Math.hypot(e.x - b.x, e.y - b.y) > 160) continue;
+        if (!e.alive || Math.hypot(e.x - b.x, e.y - b.y) > this.kstat(KNIGHT_STATS.shockRadius)) continue;
         if (e instanceof Totem || e instanceof Jammer) {
           if (e instanceof Jammer) e.neutralize(this.hooks);
           else e.onHit({ collider: e.colliders[0]!, impact: 500, nx: 0, ny: -1 }, this.hooks);

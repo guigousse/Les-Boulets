@@ -179,6 +179,7 @@ function start(level: LevelEntry, world: WorldDef): void {
   music.duck(false);
   session = new GameSession(level.load(), sink, {
     knightId: progress.data.activeKnight,
+    knightLevel: progress.knightLevel(progress.data.activeKnight),
     perks: progress.perks(),
     skin: progress.activeSkin()?.look ?? null,
     boosts: progress.loadout(),

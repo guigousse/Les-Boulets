@@ -12,7 +12,7 @@ import { timeGoal } from '../game/session';
 import type { CompletionBreakdown } from '../game/session';
 import { characterFor } from '../data/boulets';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
-import { MEDAL_NAME, MEDAL_PRIZE, medalScores, medalTimes, PRIZE, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
+import { MEDAL_NAME, MEDAL_PRIZE, medalScores, medalTimes, PRIZE, skinById, SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
 
 /** Classe CSS de la médaille de l'étoile « temps ». */
 const MEDAL_CLASS = ['', 'bronze', 'silver', 'gold'] as const;
@@ -224,7 +224,7 @@ export class Screens {
         <p><b>But</b> : grimper de salle en salle jusqu’au portail en libérant les boulets en cage. Chaque boulet libéré vous donne une bille de plus.</p>
         <p><b>Étoiles</b> : 5 par niveau (terminé, tous les boulets, score, sans perdre de vie, temps). Elles débloquent des <b>talents</b> et rapportent des pièces.</p>
         <p><b>Pièces</b> : ramassez-les (et brisez les jarres) pour acheter des boosts à la boutique.</p>
-        <p><b>Vestiaire</b> : chaque boulet libéré devient une apparence ; les chevaliers vaincus deviennent des compagnons.</p>
+        <p><b>Vestiaire</b> : chaque boss libère un chevalier, compagnon et armure exclusive ; d’autres apparences rares s’achètent en boutique. Les boulets libérés <b>entraînent</b> vos chevaliers (3 niveaux de pouvoir).</p>
       </div>`;
     const act = el('div', 'actions');
     act.append(button('Compris', 'primary', () => modal.remove()));
@@ -403,11 +403,10 @@ export class Screens {
 
   /** Récompense d'une ère entièrement libérée. */
   private eraPrizeLine(world: WorldDef, freed: number, total: number): string {
-    const skin = SPECIAL_SKINS.find((k) => k.era === world.id);
-    if (!skin || !total) return '';
+    if (!total) return '';
     const done = freed >= total;
-    return `<p class="goal-prize ${done ? 'ok' : ''}"><img src="${bouletPortrait(26, skin.look, { silhouette: !done, mood: 'happy' })}" alt=""><span>${
-      done ? `✓ Collection complète : <b>${skin.name}</b> débloqué !` : `Libérez-les <b>tous</b> : apparence <b>${skin.name}</b> + <i class="coin"></i> ${PRIZE.era}`
+    return `<p class="goal-prize ${done ? 'ok' : ''}"><img src="${bouletPortrait(26, characterFor(`${world.id}-1`, 'b1').look, { silhouette: !done, mood: 'happy' })}" alt=""><span>${
+      done ? '✓ Tous libérés : prime d’ère encaissée !' : `Libérez-les <b>tous</b> : <i class="coin"></i> ${PRIZE.era}`
     }</span></p>`;
   }
 
@@ -430,7 +429,7 @@ export class Screens {
       item.innerHTML = `<span class="ti">${icon(on ? t.icon : 'lock')}</span><div><b>${t.name}</b><p>${t.description}</p></div><span class="tstars">★ ${t.stars}</span>`;
       list.append(item);
     }
-    const star = SPECIAL_SKINS.find((k) => k.allStars);
+    const star = skinById('cosmic');
     if (star) {
       const on = stars >= this.progress.plannedStars();
       const item = el('div', `talent ${on ? 'on' : 'locked'}`);
@@ -474,13 +473,7 @@ export class Screens {
     const wrap = el('div', 'skin-wrap');
     const all = this.progress.skins();
     const active = this.progress.activeSkin()?.id ?? null;
-    wrap.append(el('p', 'hint small', 'Chaque boulet libéré peut devenir <b>votre</b> boulet. Libérez toute une ère pour son apparence dorée.'));
-    const groups: { title: string; items: typeof all }[] = [];
-    for (const w of WORLDS) {
-      const items = all.filter((k) => k.era === w.id);
-      if (items.length) groups.push({ title: w.name, items });
-    }
-    const special = all.filter((k) => k.era === 'stars');
+    wrap.append(el('p', 'hint small', 'Des apparences rares : l’armure de chaque chevalier libéré, et quelques boulets précieux à la boutique.'));
     const first = el('div', 'skin-grid');
     first.append(
       button(`<img src="${bouletIcon(44, 'happy')}" alt=""><span>Classique</span>`, `skin ${active === null ? 'on' : ''}`, () => {
@@ -488,24 +481,41 @@ export class Screens {
         refresh();
       }),
     );
-    for (const k of special) first.append(this.skinButton(k, active, refresh));
+    for (const k of all.filter((x) => x.skin.source.kind === 'stars')) first.append(this.skinButton(k, active, refresh));
     wrap.append(first);
-    for (const g of groups) {
-      const owned = g.items.filter((k) => k.owned).length;
-      wrap.append(el('p', 'kicker skin-head', `${g.title} · ${owned} / ${g.items.length}`));
+    const group = (title: string, items: typeof all) => {
+      const owned = items.filter((k) => k.owned).length;
+      wrap.append(el('p', 'kicker skin-head', `${title} · ${owned} / ${items.length}`));
       const grid = el('div', 'skin-grid');
-      for (const k of g.items) grid.append(this.skinButton(k, active, refresh));
+      for (const k of items) grid.append(this.skinButton(k, active, refresh));
       wrap.append(grid);
-    }
+    };
+    group('Armures des chevaliers', all.filter((k) => k.skin.source.kind === 'knight'));
+    group('Boutique', all.filter((k) => k.skin.source.kind === 'shop'));
     return wrap;
   }
 
   private skinButton(k: ReturnType<Progress['skins']>[number], active: string | null, refresh: () => void): HTMLButtonElement {
-    const special = SPECIAL_SKINS.some((s) => s.id === k.skin.id);
+    const src = k.skin.source;
+    const forSale = !k.owned && src.kind === 'shop';
+    const price = forSale ? this.progress.skinPrice(k.skin.id) : 0;
+    // À vendre : on montre l'apparence (vitrine) ; trophée : en silhouette jusqu'au boss.
+    const shown = k.owned || forSale;
+    const label = k.owned ? k.skin.name : forSale ? `<i class="coin"></i>${fmt(price)}` : '???';
     const b = button(
-      `<img src="${bouletPortrait(44, k.skin.look, { silhouette: !k.owned, mood: k.owned ? 'happy' : 'idle' })}" alt=""><span>${k.owned ? k.skin.name : '???'}</span>`,
-      `skin ${active === k.skin.id ? 'on' : ''} ${k.owned ? '' : 'locked'} ${special ? 'special' : ''}`,
+      `<img src="${bouletPortrait(44, k.skin.look, { silhouette: !shown, mood: shown ? 'happy' : 'idle' })}" alt=""><span>${label}</span>${forSale ? `<small>${k.skin.name}</small>` : ''}`,
+      `skin special ${active === k.skin.id ? 'on' : ''} ${k.owned ? '' : forSale ? 'for-sale' : 'locked'}`,
       () => {
+        if (forSale) {
+          if (!this.progress.buySkin(k.skin.id)) {
+            b.classList.add('shake');
+            window.setTimeout(() => b.classList.remove('shake'), 400);
+            return;
+          }
+          this.refreshWallets();
+          refresh();
+          return;
+        }
         if (!k.owned) {
           b.querySelector('span')!.textContent = k.skin.how;
           return;
@@ -519,7 +529,14 @@ export class Screens {
 
   private knightPicker(refresh: () => void): HTMLElement {
     const wrap = el('div', 'knight-list');
-    wrap.append(el('p', 'hint small', 'Libérés après chaque boss, ils vous accompagnent dans tous les niveaux avec leur pouvoir.'));
+    const troop = this.progress.troop;
+    wrap.append(
+      el(
+        'p',
+        'hint small',
+        `Libérés après chaque boss, ils vous accompagnent avec leur pouvoir. Les boulets que vous libérez les <b>entraînent</b> : <span class="troop"><img src="${bouletIcon(18, 'happy')}" alt=""> <b>${troop}</b> disponible${troop > 1 ? 's' : ''}</span>`,
+      ),
+    );
     const none = el('div', `knight ${this.progress.data.activeKnight === null ? 'on' : ''}`);
     none.innerHTML = '<span class="none-k">∅</span><div><b>Aucun compagnon</b><p>Le boulet joue seul.</p></div>';
     if (this.progress.data.activeKnight !== null)
@@ -533,17 +550,37 @@ export class Screens {
     for (const k of KNIGHTS) {
       const owned = this.progress.data.knights.includes(k.id);
       const on = this.progress.data.activeKnight === k.id;
+      const lvl = this.progress.knightLevel(k.id);
+      const cost = this.progress.trainCost(k.id);
+      const armor = SKINS.find((x) => x.source.kind === 'knight' && x.source.knight === k.id);
       const item = el('div', `knight ${owned ? '' : 'locked'} ${on ? 'on' : ''}`);
+      const pips = `<span class="k-level">${[1, 2, 3].map((n) => `<i class="${n <= lvl ? 'on' : ''}"></i>`).join('')}</span>`;
       item.innerHTML = `
-        <img src="${bouletIcon(34, owned ? 'happy' : 'idle', k.color, !owned)}" alt="">
-        <div><b>${owned ? k.name : '???'}</b><p>${owned ? k.description : 'Prisonnier d’un boss d’un âge lointain.'}</p></div>`;
-      if (owned)
-        item.append(
+        <img src="${armor ? bouletPortrait(34, armor.look, { silhouette: !owned, mood: owned ? 'happy' : 'idle' }) : bouletIcon(34, owned ? 'happy' : 'idle', k.color, !owned)}" alt="">
+        <div><b>${owned ? k.name : '???'}</b>${owned ? pips : ''}<p>${owned ? `${k.description}<br><em>Niveau ${lvl} : ${k.levels[lvl - 1]}</em>${cost !== null ? `<br><small>Niveau ${lvl + 1} : ${k.levels[lvl]}</small>` : ''}` : 'Prisonnier d’un boss d’un âge lointain.'}</p></div>`;
+      if (owned) {
+        const side = el('div', 'k-actions');
+        side.append(
           button(on ? 'Actif' : 'Choisir', on ? 'primary small' : 'small', () => {
             this.progress.setActiveKnight(k.id);
             refresh();
           }),
         );
+        if (cost !== null) {
+          const can = troop >= cost;
+          const train = button(`Niv. ${lvl + 1} · <img src="${bouletIcon(14, 'happy')}" alt="">${cost}`, `small train ${can ? '' : 'locked'}`, () => {
+            if (!this.progress.trainKnight(k.id)) {
+              train.classList.add('shake');
+              window.setTimeout(() => train.classList.remove('shake'), 400);
+              return;
+            }
+            refresh();
+          });
+          train.setAttribute('aria-label', `Entraîner au niveau ${lvl + 1} pour ${cost} boulets libérés`);
+          side.append(train);
+        } else side.append(el('span', 'k-max', 'Niveau max'));
+        item.append(side);
+      }
       wrap.append(item);
     }
     return wrap;

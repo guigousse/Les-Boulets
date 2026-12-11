@@ -169,6 +169,20 @@ html, body {
 .knight p { margin: 2px 0 0; font-size: 12px; opacity: .8; }
 .knight.locked { opacity: .55; }
 .knight .btn { margin-left: auto; }
+.knight .k-actions { margin-left: auto; display: flex; flex-direction: column; gap: 5px; align-items: stretch; flex: none; width: 92px; }
+.knight > div:not(.k-actions) { flex: 1; min-width: 0; }
+.knight .k-actions .btn { margin-left: 0; }
+.knight p em { font-style: normal; color: #ffd45c; font-weight: 700; }
+.knight p small { opacity: .7; }
+.k-level { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.k-level i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.18); }
+.k-level i.on { background: #ffd45c; box-shadow: 0 0 6px rgba(255,212,92,.8); }
+.btn.train { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.btn.train img { width: 14px; height: 14px; }
+.btn.train.locked { opacity: .5; }
+.k-max { font-size: 11px; color: #ffd45c; text-align: center; font-weight: 700; }
+.troop { white-space: nowrap; }
+.troop img { width: 18px; height: 18px; vertical-align: -4px; }
 .sad { width: 90px; }
 
 /* ——— Célébration */
@@ -353,6 +367,10 @@ html, body {
 .btn.skin.on { outline: 3px solid #ffd45c; }
 .btn.skin.locked { opacity: .6; }
 .btn.skin.special { background: linear-gradient(160deg, rgba(255,212,92,.35), rgba(0,0,0,.3)); }
+.btn.skin img { width: 52px; height: 52px; }
+.btn.skin.for-sale span { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; color: #ffd45c; }
+.btn.skin.for-sale small { font-size: 9px; opacity: .75; }
+.btn.skin.for-sale .coin { width: 11px; height: 11px; }
 .reward-block { margin-top: 10px; }
 .stars-big .stars-mini i { font-size: 26px; }
 .stars-big small { opacity: .8; margin-left: 6px; }

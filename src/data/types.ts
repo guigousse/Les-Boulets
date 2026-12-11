@@ -319,4 +319,6 @@ export interface KnightDef {
   color: string;
   /** Boss qui le libère. */
   fromBoss: string;
+  /** Effet du pouvoir à chaque niveau d'entraînement (1 à 3). */
+  levels: string[];
 }

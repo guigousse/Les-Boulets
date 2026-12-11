@@ -126,49 +126,115 @@ export const FANFARE_SHIELD = 10;
 /** Talents effectivement actifs en partie. */
 export type Perks = Partial<Record<TalentId, boolean>>;
 
+/** D'où vient une apparence exclusive. */
+export type SkinSource =
+  | { kind: 'knight'; knight: string }
+  | { kind: 'shop'; price: number }
+  | { kind: 'stars' };
+
 export interface SkinDef {
   id: string;
   name: string;
   look: CharacterLook;
   /** Comment l'obtenir (affiché tant qu'elle est verrouillée). */
   how: string;
+  source: SkinSource;
 }
 
-/** Apparences spéciales : une par ère complète, une pour toutes les étoiles. */
-export const SPECIAL_SKINS: (SkinDef & { era?: string; allStars?: boolean })[] = [
+const plain = { fur: '#6e3f1f', furLight: '#9a6136', furDark: '#3d2210', shape: 'round', furStyle: 'spiky', eyes: 'round' } as const;
+
+/**
+ * Apparences exclusives, peu nombreuses : l'armure de chaque chevalier
+ * libéré (une matière par boss), quelques boulets de la boutique, et le
+ * boulet cosmique des 125 étoiles. Les captifs des niveaux, eux, sont génériques.
+ */
+export const SKINS: SkinDef[] = [
   {
-    id: 'gold-aztec',
-    era: 'aztec',
+    id: 'k-brise-roc',
+    name: 'Brise-Roc de jade',
+    how: 'Vainquez le Serpent de Jade.',
+    source: { kind: 'knight', knight: 'brise-roc' },
+    look: { ...plain, outfit: 'knight', accent: '#d9a441', finish: 'jade' },
+  },
+  {
+    id: 'k-tonnerre',
+    name: 'Tonnerre doré',
+    how: 'Vainquez le Sphinx mécanique.',
+    source: { kind: 'knight', knight: 'tonnerre' },
+    look: { ...plain, shape: 'wide', outfit: 'knight', accent: '#5fc6e8', finish: 'gold' },
+  },
+  {
+    id: 'k-aimant',
+    name: 'Aimant de braise',
+    how: 'Vainquez le Dragon d’Airain.',
+    source: { kind: 'knight', knight: 'aimant' },
+    look: { ...plain, shape: 'wide', furStyle: 'shaggy', outfit: 'knight', accent: '#c46ae0', finish: 'lava' },
+  },
+  {
+    id: 'k-vapeur',
+    name: 'Vapeur de cuivre',
+    how: 'Vainquez le Colosse à Vapeur.',
+    source: { kind: 'knight', knight: 'vapeur' },
+    look: { ...plain, shape: 'wide', furStyle: 'curly', eyes: 'big', outfit: 'knight', accent: '#e8a24a', finish: 'copper' },
+  },
+  {
+    id: 'k-nova',
+    name: 'Nova holographique',
+    how: 'Vainquez l’Intelligence Geôlière.',
+    source: { kind: 'knight', knight: 'nova' },
+    look: { ...plain, shape: 'tall', furStyle: 'soft', outfit: 'knight', accent: '#3ef0c8', finish: 'holo' },
+  },
+  {
+    id: 'jade',
     name: 'Boulet de jade',
-    how: 'Libérez tous les boulets de l’ère aztèque.',
-    look: { fur: '#2f9e6e', furLight: '#7fe0a8', furDark: '#145a3a', shape: 'round', furStyle: 'spiky', eyes: 'big', outfit: 'sun-crown', accent: '#ffd45c' },
+    how: 'En boutique.',
+    source: { kind: 'shop', price: 400 },
+    look: { ...plain, furStyle: 'soft', eyes: 'big', outfit: 'plumes', accent: '#ffd45c', finish: 'jade' },
   },
   {
-    id: 'gold-egypt',
-    era: 'egypt',
-    name: 'Boulet d’or',
-    how: 'Libérez tous les boulets de l’ère égyptienne.',
-    look: { fur: '#c8901a', furLight: '#ffe27a', furDark: '#6a4a08', shape: 'round', furStyle: 'soft', eyes: 'round', outfit: 'nemes', accent: '#3a6ad8' },
+    id: 'ice',
+    name: 'Boulet de givre',
+    how: 'En boutique.',
+    source: { kind: 'shop', price: 500 },
+    look: { ...plain, eyes: 'big', outfit: 'none', accent: '#ffffff', finish: 'ice' },
   },
   {
-    id: 'gold-steam',
-    era: 'steam',
+    id: 'copper',
     name: 'Boulet de cuivre',
-    how: 'Libérez tous les boulets de la Cité Vapeur.',
-    look: { fur: '#b8692e', furLight: '#f0a060', furDark: '#5a2e10', shape: 'wide', furStyle: 'curly', eyes: 'round', outfit: 'tophat', accent: '#2a2a2a' },
+    how: 'En boutique.',
+    source: { kind: 'shop', price: 600 },
+    look: { ...plain, shape: 'wide', furStyle: 'curly', outfit: 'tophat', accent: '#2a2a2a', finish: 'copper' },
   },
   {
-    id: 'gold-future',
-    era: 'future',
+    id: 'lava',
+    name: 'Boulet de lave',
+    how: 'En boutique.',
+    source: { kind: 'shop', price: 700 },
+    look: { ...plain, furStyle: 'shaggy', eyes: 'tiny', outfit: 'none', accent: '#ff7a1a', finish: 'lava' },
+  },
+  {
+    id: 'holo',
     name: 'Boulet holographique',
-    how: 'Libérez tous les boulets de Néo-Orbite.',
-    look: { fur: '#2a5a8a', furLight: '#7ae8ff', furDark: '#10244a', shape: 'tall', furStyle: 'soft', eyes: 'big', outfit: 'visor', accent: '#ff4dd8' },
+    how: 'En boutique.',
+    source: { kind: 'shop', price: 900 },
+    look: { ...plain, shape: 'tall', furStyle: 'soft', eyes: 'big', outfit: 'antenna', accent: '#ff4dd8', finish: 'holo' },
   },
   {
-    id: 'star',
-    allStars: true,
-    name: 'Boulet étoilé',
+    id: 'gold',
+    name: 'Boulet d’or',
+    how: 'En boutique.',
+    source: { kind: 'shop', price: 1200 },
+    look: { ...plain, outfit: 'sun-crown', accent: '#ff9a1a', finish: 'gold' },
+  },
+  {
+    id: 'cosmic',
+    name: 'Boulet cosmique',
     how: 'Obtenez les 125 étoiles.',
-    look: { fur: '#3a2a8a', furLight: '#8a7aff', furDark: '#1a1048', shape: 'round', furStyle: 'curly', eyes: 'big', outfit: 'sun-crown', accent: '#ffe27a' },
+    source: { kind: 'stars' },
+    look: { ...plain, furStyle: 'curly', eyes: 'big', outfit: 'sun-crown', accent: '#ffe27a', finish: 'cosmic' },
   },
 ];
+
+export function skinById(id: string): SkinDef | undefined {
+  return SKINS.find((k) => k.id === id);
+}

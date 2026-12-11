@@ -8,7 +8,8 @@ import { timeGoal } from './session';
 import { BOOSTS, boostById, RETIRED_BOOSTS } from '../data/shop';
 import type { BoostId } from '../data/shop';
 import { characterFor } from '../data/boulets';
-import { DISCOUNT, MEDAL_NAME, MEDAL_PRIZE, PLANNED_STARS, PRIZE, scoreMedal, SPECIAL_SKINS, STAR_KINDS, STAR_LABEL, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
+import { KNIGHT_MAX_LEVEL, TRAIN_COST } from '../data/knights';
+import { DISCOUNT, MEDAL_NAME, MEDAL_PRIZE, PLANNED_STARS, PRIZE, scoreMedal, skinById, SKINS, STAR_KINDS, STAR_LABEL, TALENTS, timeMedal, TREASURE_COINS } from '../data/rewards';
 import type { Perks, SkinDef, StarKind, TalentDef, TimeMedal } from '../data/rewards';
 
 /** Une prime versée une fois (exploit, boulet, ère). */
@@ -81,6 +82,12 @@ export interface SaveData {
   skin: string | null;
   /** Boosts choisis pour emporter dans les niveaux. */
   loadout: BoostId[];
+  /** Apparences achetées à la boutique. */
+  skinsBought?: string[];
+  /** Niveau d'entraînement de chaque chevalier (1 si absent). */
+  knightLevels?: Record<string, number>;
+  /** Boulets libérés déjà dépensés à entraîner les chevaliers (compteur croissant). */
+  troopSpent?: number;
 }
 
 /** Ce que rapporte une partie en pièces. */
@@ -123,7 +130,7 @@ export interface RecordFlags {
   rewards: Reward[];
   /** Talents débloqués par les étoiles gagnées. */
   newTalents: TalentDef[];
-  /** Apparences débloquées (boulets libérés, ères complètes, étoiles). */
+  /** Apparences débloquées (armure d'un chevalier libéré, étoiles). */
   newSkins: SkinDef[];
   /** Pièces du talent Trésor de fin. */
   treasure: number;
@@ -279,6 +286,12 @@ export class Progress {
     }
     for (const k of other.rewarded ?? []) if (!this.data.rewarded.includes(k)) this.data.rewarded.push(k);
     if (!this.data.skin && other.skin) this.data.skin = other.skin;
+    for (const id of other.skinsBought ?? []) if (!(this.data.skinsBought ??= []).includes(id)) this.data.skinsBought.push(id);
+    for (const [id, n] of Object.entries(other.knightLevels ?? {})) {
+      const lv = (this.data.knightLevels ??= {});
+      lv[id] = Math.max(lv[id] ?? 1, n);
+    }
+    if (other.troopSpent) this.data.troopSpent = Math.max(this.data.troopSpent ?? 0, other.troopSpent);
     if (!this.data.activeKnight && other.activeKnight && this.data.knights.includes(other.activeKnight)) {
       this.data.activeKnight = other.activeKnight;
     }
@@ -470,27 +483,72 @@ export class Progress {
     return out;
   }
 
-  /** Toutes les apparences : boulets des ères jouables, puis spéciales. */
-  skins(): { skin: SkinDef; owned: boolean; era: string }[] {
-    const list: { skin: SkinDef; owned: boolean; era: string }[] = [];
+  /** Les apparences exclusives, et si on les possède. */
+  skins(): { skin: SkinDef; owned: boolean }[] {
     const allStars = this.totalStars() >= PLANNED_STARS;
-    for (const w of WORLDS) {
-      let total = 0;
-      let freed = 0;
+    const bought = new Set(this.data.skinsBought ?? []);
+    return SKINS.map((skin) => {
+      const src = skin.source;
+      const owned =
+        src.kind === 'knight' ? this.data.knights.includes(src.knight) : src.kind === 'shop' ? bought.has(skin.id) : allStars;
+      return { skin, owned };
+    });
+  }
+
+  /** Prix d'une apparence de la boutique (Ristourne comprise). */
+  skinPrice(id: string): number {
+    const src = skinById(id)?.source;
+    if (src?.kind !== 'shop') return Infinity;
+    return this.hasTalent('discount') ? Math.round(src.price * DISCOUNT) : src.price;
+  }
+
+  /** Achète une apparence de la boutique, et la porte aussitôt. */
+  buySkin(id: string): boolean {
+    const price = this.skinPrice(id);
+    if (!Number.isFinite(price) || this.coins < price || (this.data.skinsBought ?? []).includes(id)) return false;
+    this.data.coinsSpent += price;
+    (this.data.skinsBought ??= []).push(id);
+    this.data.skin = id;
+    this.save();
+    return true;
+  }
+
+  // ————————————————————————————————————— Entraînement des chevaliers
+  /** Boulets libérés au total (captifs des niveaux, chevaliers exclus). */
+  troopEarned(): number {
+    let n = 0;
+    for (const w of WORLDS)
       for (const l of w.levels) {
-        if (!l.load) continue;
         const got = this.freedBoulets(l.id);
-        for (const id of bouletIdsOf(l)) {
-          const c = characterFor(l.id, id);
-          total++;
-          if (got.has(id)) freed++;
-          list.push({ skin: { id: `${l.id}/${id}`, name: c.name, look: c.look, how: `À libérer : ${l.name}` }, owned: got.has(id), era: w.id });
-        }
+        n += bouletIdsOf(l).filter((id) => !id.startsWith('kb') && got.has(id)).length;
       }
-      for (const sp of SPECIAL_SKINS) if (sp.era === w.id && total > 0) list.push({ skin: sp, owned: freed >= total, era: w.id });
-    }
-    for (const sp of SPECIAL_SKINS) if (sp.allStars) list.push({ skin: sp, owned: allStars, era: 'stars' });
-    return list;
+    return n;
+  }
+
+  /** Boulets libérés encore disponibles pour entraîner les chevaliers. */
+  get troop(): number {
+    return Math.max(0, this.troopEarned() - (this.data.troopSpent ?? 0));
+  }
+
+  knightLevel(id: string | null | undefined): number {
+    if (!id) return 1;
+    return Math.min(KNIGHT_MAX_LEVEL, Math.max(1, this.data.knightLevels?.[id] ?? 1));
+  }
+
+  /** Coût du prochain niveau d'un chevalier (null : au maximum). */
+  trainCost(id: string): number | null {
+    const next = this.knightLevel(id) + 1;
+    return next > KNIGHT_MAX_LEVEL ? null : TRAIN_COST[next]!;
+  }
+
+  /** Entraîne un chevalier possédé : dépense des boulets libérés. */
+  trainKnight(id: string): boolean {
+    const cost = this.trainCost(id);
+    if (cost === null || !this.data.knights.includes(id) || this.troop < cost) return false;
+    this.data.troopSpent = (this.data.troopSpent ?? 0) + cost;
+    (this.data.knightLevels ??= {})[id] = this.knightLevel(id) + 1;
+    this.save();
+    return true;
   }
 
   /** Apparence active (si elle est bien débloquée). */
