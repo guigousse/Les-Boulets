@@ -275,7 +275,7 @@ export const FEATURES: Record<string, Feature[]> = {
 
   // ——— Ère 3 : deux rampes et un rail ; un secret demande de prendre la rampe.
   'medieval-1': [
-    red('1', 211, 250, 'medieval'),
+    red('3B', 177, 250, 'medieval'),
     { room: '1', elements: [climb(330, 380, 'right')] },
     { room: '2', elements: [loop(130, 280, 'right', { style: 'rail', exitX: 300, exitY: 290 })] },
     { room: '3A', elements: [tee(300, 300, { down: [82, 300] }, { express: 'right', rooms: 1, land: [330, 286] }, { id: 'm1-r', lever: 'lv-m1' }), lever('lv-m1', 160, 286)] },
@@ -307,7 +307,7 @@ export const FEATURES: Record<string, Feature[]> = {
 
   // ——— Ère 4 : tables chargées, énigmes à rampes.
   'steam-1': [
-    red('4', 177, 250, 'steam'),
+    red('3B', 211, 250, 'steam'),
     { room: '1', elements: [spiral(105, 180, 55, 300, 'right')] },
     { room: '2', elements: [climb(110, 300, 'left')] },
     { room: '3A', elements: [tee(200, 260, { down: [90, 230] }, { express: 'right', rooms: 1, land: [330, 214] }, { id: 's1-r', lever: 'lv-s1', style: 'rail', top: 60 }), lever('lv-s1', 245, 250)] },
@@ -389,6 +389,10 @@ export function withFeatures(load: () => LevelDef): () => LevelDef {
       }
       if (f.puzzles) (sec.puzzles ??= []).push(...f.puzzles.map((p) => structuredClone(p)));
     }
+    // Une salle à pièce rouge n'a pas d'autres pièces : seule la pluie y en sème.
+    for (const sec of def.sections)
+      for (const room of sec.rooms)
+        if (room.elements.some((e) => e.type === 'redCoin')) room.elements = room.elements.filter((e) => e.type !== 'coins');
     return def;
   };
 }

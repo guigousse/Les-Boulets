@@ -103,6 +103,8 @@ describe('pièce rouge : placement dans les niveaux', () => {
         if (!(r instanceof RedCoin) || probe.runtime.rooms[r.room]!.sectionIndex !== si) continue;
         const room = probe.runtime.rooms[r.room]!;
         const label = `pièce rouge salle ${room.def.id}`;
+        // Seule pièce de sa salle : ni pièces, ni jarre, ni recoin à trésor.
+        if (room.def.elements.some((x) => x.type === 'coins' || x.type === 'jar')) bad.push(`${label} : d'autres pièces dans la salle`);
         // Loin des murs et des éléments solides.
         for (const c of probe.runtime.world.colliders) {
           if (!c.active || c.sensor) continue;
