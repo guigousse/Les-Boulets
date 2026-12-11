@@ -508,6 +508,25 @@ function finishSurface(ctx: CanvasRenderingContext2D, r: number, t: number, spin
   ctx.restore();
 }
 
+/**
+ * Traînée d'une apparence exclusive (combo élevé) : couleur du ruban à la
+ * position k (0 = queue, 1 = tête) et couleur des paillettes.
+ */
+export function finishTrail(kind: Finish, k: number, t: number, i: number): { ribbon: string; spark: string } {
+  const f = FINISH[kind];
+  const a = k * k;
+  if (kind === 'holo') {
+    const h = (i * 24 + t * 240) % 360;
+    return { ribbon: `hsla(${h},100%,65%,${a * 0.85})`, spark: `hsl(${(h + 180) % 360},100%,85%)` };
+  }
+  if (kind === 'lava') {
+    // De la braise (queue) au jaune vif (tête).
+    return { ribbon: `rgba(255,${Math.round(60 + k * 150)},${Math.round(k * 40)},${a * 0.9})`, spark: '#ffb040' };
+  }
+  const base = kind === 'cosmic' ? f.mid : kind === 'ice' ? f.deep : f.mid;
+  return { ribbon: hexA(base, a * 0.85), spark: kind === 'cosmic' ? '#ffffff' : f.light };
+}
+
 /** Éclats en étoile qui scintillent autour du boulet. */
 function finishSparkles(ctx: CanvasRenderingContext2D, r: number, t: number, f: FinishStyle): void {
   if (r < 8) return;

@@ -73,10 +73,11 @@ import type { GameSession } from '../game/session';
 import { FONT, PALETTES } from './ambience';
 import type { Palette } from './ambience';
 import { characterFor } from '../data/boulets';
-import { drawBoulet } from './boulet';
+import { drawBoulet, finishTrail } from './boulet';
 import { drawBallFire, drawHeart } from './fire';
-import { fireLevel } from '../game/scoring';
+import { fireLevel, SKIN_TRAIL_MULT } from '../game/scoring';
 import type { Mood } from './boulet';
+import type { Finish } from '../data/boulets';
 import { Camera } from './camera';
 import { castleTile, desertTile, isEgyptLevel, isMedievalLevel, jungleTile, leaf, paintRoom, rng, stoneWall } from './decor';
 import type { Kind } from './decor';
@@ -160,7 +161,7 @@ export class WorldRenderer {
     }
     if (!b.frozen) {
       this.trail.push({ x: b.x, y: b.y });
-      if (this.trail.length > 14) this.trail.shift();
+      if (this.trail.length > 28) this.trail.shift();
     } else this.trail = [];
   }
 
@@ -3684,6 +3685,49 @@ export class WorldRenderer {
     }
   }
 
+  /** Traînée d'une apparence exclusive : ruban large à sa couleur, et paillettes. */
+  private drawSkinTrail(ctx: CanvasRenderingContext2D, r: number, finish: Finish): void {
+    const trail = this.trail;
+    if (trail.length < 3) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = 'lighter';
+    const n = trail.length;
+    for (let i = 1; i < n; i++) {
+      const p0 = trail[i - 1]!;
+      const p1 = trail[i]!;
+      const k = i / n;
+      const c = finishTrail(finish, k, this.time, i);
+      ctx.strokeStyle = c.ribbon;
+      ctx.lineWidth = r * 2.2 * (0.15 + k * 0.85);
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+    // Paillettes qui scintillent le long de la traînée.
+    for (let i = 2; i < n - 2; i += 2) {
+      const p = trail[i]!;
+      const k = i / n;
+      const tw = Math.abs(Math.sin(this.time * 9 + i * 1.3));
+      if (tw < 0.35) continue;
+      const c = finishTrail(finish, k, this.time, i);
+      const off = Math.sin(i * 2.7) * r * 0.9;
+      const sz = r * 0.32 * tw * (0.4 + k * 0.6);
+      ctx.fillStyle = c.spark;
+      ctx.globalAlpha = tw * k;
+      ctx.beginPath();
+      ctx.moveTo(p.x + off, p.y - sz);
+      ctx.lineTo(p.x + off + sz * 0.3, p.y);
+      ctx.lineTo(p.x + off, p.y + sz);
+      ctx.lineTo(p.x + off - sz * 0.3, p.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private drawBall(ctx: CanvasRenderingContext2D, s: GameSession): void {
     const b = s.ball;
     // Dans le tunnel d'une rampe (hors du cadre), le boulet est caché.
@@ -3693,15 +3737,19 @@ export class WorldRenderer {
     }
     const fire = s.status === 'playing' ? fireLevel(s.run.multiplier) : 0;
     const trailRgb = fire === 2 ? '110,190,255' : fire === 1 ? '255,140,40' : '255,200,120';
-    // Traînée : un ruban effilé qui suit la trajectoire.
-    if (this.trail.length > 2) {
+    const finish = s.skin?.finish;
+    if (finish && s.status === 'playing' && s.run.multiplier >= SKIN_TRAIL_MULT) {
+      // Apparence exclusive au combo élevé : longue traînée à sa couleur, pailletée.
+      this.drawSkinTrail(ctx, b.r, finish);
+    } else if (this.trail.length > 2) {
+      const trail = this.trail.slice(-14);
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      for (let i = 1; i < this.trail.length; i++) {
-        const p0 = this.trail[i - 1]!;
-        const p1 = this.trail[i]!;
-        const k = i / this.trail.length;
+      for (let i = 1; i < trail.length; i++) {
+        const p0 = trail[i - 1]!;
+        const p1 = trail[i]!;
+        const k = i / trail.length;
         ctx.strokeStyle = `rgba(${trailRgb},${k * k * (fire ? 0.75 : 0.45)})`;
         ctx.lineWidth = b.r * 2 * (0.2 + k * 0.75);
         ctx.beginPath();

@@ -9,6 +9,8 @@ export const MAX_MULTIPLIER = 10;
 /** Combo en feu : à ×5 le boulet s'enflamme (dégâts ×2), à ×10 la flamme bleuit (dégâts ×5). */
 export const FIRE_MULT = 5;
 export const BLUE_FIRE_MULT = 10;
+/** Combo à partir duquel une apparence exclusive laisse sa traînée colorée. */
+export const SKIN_TRAIL_MULT = 5;
 export function fireLevel(mult: number): 0 | 1 | 2 {
   return mult >= BLUE_FIRE_MULT ? 2 : mult >= FIRE_MULT ? 1 : 0;
 }
