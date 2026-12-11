@@ -640,3 +640,6 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .switch.on { background: color-mix(in srgb, var(--gold) 75%, #6a4208); }
 .switch.on b { transform: translateX(22px); background: #fff7dc; }
 .credits { margin-top: 10px; opacity: .7; text-align: center; }
+.secrets { margin: 4px 0 2px; font-size: 14px; opacity: .85; text-align: center; }
+.secrets .ico { color: #c9b48a; }
+.secrets.all .ico, .secrets.all b { color: var(--gold); }

@@ -40,6 +40,9 @@ export type SfxName =
   | 'sluice'
   | 'sand'
   | 'vortex'
+  | 'ramp'
+  | 'rampMiss'
+  | 'secret'
   | 'beam'
   | 'hourglass'
   | 'coin'
@@ -113,6 +116,12 @@ export interface Hooks {
   near(room: number): boolean;
   /** Le boulet plonge dans un tube pneumatique. */
   enterPipe(p: PipeMouth): void;
+  /** Le boulet arrive dans la bouche d'une rampe (ou d'un rail). */
+  rampShot(r: Ramp): void;
+  /** Un bouton secret est découvert. */
+  secretFound(t: Target): void;
+  /** La pièce rouge est touchée : pluie de pièces éphémères. */
+  redCoin(r: RedCoin): void;
 }
 
 /** Rayon du disque d'un miroir d'obsidienne. */
@@ -209,6 +218,15 @@ export class Target extends Entity {
       }
       h.targetHit(this.id);
       h.fx('ember', this.x, this.y - 10, 16);
+      return;
+    }
+    if (this.variant === 'secret') {
+      // Bouton secret : discret tant qu'on ne l'a pas trouvé.
+      if (!this.lit) {
+        this.lit = true;
+        h.secretFound(this);
+      }
+      h.targetHit(this.id);
       return;
     }
     h.targetHit(this.id);
@@ -602,6 +620,27 @@ export class Coin extends Entity {
   }
 }
 
+/** Pièce éphémère d'une pluie de pièces : ne compte pas dans le total du niveau. */
+export class BonusCoin extends Coin {
+  constructor(room: number, x: number, y: number, id: string, public delay: number) {
+    super(room, x, y, id);
+  }
+}
+
+/** Pièce rouge : une fois touchée, des pièces éphémères envahissent la salle. */
+export class RedCoin extends Entity {
+  readonly kind = 'redCoin';
+  constructor(room: number, x: number, y: number, public id: string, public n: number, public time: number) {
+    super(room, x, y);
+    this.own(circle(x, y, 13, { sensor: true }));
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    if (!this.alive) return;
+    this.kill();
+    h.redCoin(this);
+  }
+}
+
 /** Jarre : se brise au premier coup franc et libère ses pièces. */
 export class Jar extends Entity {
   readonly kind = 'jar';
@@ -683,7 +722,16 @@ export class Door extends Entity {
   readonly kind = 'door';
   open = 0;
   readonly seg: SegmentCollider;
-  constructor(room: number, public puzzle: string, x1: number, y1: number, x2: number, y2: number) {
+  constructor(
+    room: number,
+    public puzzle: string,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    /** Passage dérobé : il a l'air d'un pan de mur ordinaire. */
+    public secret = false,
+  ) {
     super(room, (x1 + x2) / 2, (y1 + y2) / 2);
     this.seg = this.own(segment(x1, y1, x2, y2, { thickness: 6, restitution: 0.3 }));
   }
@@ -693,6 +741,8 @@ export class Door extends Entity {
       if (this.open === 0) {
         h.sfx('gate');
         h.shake(3);
+        // Le pan de mur s'effondre.
+        if (this.secret) for (let k = 0; k <= 4; k++) h.fx('stone', this.seg.ax + (this.seg.bx - this.seg.ax) * (k / 4), this.seg.ay + (this.seg.by - this.seg.ay) * (k / 4), 6);
       }
       this.open = Math.min(1, this.open + dt * 2.5);
       this.seg.active = false;
@@ -1697,6 +1747,8 @@ export class WardenBoss extends BossEntity {
 }
 
 export type AnyEntity =
+  | Ramp
+  | RedCoin
   | SteamVent
   | PipeMouth
   | Piston
@@ -1736,3 +1788,75 @@ export type AnyEntity =
   | ExitGate
   | Portal
   | BossEntity;
+
+// ————————————————————————————————————— Rampes et rails
+/** Rayon de la bouche d'une rampe (celle d'un rail est plus étroite). */
+export const RAMP_MOUTH = 20;
+export const RAIL_MOUTH = 15;
+
+/**
+ * Rampe surélevée ou rail métallique : une bouche au ras du plateau (capteur),
+ * un tracé qui passe au-dessus des éléments, une sortie. Le boulet n'y monte
+ * que s'il arrive assez vite dans le bon sens ; sinon il redescend.
+ */
+export class Ramp extends Entity {
+  readonly kind = 'ramp';
+  readonly sensor: CircleCollider;
+  /** Repos après un passage (ou un échec) : pas de reprise immédiate. */
+  rest = 0;
+  /** Éclair d'échec (le boulet retombe de la rampe). */
+  miss = 0;
+  /** Passages réussis pendant la partie. */
+  shots = 0;
+  constructor(
+    room: number,
+    x: number,
+    y: number,
+    public id: string | null,
+    public style: 'ramp' | 'rail',
+    /** Direction d'entrée (rad). */
+    public entry: number,
+    /** Tracé en coordonnées du monde, de la bouche à la sortie. */
+    public path: number[],
+    /** Direction de sortie (rad). */
+    public out: number,
+    public power: number,
+    public minSpeed: number,
+  ) {
+    super(room, x, y);
+    this.sensor = this.own(circle(x, y, style === 'rail' ? RAIL_MOUTH : RAMP_MOUTH, { sensor: true }));
+  }
+  /** Longueur du tracé. */
+  get length(): number {
+    let len = 0;
+    for (let k = 2; k < this.path.length; k += 2) len += Math.hypot(this.path[k]! - this.path[k - 2]!, this.path[k + 1]! - this.path[k - 1]!);
+    return len;
+  }
+  /**
+   * Hauteur au-dessus du plateau (0 à la bouche, 1 au sommet) à la distance `d`.
+   * La rampe monte, file en palier puis redescend vers sa sortie ; une rampe
+   * d'ascension (sortie vers le haut) reste haute jusqu'au bout.
+   */
+  height(d: number, len = this.length): number {
+    const ease = (t: number): number => {
+      const u = Math.max(0, Math.min(1, t));
+      return u * u * (3 - 2 * u);
+    };
+    const up = ease(d / Math.min(140, len * 0.35));
+    if (Math.sin(this.out) < -0.3) return up;
+    return Math.min(up, ease((len - d) / Math.min(110, len * 0.3)));
+  }
+  get exit(): { x: number; y: number } {
+    const n = this.path.length;
+    return { x: this.path[n - 2]!, y: this.path[n - 1]! };
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.rest = Math.max(0, this.rest - dt);
+    this.miss = Math.max(0, this.miss - dt);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    if (this.rest > 0) return;
+    h.rampShot(this);
+  }
+}

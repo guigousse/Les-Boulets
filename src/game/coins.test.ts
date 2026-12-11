@@ -6,7 +6,7 @@ import { allLevels, findLevel } from '../data/worlds';
 import { coinPositions, levelCoinTotal } from '../data/coins';
 import { BOOSTS } from '../data/shop';
 import { ROOM_W } from '../data/geometry';
-import { Coin, Jar } from './entities';
+import { BonusCoin, Coin, Jar } from './entities';
 import { MemoryStorage, Progress } from './progress';
 import { AIM_CANNON_SPEED, AIM_CANNON_SWEEP, CANNON, CANNON_TURN_SLOW, GameSession, SHIELD_Y, STEP } from './session';
 import type { InputState } from './session';
@@ -72,7 +72,9 @@ describe('pièces', () => {
     const def = lvl.load!();
     const total = levelCoinTotal(def);
     expect(total).toBeGreaterThanOrEqual(25);
-    expect(total).toBeLessThanOrEqual(40);
+    // Les recoins secrets ajoutent 3 pièces de bonus chacun.
+    const secrets = def.sections.flatMap((sec) => sec.rooms).flatMap((r) => r.elements).filter((e) => e.type === 'target' && e.variant === 'secret').length;
+    expect(total).toBeLessThanOrEqual(40 + 3 * secrets);
     const s = new GameSession(def);
     expect(s.coinTotal).toBe(total);
     let jars = 0;
@@ -105,7 +107,7 @@ describe('pièces', () => {
         bot(s, 400, seeded(seed));
         for (const id of s.run.coinIds) got.add(id);
         // Une jarre compte pour une seule entrée mais plusieurs pièces.
-        entries = s.runtime.entities.filter((e) => e instanceof Coin || e instanceof Jar).length;
+        entries = s.runtime.entities.filter((e) => (e instanceof Coin && !(e instanceof BonusCoin)) || e instanceof Jar).length;
         spy.mockRestore();
       }
       expect(got.size / entries).toBeGreaterThan(0.6);

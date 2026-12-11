@@ -8,7 +8,7 @@ import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
-import { Cage, Coin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, PIPE_RADIUS } from './entities';
+import { BonusCoin, Cage, Coin, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -77,6 +77,16 @@ const LOOP_SAMPLE = 0.25;
 const CURRENT_RELEASE = 30;
 /** Vitesse du boulet dans un tube pneumatique (px/s). */
 export const PIPE_SPEED = 1300;
+/** Points d'un passage de rampe (× le nombre de rampes enchaînées). */
+export const RAMP_POINTS = 500;
+/** Délai pour enchaîner deux rampes. */
+export const RAMP_CHAIN = 6;
+/** Points d'un bouton secret. */
+export const SECRET_POINTS = 2500;
+/** Pièce rouge touchée, chaque pièce éphémère, et le grand chelem. */
+export const RED_COIN_POINTS = 300;
+export const RUSH_COIN_POINTS = 40;
+export const RUSH_ALL_POINTS = 2000;
 /** Chevalier Vapeur : secousse rechargée deux fois plus vite, et plus haute. */
 const STEAM_NUDGE_FACTOR = 2;
 const STEAM_NUDGE_LIFT = 640;
@@ -183,6 +193,15 @@ export class GameSession {
   spinning: { v: Vortex; t: number; a0: number; aim: number } | null = null;
   /** Boulet en route dans un tube pneumatique : ligne brisée (monde), distance parcourue. */
   piping: { from: PipeMouth; to: PipeMouth; pts: number[]; len: number; d: number } | null = null;
+  /** Le boulet roule sur une rampe ou un rail (au-dessus du plateau). */
+  riding: { ramp: Ramp; len: number; d: number; speed: number } | null = null;
+  /** Rampes enchaînées (dans le délai RAMP_CHAIN) et moment du dernier passage. */
+  rampChain = 0;
+  private lastRamp = -99;
+  /** Boutons secrets trouvés pendant la partie. */
+  readonly secrets = new Set<string>();
+  /** Pluie de pièces en cours (pièce rouge) : temps restant et butin. */
+  rush: { t: number; time: number; n: number; got: number } | null = null;
   /** Rayons de Râ du pas courant (pour le rendu). */
   beams: Beam[] = [];
   private inSand = false;
@@ -271,6 +290,7 @@ export class GameSession {
     this.currentSection = section;
     this.currentRoom = this.runtime.sections[section]?.baseRoom ?? 0;
     this.heat = 0;
+    this.rush = null;
   }
 
   get ball() {
@@ -330,8 +350,14 @@ export class GameSession {
       },
       coin: (c) => {
         this.run.coins++;
-        this.run.coinIds.add(c.id);
-        this.run.score += 10;
+        if (c instanceof BonusCoin) {
+          // Pièce éphémère : elle remplit la bourse, pas le total du niveau.
+          this.run.score += RUSH_COIN_POINTS;
+          if (this.rush && ++this.rush.got === this.rush.n) this.rushComplete(c);
+        } else {
+          this.run.coinIds.add(c.id);
+          this.run.score += 10;
+        }
         // Les pièces enchaînées montent dans les aigus.
         this.coinChain = this.run.time - this.lastCoin < 0.7 ? Math.min(this.coinChain + 1, 12) : 0;
         this.lastCoin = this.run.time;
@@ -384,6 +410,9 @@ export class GameSession {
       near: (room) => room === this.currentRoom,
       ballVel: () => ({ x: this.ball.vx, y: this.ball.vy }),
       enterPipe: (p) => this.enterPipe(p),
+      rampShot: (r) => this.rampShot(r),
+      secretFound: (t) => this.onSecret(t),
+      redCoin: (r) => this.onRedCoin(r),
     };
   }
 
@@ -437,8 +466,9 @@ export class GameSession {
         (e): e is Target | SunGlyph | Guard | Swordsman | Crossbowman | Roamer | KeyPickup =>
           (e instanceof Target || e instanceof SunGlyph || e instanceof Enemy || e instanceof KeyPickup) && e.id === id,
       );
-      const x = target?.x ?? 200;
-      const y = target?.y ?? 0;
+      const ramp = target ? null : this.runtime.entities.find((e): e is Ramp => e instanceof Ramp && e.id === id);
+      const x = target?.x ?? ramp?.x ?? 200;
+      const y = target?.y ?? ramp?.y ?? 0;
       if (ev === 'lit') {
         this.hooks.score(250, x, y - 22);
         if (p.def.kind === 'sequence') {
@@ -501,6 +531,7 @@ export class GameSession {
     for (const b of this.banners) b.t += dt;
     while (this.banners.length && this.banners[0]!.t > 2.2) this.banners.shift();
     if (this.status !== 'playing') return;
+    if (this.rush) this.updateRush(dt);
 
     this.accumulator = Math.min(this.accumulator + dt, 0.1);
     while (this.accumulator >= STEP) {
@@ -569,6 +600,7 @@ export class GameSession {
     }
     if (this.spinning) this.updateVortex(dt);
     if (this.piping) this.updatePipe(dt);
+    if (this.riding) this.updateRide(dt);
     this.applyFields(dt);
     for (const e of rt.entities) if (e.alive) e.update(dt, this.hooks);
     this.traceBeams();
@@ -673,6 +705,211 @@ export class GameSession {
     return true;
   }
 
+  // ————————————————————————————————————— Rampes, rails et secrets
+  /**
+   * Le boulet arrive dans la bouche d'une rampe : assez vite et dans le bon
+   * sens, il monte ; trop lent, il retombe vers le plateau.
+   */
+  private rampShot(r: Ramp): void {
+    const b = this.ball;
+    if (this.riding || this.piping || b.frozen) return;
+    const dx = Math.cos(r.entry);
+    const dy = Math.sin(r.entry);
+    const along = b.vx * dx + b.vy * dy;
+    // Il passe devant la bouche sans y entrer (ou en ressort) : rien.
+    if (along < 80) return;
+    if (along < r.minSpeed) {
+      const back = along * 0.45 + 160;
+      const mouth = r.style === 'rail' ? RAIL_MOUTH : RAMP_MOUTH;
+      b.x = r.x - dx * (mouth + b.r * 0.5);
+      b.y = r.y - dy * (mouth + b.r * 0.5);
+      b.vx = -dx * back + (Math.random() - 0.5) * 60;
+      b.vy = -dy * back;
+      r.rest = 0.5;
+      r.miss = 0.6;
+      this.sink.sfx('rampMiss', 1);
+      if (r.cooldown <= 0) this.popup('PLUS FORT !', r.x, r.y - 30, '#ffb050');
+      r.cooldown = 1.2;
+      return;
+    }
+    let len = 0;
+    for (let k = 2; k < r.path.length; k += 2) len += Math.hypot(r.path[k]! - r.path[k - 2]!, r.path[k + 1]! - r.path[k - 1]!);
+    this.riding = { ramp: r, len, d: 0, speed: Math.max(650, Math.min(1150, along)) };
+    b.frozen = true;
+    r.rest = 1;
+    r.shots++;
+    r.flash = 0.5;
+    // Enchaîner les rampes rapporte de plus en plus.
+    this.rampChain = this.run.time - this.lastRamp < RAMP_CHAIN ? this.rampChain + 1 : 1;
+    this.lastRamp = this.run.time;
+    const n = this.rampChain;
+    this.hooks.score(RAMP_POINTS * n, r.x, r.y - 30, { comboGain: 2 });
+    this.popup(n > 1 ? `RAMPES ×${n} !` : r.style === 'rail' ? 'RAIL !' : 'RAMPE !', r.x, r.y - 56, n > 1 ? '#7dff8a' : '#ffe27a');
+    this.sink.sfx('ramp', Math.min(1, 0.5 + n * 0.15));
+    this.sink.haptic?.(20);
+    this.shake = Math.min(14, this.shake + 2);
+    if (r.id) this.onTarget(r.id);
+  }
+
+  private updateRide(dt: number): void {
+    const p = this.riding!;
+    const r = p.ramp;
+    const b = this.ball;
+    p.d = Math.min(p.len, p.d + p.speed * dt);
+    // Le boulet ralentit un peu dans la montée, sans jamais s'arrêter.
+    p.speed = Math.max(560, p.speed - 260 * dt);
+    let left = p.d;
+    const pts = r.path;
+    for (let k = 2; k < pts.length; k += 2) {
+      const ax = pts[k - 2]!;
+      const ay = pts[k - 1]!;
+      const seg = Math.hypot(pts[k]! - ax, pts[k + 1]! - ay);
+      if (left <= seg || k === pts.length - 2) {
+        const t = seg > 0 ? Math.min(1, left / seg) : 1;
+        const nx = ax + (pts[k]! - ax) * t;
+        const ny = ay + (pts[k + 1]! - ay) * t;
+        // Vitesse affichée (traînée, humeur) : celle du parcours.
+        b.vx = (nx - b.x) / Math.max(dt, 1e-4);
+        b.vy = (ny - b.y) / Math.max(dt, 1e-4);
+        b.x = nx;
+        b.y = ny;
+        break;
+      }
+      left -= seg;
+    }
+    b.spin += dt * 24;
+    this.stuckTimer = 0;
+    if (p.d < p.len) return;
+    // Sortie : le boulet redescend sur le plateau.
+    this.riding = null;
+    b.frozen = false;
+    b.vx = Math.cos(r.out) * r.power;
+    b.vy = Math.sin(r.out) * r.power;
+    r.rest = 0.6;
+    this.sink.sfx('wall', 0.6);
+    this.sink.fx('spark', b.x, b.y, 8);
+  }
+
+  /** Un bouton secret est trouvé : fanfare, points, et le passage s'ouvre. */
+  private onSecret(t: Target): void {
+    this.secrets.add(t.id);
+    this.hooks.score(SECRET_POINTS, t.x, t.y - 30, { comboGain: 3 });
+    this.popup('SECRET !', t.x, t.y - 56, '#ffd45c');
+    const n = this.secrets.size;
+    const total = this.runtime.secretIds.length;
+    this.banner('SECRET TROUVÉ !', `${n} / ${total} dans ce niveau`, 'checkpoint');
+    this.sink.sfx('secret', 1);
+    this.sink.fx('gold', t.x, t.y, 30);
+    this.sink.haptic?.(60);
+    this.hitstop = Math.max(this.hitstop, 0.12);
+    this.shake = Math.min(14, this.shake + 4);
+  }
+
+  // ————————————————————————————————————— Pièce rouge
+  /**
+   * Pièce rouge : des pièces éphémères surgissent aux quatre coins de la salle,
+   * le temps d'un compte à rebours.
+   */
+  private onRedCoin(r: RedCoin): void {
+    const spots = this.freeSpots(r.room, r.n);
+    const world = this.runtime.world;
+    spots.forEach((p, k) => {
+      // Elles apparaissent en vague, l'une après l'autre.
+      const c = new BonusCoin(r.room, p.x, p.y, `${r.id}/rush/${k}`, 0.04 * k);
+      this.runtime.entities.push(c);
+      for (const col of c.colliders) world.colliders.push(col);
+    });
+    this.rush = { t: r.time, time: r.time, n: spots.length, got: 0 };
+    this.hooks.score(RED_COIN_POINTS, r.x, r.y - 30, { comboGain: 2 });
+    this.popup('PLUIE DE PIÈCES !', r.x, r.y - 56, '#ff6a5a');
+    this.sink.sfx('secret', 0.8);
+    this.sink.fx('gold', r.x, r.y, 24);
+    this.sink.haptic?.(40);
+    this.shake = Math.min(14, this.shake + 3);
+  }
+
+  private updateRush(dt: number): void {
+    const rush = this.rush!;
+    rush.t -= dt;
+    for (const e of this.runtime.entities) if (e instanceof BonusCoin) e.delay = Math.max(0, e.delay - dt);
+    if (rush.t > 0) return;
+    // Temps écoulé : les pièces restantes s'évanouissent.
+    for (const e of this.runtime.entities) {
+      if (!(e instanceof BonusCoin) || !e.alive) continue;
+      e.kill();
+      this.sink.fx('spark', e.x, e.y, 4);
+    }
+    this.rush = null;
+  }
+
+  private rushComplete(c: Coin): void {
+    this.hooks.score(RUSH_ALL_POINTS, c.x, c.y - 30, { comboGain: 2 });
+    this.popup('TOUTES !', c.x, c.y - 56, '#7dff8a');
+    this.sink.sfx('secret', 1);
+    this.rush = null;
+  }
+
+  /**
+   * Places libres et accessibles d'une salle : loin des murs et des éléments,
+   * hors des recoins fermés et des tabliers de rampe, réparties sur le plateau.
+   */
+  private freeSpots(room: number, n: number): { x: number; y: number }[] {
+    const rt = this.runtime;
+    const oy = rt.rooms[room]!.originY;
+    const cols = rt.world.colliders.filter((c) => c.active && !c.sensor);
+    const segD = (px: number, py: number, ax: number, ay: number, bx: number, by: number): number => {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+    };
+    const cross = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean => {
+      const d1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      const d2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+      const d3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
+      const d4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+      return d1 * d2 < 0 && d3 * d4 < 0;
+    };
+    const ramps = rt.entities.filter((e): e is Ramp => e instanceof Ramp && e.room === room);
+    const coins = rt.entities.filter((e) => e instanceof Coin && e.alive && e.room === room);
+    const hub = { x: ROOM_W / 2, y: oy + 470 };
+    const nearRamp = (px: number, py: number): boolean =>
+      ramps.some((r) => {
+        for (let k = 2; k < r.path.length; k += 2) if (segD(px, py, r.path[k - 2]!, r.path[k - 1]!, r.path[k]!, r.path[k + 1]!) < 26) return true;
+        return false;
+      });
+    const cand: { x: number; y: number }[] = [];
+    for (let row = 0, y = 70; y <= 450; y += 36, row++) {
+      for (let x = 58 + (row % 2) * 17; x <= 342; x += 34) {
+        const py = y + oy;
+        const blocked = cols.some((c) =>
+          c.kind === 'circle' ? Math.hypot(x - c.x, py - c.y) < c.r + 22 : segD(x, py, c.ax, c.ay, c.bx, c.by) < c.thickness + 22,
+        );
+        if (blocked) continue;
+        // Accessible : rien ne la sépare du centre du plateau (recoins fermés exclus).
+        if (cols.some((c) => c.kind === 'segment' && cross(x, py, hub.x, hub.y, c.ax, c.ay, c.bx, c.by))) continue;
+        if (coins.some((c) => Math.hypot(x - c.x, py - c.y) < 22)) continue;
+        if (nearRamp(x, py)) continue;
+        cand.push({ x, y: py });
+      }
+    }
+    // Choix réparti : chaque nouvelle pièce, le plus loin possible des autres.
+    const out: { x: number; y: number }[] = [];
+    while (out.length < n && cand.length) {
+      let best = 0;
+      let bestD = -1;
+      cand.forEach((p, i) => {
+        const d = out.length ? Math.min(...out.map((q) => Math.hypot(p.x - q.x, p.y - q.y))) : Math.random();
+        if (d > bestD) {
+          bestD = d;
+          best = i;
+        }
+      });
+      out.push(cand.splice(best, 1)[0]!);
+    }
+    return out;
+  }
+
   // ————————————————————————————————————— Cité Vapeur
   /** Le tube pneumatique aspire le boulet : il file jusqu'à la bouche jumelle. */
   private enterPipe(from: PipeMouth): void {
@@ -717,6 +954,7 @@ export class GameSession {
     // Sortie : le boulet jaillit du bec de la bouche d'arrivée.
     const to = p.to;
     this.piping = null;
+    this.riding = null;
     b.frozen = false;
     b.x = to.x + Math.cos(to.out) * (PIPE_RADIUS + 2);
     b.y = to.y + Math.sin(to.out) * (PIPE_RADIUS + 2);
@@ -1136,7 +1374,7 @@ export class GameSession {
   private checkLoop(dt: number): void {
     const b = this.ball;
     const room = this.runtime.rooms[this.currentRoom]!;
-    if (b.frozen || this.spinning || this.piping || b.y - room.originY > 520) {
+    if (b.frozen || this.spinning || this.piping || this.riding || b.y - room.originY > 520) {
       this.loopTrail = [];
       this.loopClock = 0;
       return;
@@ -1205,6 +1443,7 @@ export class GameSession {
   private loadCannon(): void {
     this.spinning = null;
     this.piping = null;
+    this.riding = null;
     this.laneExits = [];
     const rt = this.runtime;
     const room = rt.rooms[rt.sections[this.currentSection]!.baseRoom]!;
@@ -1293,6 +1532,7 @@ export class GameSession {
     this.cannon = null;
     this.spinning = null;
     this.piping = null;
+    this.riding = null;
     this.laneExits = [];
     const sp = this.runtime.spawnFor(this.currentSection);
     const b = this.ball;
@@ -1326,7 +1566,7 @@ export class GameSession {
         return this.status === 'dead';
       case 'cannon':
         return (
-          this.cannonReady && this.status === 'playing' && !this.ball.frozen && !this.cannon && !this.spinning && !this.piping && this.spawnTimer <= 0
+          this.cannonReady && this.status === 'playing' && !this.ball.frozen && !this.cannon && !this.spinning && !this.piping && !this.riding && this.spawnTimer <= 0
         );
       default:
         return false;
@@ -1404,6 +1644,7 @@ export class GameSession {
       totalBoulets: this.runtime.totalBoulets,
       drains: this.run.drains,
       knightsFreed: [...this.knightsFreed],
+      secretIds: [...this.secrets],
       coins: this.run.coins,
       coinsTotal: this.coinTotal,
     };

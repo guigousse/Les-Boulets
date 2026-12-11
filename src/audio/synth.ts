@@ -83,6 +83,21 @@ export class Synth {
     this.last.set(name, now);
     const i = Math.max(0.2, Math.min(1, intensity));
     switch (name) {
+      case 'ramp':
+        // Le boulet grimpe : glissando montant + roulement.
+        this.tone(220, 0.35, 'triangle', 0.18 * i, 880);
+        this.noise(0.4, 0.12, 1200);
+        this.arp([659, 880, 1175], 0.07, 'square', 0.06, 0.12);
+        break;
+      case 'rampMiss':
+        this.tone(440, 0.3, 'triangle', 0.14, 160);
+        this.noise(0.2, 0.08, 700);
+        break;
+      case 'secret':
+        // Petite révélation : accord mystérieux puis carillon.
+        this.arp([392, 494, 622, 784, 988, 1245], 0.07, 'sine', 0.22, 0.4);
+        this.tone(1568, 0.6, 'triangle', 0.08, undefined, 0.45);
+        break;
       case 'flipper':
         this.noise(0.05, 0.25, 1800);
         this.tone(180, 0.05, 'square', 0.06);

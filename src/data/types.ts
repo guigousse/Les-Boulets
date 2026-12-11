@@ -7,7 +7,7 @@
 
 export type Side = 'left' | 'right';
 
-export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal' | 'lotus' | 'ankh' | 'eye' | 'bell' | 'crest' | 'brazier' | 'gauge' | 'node';
+export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' | 'crystal' | 'lotus' | 'ankh' | 'eye' | 'bell' | 'crest' | 'brazier' | 'gauge' | 'node' | 'secret';
 
 export type FlowDir = 'up' | 'down' | 'left' | 'right';
 
@@ -44,7 +44,7 @@ export type Ambience =
   | 'neon'
   | 'core';
 
-export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass' | 'fire' | 'guard' | 'sword' | 'bow' | 'key' | 'steam' | 'pipe' | 'piston' | 'fan' | 'float' | 'laser' | 'sequence' | 'boost';
+export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass' | 'fire' | 'guard' | 'sword' | 'bow' | 'key' | 'steam' | 'pipe' | 'piston' | 'fan' | 'float' | 'laser' | 'sequence' | 'boost' | 'ramp' | 'secret';
 
 export type ElementDef =
   | { type: 'bumper'; x: number; y: number; r?: number }
@@ -61,14 +61,28 @@ export type ElementDef =
    * (x0, y0, x1, y1, …) : `n` pièces de la première à la dernière extrémité.
    */
   | { type: 'coins'; path: number[]; n: number }
+  /** Pièce rouge : touchée, elle fait pleuvoir `n` pièces éphémères pendant `time` s. */
+  | { type: 'redCoin'; x: number; y: number; n?: number; time?: number }
   /** Jarre (ou panier) qui se brise au premier coup et libère des pièces. */
   | { type: 'jar'; x: number; y: number; coins?: number }
   /** Cage de lianes retenant un boulet captif. */
   | { type: 'cage'; bouletId: string; x: number; y: number; hp?: number }
   /** Paroi fissurée : cède après quelques coups. */
   | { type: 'crackedWall'; x1: number; y1: number; x2: number; y2: number; hp?: number }
-  /** Porte qui s'ouvre quand une énigme est résolue. */
-  | { type: 'door'; puzzle: string; x1: number; y1: number; x2: number; y2: number }
+  /**
+   * Porte qui s'ouvre quand une énigme est résolue. Avec `secret`, elle a
+   * l'air d'un pan de mur ordinaire (passage dérobé ouvert par un bouton secret).
+   */
+  | { type: 'door'; puzzle: string; x1: number; y1: number; x2: number; y2: number; secret?: boolean }
+  /**
+   * Rampe surélevée (ou rail métallique, `style: 'rail'`) : le boulet qui entre
+   * dans la bouche (x, y) en filant dans la direction `angle` (degrés, -90 = vers
+   * le haut) assez vite (`minSpeed`) monte, suit le tracé `path` (points locaux,
+   * au-dessus du plateau) et ressort à son extrémité dans la direction `out`
+   * (par défaut celle du dernier tronçon) à `power`. Trop lent, il redescend.
+   * Avec `id`, chaque passage compte comme la cible `id` (énigmes).
+   */
+  | { type: 'ramp'; id?: string; x: number; y: number; angle: number; path: number[]; out?: number; power?: number; minSpeed?: number; style?: 'ramp' | 'rail' }
   /** Portail/totem de fin de niveau. */
   | { type: 'portal'; x: number; y: number; requires?: string }
   | { type: 'boss'; boss: BossDef; x: number; y: number }

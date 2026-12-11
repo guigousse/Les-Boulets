@@ -4,7 +4,7 @@
  * pause, plus de boulets, temps écoulé, célébration de fin de niveau.
  */
 import { KNIGHTS, knightById } from '../data/knights';
-import type { LevelEntry, WorldDef } from '../data/types';
+import type { LevelDef, LevelEntry, WorldDef } from '../data/types';
 import { bossOf, bouletIdsOf, WORLDS } from '../data/worlds';
 import { applyEra, eraLook } from './eras';
 import type { Progress, RecordFlags } from '../game/progress';
@@ -184,6 +184,18 @@ export class Screens {
 
     const cloud = { on: icon('cloud') + ' Progression sauvegardée sur votre compte', syncing: icon('cloud') + ' Synchronisation de la progression…', off: icon('disk') + ' Progression sauvegardée sur cet appareil' }[this.progress.cloud];
     this.root.append(el('p', `save-state ${this.progress.cloud}`, cloud));
+  }
+
+  /** « Secrets : 1 / 2 » (rien si le niveau n'en cache pas). */
+  private secretLine(levelId: string, def: LevelDef | undefined): string {
+    if (!def) return '';
+    const ids = def.sections.flatMap((sec) =>
+      sec.rooms.flatMap((r) => r.elements.flatMap((e) => (e.type === 'target' && e.variant === 'secret' ? [e.id] : []))),
+    );
+    if (!ids.length) return '';
+    const got = this.progress.secretsFound(levelId);
+    const n = ids.filter((id) => got.has(id)).length;
+    return `<p class="secrets ${n === ids.length ? 'all' : ''}">${icon('keyhole')} Secrets : <b>${n}</b> / ${ids.length}</p>`;
   }
 
   /** Nombre de niveaux terminés, toutes ères confondues. */
@@ -692,6 +704,7 @@ export class Screens {
       <h2>${lvl.name}</h2>
       ${lvl.introduces ? `<p class="intro">${lvl.introduces}</p>` : ''}
       ${this.portraitRow(lvl, 40)}
+      ${this.secretLine(lvl.id, def)}
       <ul class="goals">${STAR_KINDS.map(
         (k) =>
           tiered[k] !== undefined

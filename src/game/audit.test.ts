@@ -18,9 +18,9 @@ function seeded(seed: number): () => number {
 test.runIf(process.env.AUDIT)('audit', () => {
   const rows: string[] = [];
   for (const { level } of allLevels()) {
-    if (!level.load) continue;
+    if (!level.load || (process.env.AUDIT_LEVEL && !level.id.startsWith(process.env.AUDIT_LEVEL))) continue;
     let wins = 0, drains = 0, time = 0, deaths = 0, conts = 0;
-    const N = 6;
+    const N = Number(process.env.AUDIT_N ?? 6);
     for (let k = 0; k < N; k++) {
       const rand = seeded(100 + k);
       const spy = vi.spyOn(Math, 'random').mockImplementation(seeded(7 + k));

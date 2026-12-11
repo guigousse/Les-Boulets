@@ -307,6 +307,7 @@ export function drawHud(
     ctx.fillRect(0, 0, w, h);
   }
 
+  if (s.rush) drawRush(ctx, w, barH, s.rush, time);
   drawBanners(ctx, w, h, s);
 }
 
@@ -377,6 +378,48 @@ function drawAimArrow(ctx: CanvasRenderingContext2D, a: { x: number; y: number; 
   ctx.lineTo(tx - d * 3, ty + 8);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Compte à rebours de la pluie de pièces : une pastille sous le bandeau,
+ * jauge qui se vide, secondes restantes et butin ramassé. Rouge vif à la fin.
+ */
+function drawRush(ctx: CanvasRenderingContext2D, w: number, y0: number, r: { t: number; time: number; n: number; got: number }, time: number): void {
+  const pw = 176;
+  const ph = 30;
+  const x = (w - pw) / 2;
+  const y = y0 + 14;
+  const k = Math.max(0, r.t / r.time);
+  const hurry = r.t < 3;
+  const beat = hurry ? 1 + Math.max(0, Math.sin(time * 14)) * 0.06 : 1;
+  ctx.save();
+  ctx.translate(w / 2, y + ph / 2);
+  ctx.scale(beat, beat);
+  ctx.translate(-w / 2, -(y + ph / 2));
+  ctx.fillStyle = 'rgba(20,8,6,0.82)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, pw, ph, ph / 2);
+  ctx.fill();
+  // Jauge.
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x + 3, y + 3, pw - 6, ph - 6, (ph - 6) / 2);
+  ctx.clip();
+  ctx.fillStyle = hurry ? '#ff4a3a' : '#c8302a';
+  ctx.fillRect(x + 3, y + 3, (pw - 6) * k, ph - 6);
+  ctx.restore();
+  ctx.strokeStyle = hurry ? '#ffb0a0' : GOLD;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, pw, ph, ph / 2);
+  ctx.stroke();
+  drawCoinIcon(ctx, x + 18, y + ph / 2, 8);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  outlined(ctx, `${r.got}/${r.n}`, x + 32, y + ph / 2 + 1, 15, CREAM);
+  ctx.textAlign = 'right';
+  outlined(ctx, `${Math.ceil(r.t)} s`, x + pw - 14, y + ph / 2 + 1, 16, hurry ? '#fff0e0' : GOLD);
   ctx.restore();
 }
 

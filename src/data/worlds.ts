@@ -30,7 +30,12 @@ import { future4 } from './future/level4';
 import { future5Boss } from './future/level5-boss';
 import { levelBouletIds } from './boulets';
 import { withCoins } from './coin-layout';
+import { withFeatures } from './features';
+
 import type { LevelDef, LevelEntry, Theme, WorldDef } from './types';
+
+/** Un niveau jouable : sa définition, ses pièces, puis son relief (rampes, secrets). */
+const build = (load: () => LevelDef): (() => LevelDef) => withFeatures(withCoins(load));
 
 interface Playable {
   load: () => LevelDef;
@@ -70,11 +75,11 @@ export const WORLDS: WorldDef[] = [
       'aztec',
       ['Le Temple des Lierres', 'Les Jardins Suspendus', 'La Cascade d’Obsidienne', 'Le Marché des Plumes', 'Le Serpent de Jade'],
       {
-        1: { load: withCoins(level1), scoreGoal: 75000, introduces: 'Flippers, glyphes et ascension' },
-        2: { load: withCoins(level2), scoreGoal: 120000, introduces: 'Courants d’eau et vannes' },
-        3: { load: withCoins(level3), scoreGoal: 180000, introduces: 'Miroirs d’obsidienne (téléportation)' },
-        4: { load: withCoins(level4), scoreGoal: 140000, introduces: 'Aiguillages et leviers à plume' },
-        5: { load: withCoins(level5Boss), scoreGoal: 200000, introduces: 'Premier boss' },
+        1: { load: build(level1), scoreGoal: 75000, introduces: 'Flippers, glyphes et ascension' },
+        2: { load: build(level2), scoreGoal: 120000, introduces: 'Courants d’eau et vannes' },
+        3: { load: build(level3), scoreGoal: 180000, introduces: 'Miroirs d’obsidienne (téléportation)' },
+        4: { load: build(level4), scoreGoal: 140000, introduces: 'Aiguillages et leviers à plume' },
+        5: { load: build(level5Boss), scoreGoal: 200000, introduces: 'Premier boss' },
       },
     ),
   },
@@ -88,11 +93,11 @@ export const WORLDS: WorldDef[] = [
       'egypt',
       ['La Porte des Dunes', 'Les Greniers du Nil', 'La Chambre des Scarabées', 'L’Obélisque Brisé', 'Le Sphinx Mécanique'],
       {
-        1: { load: withCoins(egypt1), scoreGoal: 80000, introduces: 'Sables mouvants' },
-        2: { load: withCoins(egypt2), scoreGoal: 220000, introduces: 'Tourbillons de sable (lanceurs)' },
-        3: { load: withCoins(egypt3), scoreGoal: 130000, introduces: 'Rayon de Râ et scarabées-miroirs' },
-        4: { load: withCoins(egypt4), scoreGoal: 130000, introduces: 'Sabliers et portes de sable' },
-        5: { load: withCoins(egypt5Boss), scoreGoal: 90000, introduces: 'Deuxième boss' },
+        1: { load: build(egypt1), scoreGoal: 80000, introduces: 'Sables mouvants' },
+        2: { load: build(egypt2), scoreGoal: 220000, introduces: 'Tourbillons de sable (lanceurs)' },
+        3: { load: build(egypt3), scoreGoal: 130000, introduces: 'Rayon de Râ et scarabées-miroirs' },
+        4: { load: build(egypt4), scoreGoal: 130000, introduces: 'Sabliers et portes de sable' },
+        5: { load: build(egypt5Boss), scoreGoal: 90000, introduces: 'Deuxième boss' },
       },
     ),
   },
@@ -106,11 +111,11 @@ export const WORLDS: WorldDef[] = [
       'medieval',
       ['Les Remparts', 'La Forge', 'La Lice', 'Le Donjon', 'Le Dragon d’Airain'],
       {
-        1: { load: withCoins(medieval1), scoreGoal: 220000, introduces: 'Soldats : le combo fait les dégâts' },
-        2: { load: withCoins(medieval2), scoreGoal: 120000, introduces: 'Le feu : forge et braseros' },
-        3: { load: withCoins(medieval3), scoreGoal: 230000, introduces: 'Chevaliers à l’épée' },
-        4: { load: withCoins(medieval4), scoreGoal: 190000, introduces: 'Arbalétriers' },
-        5: { load: withCoins(medieval5Boss), scoreGoal: 110000, introduces: 'Troisième boss' },
+        1: { load: build(medieval1), scoreGoal: 220000, introduces: 'Soldats : le combo fait les dégâts' },
+        2: { load: build(medieval2), scoreGoal: 120000, introduces: 'Le feu : forge et braseros' },
+        3: { load: build(medieval3), scoreGoal: 230000, introduces: 'Chevaliers à l’épée' },
+        4: { load: build(medieval4), scoreGoal: 190000, introduces: 'Arbalétriers' },
+        5: { load: build(medieval5Boss), scoreGoal: 110000, introduces: 'Troisième boss' },
       },
     ),
   },
@@ -121,11 +126,11 @@ export const WORLDS: WorldDef[] = [
     era: 'Âge des Rouages',
     theme: { stone: '#6b5a4a', stoneDark: '#2e241c', accent: '#d68a2e', glow: '#ffc16b', vine: '#5a6a5a', sky: '#201814' },
     levels: stub('steam', ['La Gare Fumante', 'Les Tuyauteries', 'L’Usine à Ressorts', 'Le Dirigeable', 'Le Colosse à Vapeur'], {
-      1: { load: withCoins(steam1), scoreGoal: 80000, introduces: 'Jets de vapeur' },
-      2: { load: withCoins(steam2), scoreGoal: 80000, introduces: 'Tubes pneumatiques' },
-      3: { load: withCoins(steam3), scoreGoal: 50000, introduces: 'Pistons' },
-      4: { load: withCoins(steam4), scoreGoal: 70000, introduces: 'Souffleries orientables' },
-      5: { load: withCoins(steam5Boss), scoreGoal: 210000, introduces: 'Quatrième boss' },
+      1: { load: build(steam1), scoreGoal: 80000, introduces: 'Jets de vapeur' },
+      2: { load: build(steam2), scoreGoal: 80000, introduces: 'Tubes pneumatiques' },
+      3: { load: build(steam3), scoreGoal: 50000, introduces: 'Pistons' },
+      4: { load: build(steam4), scoreGoal: 70000, introduces: 'Souffleries orientables' },
+      5: { load: build(steam5Boss), scoreGoal: 210000, introduces: 'Quatrième boss' },
     }),
   },
   {
@@ -135,11 +140,11 @@ export const WORLDS: WorldDef[] = [
     era: 'Âge des Étoiles',
     theme: { stone: '#2c3550', stoneDark: '#121726', accent: '#3ef0c8', glow: '#a6fff0', vine: '#6a4cff', sky: '#070a14' },
     levels: stub('future', ['Le Quai Orbital', 'Les Serres Lunaires', 'Le Cœur Quantique', 'La Ville Néon', 'L’Intelligence Geôlière'], {
-      1: { load: withCoins(future1), scoreGoal: 60000, introduces: 'Bulles d’apesanteur' },
-      2: { load: withCoins(future2), scoreGoal: 100000, introduces: 'Champs de force' },
-      3: { load: withCoins(future3), scoreGoal: 100000, introduces: 'Séquences et téléporteurs' },
-      4: { load: withCoins(future4), scoreGoal: 200000, introduces: 'Anneaux d’accélération, drones et tourelles' },
-      5: { load: withCoins(future5Boss), scoreGoal: 180000, introduces: 'Le boss final' },
+      1: { load: build(future1), scoreGoal: 60000, introduces: 'Bulles d’apesanteur' },
+      2: { load: build(future2), scoreGoal: 100000, introduces: 'Champs de force' },
+      3: { load: build(future3), scoreGoal: 100000, introduces: 'Séquences et téléporteurs' },
+      4: { load: build(future4), scoreGoal: 200000, introduces: 'Anneaux d’accélération, drones et tourelles' },
+      5: { load: build(future5Boss), scoreGoal: 180000, introduces: 'Le boss final' },
     }),
   },
 ];

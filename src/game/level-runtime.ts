@@ -11,7 +11,7 @@ import { buildShell, ROOM_H } from '../data/geometry';
 import { coinPositions, JAR_COINS } from '../data/coins';
 import type { RoomShell, ShellRole, Zone } from '../data/geometry';
 import type { ElementDef, FlowDir, HintIcon, LevelDef, RoomDef, SectionDef, Side } from '../data/types';
-import {
+import { RedCoin,
   Coin,
   Jar,
   BossEntity,
@@ -46,6 +46,7 @@ import {
   Roamer,
   SteamVent,
   PipeMouth,
+  Ramp,
   Piston,
   Fan,
   AntiGrav,
@@ -58,6 +59,16 @@ import type { AnyEntity } from './entities';
 import { PuzzleState } from './puzzles';
 
 export const BOSS_DEFEATED = 'boss-defeated';
+
+/**
+ * Vitesse d'entrée exigée par une rampe : de plus en plus haute au fil des
+ * ères (il faut frapper franc). Un rail en demande moins.
+ */
+export function rampMinSpeed(levelId: string, rail: boolean): number {
+  const era = ['aztec', 'egypt', 'medieval', 'steam', 'future'].indexOf(levelId.split('-')[0]!);
+  const base = 560 + Math.max(0, era) * 45;
+  return rail ? base - 160 : base;
+}
 
 export interface RuntimeRoom {
   index: number;
@@ -164,6 +175,8 @@ export class LevelRuntime {
   readonly hourglasses = new Map<string, { left: number; time: number }>();
   /** Tous les boulets du niveau (cages + boss). */
   readonly bouletIds: string[] = [];
+  /** Boutons secrets du niveau (cibles « secret »). */
+  readonly secretIds: string[] = [];
   private readonly taken: ReadonlySet<string>;
   private readonly lives: ReadonlySet<string>;
 
@@ -269,8 +282,31 @@ export class LevelRuntime {
         }
         break;
       case 'target':
-        this.entities.push(new Target(i, el.x, el.y + oy, el.id, el.variant));
+        this.entities.push(new Target(i, el.x, el.y + oy, el.id, el.variant, el.variant === 'secret' ? 12 : 15));
+        if (el.variant === 'secret') this.secretIds.push(el.id);
         break;
+      case 'ramp': {
+        const pts: number[] = [el.x, el.y + oy];
+        for (let k = 0; k + 1 < el.path.length; k += 2) pts.push(el.path[k]!, el.path[k + 1]! + oy);
+        const n = pts.length;
+        const last = Math.atan2(pts[n - 1]! - pts[n - 3]!, pts[n - 2]! - pts[n - 4]!);
+        const rail = el.style === 'rail';
+        this.entities.push(
+          new Ramp(
+            i,
+            el.x,
+            el.y + oy,
+            el.id ?? null,
+            rail ? 'rail' : 'ramp',
+            (el.angle * Math.PI) / 180,
+            pts,
+            el.out !== undefined ? (el.out * Math.PI) / 180 : last,
+            el.power ?? 650,
+            el.minSpeed ?? rampMinSpeed(this.def.id, rail),
+          ),
+        );
+        break;
+      }
       case 'totem':
         this.entities.push(new Totem(i, el.x, el.y + oy));
         break;
@@ -290,6 +326,11 @@ export class LevelRuntime {
         });
         break;
       }
+      case 'redCoin': {
+        const id = `${room.def.id}/${room.def.elements.indexOf(el)}`;
+        this.entities.push(new RedCoin(i, el.x, el.y + oy, id, el.n ?? 14, el.time ?? 10));
+        break;
+      }
       case 'jar': {
         const id = `${room.def.id}/${room.def.elements.indexOf(el)}`;
         if (!this.taken.has(id)) this.entities.push(new Jar(i, el.x, el.y + oy, id, el.coins ?? JAR_COINS));
@@ -307,7 +348,7 @@ export class LevelRuntime {
         this.entities.push(new CrackedWall(i, el.x1, el.y1 + oy, el.x2, el.y2 + oy, el.hp));
         break;
       case 'door':
-        this.entities.push(new Door(i, el.puzzle, el.x1, el.y1 + oy, el.x2, el.y2 + oy));
+        this.entities.push(new Door(i, el.puzzle, el.x1, el.y1 + oy, el.x2, el.y2 + oy, !!el.secret));
         break;
       case 'portal':
         this.entities.push(new Portal(i, el.x, el.y + oy, el.requires));

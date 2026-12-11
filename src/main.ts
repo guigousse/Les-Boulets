@@ -116,6 +116,7 @@ function fireBoost(id: BoostId): boolean {
 /** Verse au porte-monnaie les pièces ramassées depuis le dernier versement. */
 function bankPartial(): void {
   if (!session || bankedDone) return;
+  if (current) progress.addSecrets(current.level.id, [...session.secrets]);
   progress.addCoins(session.run.coins - banked);
   banked = session.run.coins;
 }

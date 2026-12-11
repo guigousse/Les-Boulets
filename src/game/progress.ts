@@ -50,6 +50,8 @@ export interface SaveData {
   levels: Record<string, LevelRecord>;
   /** Boulets libérés au moins une fois, par niveau (identifiants). */
   boulets: Record<string, string[]>;
+  /** Boutons secrets déjà trouvés, par niveau. */
+  secrets?: Record<string, string[]>;
   knights: string[];
   activeKnight: string | null;
   /** Effets sonores coupés. */
@@ -101,6 +103,8 @@ export interface LevelResult {
   totalBoulets: number;
   drains: number;
   knightsFreed: string[];
+  /** Boutons secrets trouvés pendant la partie. */
+  secretIds?: string[];
   /** Pièces ramassées pendant la partie, et total du niveau. */
   coins?: number;
   coinsTotal?: number;
@@ -250,6 +254,7 @@ export class Progress {
     for (const [id, list] of Object.entries(other.boulets ?? {})) {
       this.data.boulets[id] = [...new Set([...(this.data.boulets[id] ?? []), ...list])];
     }
+    for (const [id, list] of Object.entries(other.secrets ?? {})) this.addSecrets(id, list, false);
     for (const [id, t] of Object.entries(other.chrono ?? {})) {
       const m = this.data.chrono[id];
       this.data.chrono[id] = m === undefined ? t : Math.min(m, t);
@@ -294,6 +299,7 @@ export class Progress {
     const newBouletIds = (r.freedIds ?? []).filter((id) => !known.has(id));
     for (const id of newBouletIds) known.add(id);
     this.data.boulets[r.levelId] = [...known];
+    this.addSecrets(r.levelId, r.secretIds ?? [], false);
     const flags: RecordFlags = {
       firstClear: !prev?.completed,
       newScore: !prev || r.score > prev.bestScore,
@@ -561,6 +567,19 @@ export class Progress {
     this.data.boostsUsed[id] = (this.data.boostsUsed[id] ?? 0) + 1;
     this.save();
     return true;
+  }
+
+  /** Boutons secrets trouvés dans ce niveau (toutes parties confondues). */
+  secretsFound(levelId: string): ReadonlySet<string> {
+    return new Set(this.data.secrets?.[levelId] ?? []);
+  }
+
+  /** Retient des secrets trouvés (même si la partie n'est pas gagnée). */
+  addSecrets(levelId: string, ids: readonly string[], save = true): void {
+    if (!ids.length) return;
+    const all = (this.data.secrets ??= {});
+    all[levelId] = [...new Set([...(all[levelId] ?? []), ...ids])];
+    if (save) this.save();
   }
 
   /** Boulets déjà libérés dans ce niveau. */

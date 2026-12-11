@@ -28,8 +28,10 @@ import {
   Target,
   Totem,
   Vortex,
+  BonusCoin,
   Coin,
   Jar,
+  RedCoin,
   SunSource,
   Scarab,
   SunGlyph,
@@ -46,6 +48,7 @@ import {
   DragonBoss,
   SteamVent,
   PipeMouth,
+  Ramp,
   Piston,
   Fan,
   AntiGrav,
@@ -72,7 +75,9 @@ import { drawBallFire, drawHeart } from './fire';
 import { fireLevel } from '../game/scoring';
 import type { Mood } from './boulet';
 import { Camera } from './camera';
-import { castleTile, desertTile, isEgyptLevel, isMedievalLevel, jungleTile, leaf, paintRoom, rng } from './decor';
+import { castleTile, desertTile, isEgyptLevel, isMedievalLevel, jungleTile, leaf, paintRoom, rng, stoneWall } from './decor';
+import type { Kind } from './decor';
+import { drawRampDeck, drawRampMouth, drawSecret } from './ramps';
 import { Particles } from './particles';
 import * as M from './modern';
 import type { ModernEra } from './modern';
@@ -200,6 +205,10 @@ export class WorldRenderer {
     this.drawPuzzleTimers(ctx, rt);
     this.drawBeams(ctx, session);
     for (const f of rt.world.flippers) if (f.py > top && f.py < bottom) this.drawFlipper(ctx, f);
+    // Rampes et rails : au-dessus du plateau et de ses éléments.
+    for (const e of rt.entities)
+      if (e instanceof Ramp && e.y > top - 400 && e.y < bottom + 400)
+        drawRampDeck(ctx, e, this.kind, this.pal(rt, rt.rooms[e.room]!), this.time, session.riding?.ramp === e);
 
     this.drawShield(ctx, session);
     if (session.cannon) this.drawCannon(ctx, session);
@@ -658,6 +667,8 @@ export class WorldRenderer {
 
   private drawEntity(ctx: CanvasRenderingContext2D, e: AnyEntity, s: GameSession, pal: Palette): void {
     const t = this.time;
+    if (e instanceof Ramp) return drawRampMouth(ctx, e, this.kind, t);
+    if (e instanceof Target && e.variant === 'secret') return drawSecret(ctx, e, pal, t);
     if (e instanceof SteamVent) return M.drawSteamVent(ctx, e, t);
     if (e instanceof PipeMouth) return M.drawPipeMouth(ctx, e, t, this.era ?? 'steam');
     if (e instanceof Piston) return M.drawPiston(ctx, e, t);
@@ -678,7 +689,9 @@ export class WorldRenderer {
     if (e instanceof Mirror) return this.drawMirror(ctx, e, s);
     if (e instanceof Diverter) return this.drawDiverter(ctx, e, pal);
     if (e instanceof Lever) return this.drawLever(ctx, e, pal);
+    if (e instanceof BonusCoin) return e.alive ? this.drawBonusCoin(ctx, e, s) : undefined;
     if (e instanceof Coin) return e.alive ? this.drawCoin(ctx, e) : undefined;
+    if (e instanceof RedCoin) return e.alive ? this.drawRedCoin(ctx, e) : undefined;
     if (e instanceof Jar) return e.alive ? this.drawJar(ctx, e, pal) : undefined;
     if (e instanceof Vortex) return this.drawVortex(ctx, e, s, pal);
     if (e instanceof SunSource) return this.drawSunSource(ctx, e, pal);
@@ -1801,9 +1814,22 @@ export class WorldRenderer {
     }
   }
 
+  /** Style des murs de l'ère en cours. */
+  private get kind(): Kind {
+    return this.era ?? (this.egypt ? 'egypt' : this.castle ? 'medieval' : 'aztec');
+  }
+
   private drawDoor(ctx: CanvasRenderingContext2D, d: Door, pal: Palette): void {
     if (d.open >= 1) return;
     const s = d.seg;
+    if (d.secret) {
+      // Passage dérobé : un pan de mur comme les autres, qui s'efface en s'ouvrant.
+      ctx.save();
+      ctx.globalAlpha = 1 - d.open;
+      stoneWall(ctx, s.ax, s.ay, s.bx, s.by, pal, false, this.kind);
+      ctx.restore();
+      return;
+    }
     const by = s.ay + (s.by - s.ay) * (1 - d.open);
     ctx.strokeStyle = '#2a1e14';
     ctx.lineWidth = 12;
@@ -2939,6 +2965,80 @@ export class WorldRenderer {
     ctx.restore();
   }
 
+  /**
+   * Pièce éphémère : elle jaillit (petit bond), porte un liseré rouge qui la
+   * distingue des pièces du niveau, et clignote de plus en plus vite avant de
+   * s'évanouir.
+   */
+  private drawBonusCoin(ctx: CanvasRenderingContext2D, c: BonusCoin, s: GameSession): void {
+    if (c.delay > 0) return;
+    const left = s.rush?.t ?? 0;
+    if (left < 3) {
+      const rate = left < 1.2 ? 12 : 6;
+      if (Math.floor(this.time * rate) % 2 === 0) ctx.globalAlpha = 0.25;
+    }
+    const age = Math.min(1, c.t * 4);
+    const pop = age < 1 ? Math.sin(age * Math.PI) * 10 : 0;
+    ctx.save();
+    ctx.translate(c.x, c.y - pop);
+    const k = 0.4 + 0.6 * age;
+    ctx.scale(k, k);
+    ctx.strokeStyle = 'rgba(255,80,70,0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12.5, 0, TAU);
+    ctx.stroke();
+    ctx.translate(-c.x, -c.y);
+    this.drawCoin(ctx, c);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /** Pièce rouge : plus grosse, auréolée, avec une étoile ; elle appelle le coup. */
+  private drawRedCoin(ctx: CanvasRenderingContext2D, c: RedCoin): void {
+    const spin = Math.cos(this.time * 3 + c.x * 0.05);
+    const w = Math.max(0.2, Math.abs(spin));
+    const beat = 1 + Math.max(0, Math.sin(this.time * 5)) * 0.08;
+    ctx.save();
+    ctx.translate(c.x, c.y + Math.sin(this.time * 2.4) * 2);
+    this.glow(ctx, 0, 0, 30 * beat, 'rgba(255,70,60,0.45)');
+    // Anneau qui s'élargit : « touche-moi ».
+    const ph = (this.time * 0.8) % 1;
+    ctx.strokeStyle = `rgba(255,120,100,${0.6 * (1 - ph)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14 + ph * 16, 0, TAU);
+    ctx.stroke();
+    ctx.scale(w * beat, beat);
+    ctx.fillStyle = '#7a1410';
+    ctx.beginPath();
+    ctx.arc(0, 1.8, 12, 0, TAU);
+    ctx.fill();
+    const g = ctx.createRadialGradient(-4, -5, 1, 0, 0, 12);
+    g.addColorStop(0, '#ffd0c0');
+    g.addColorStop(0.45, '#ff4a3a');
+    g.addColorStop(1, '#a81c14');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#5a0c08';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    if (spin > 0.25) {
+      ctx.fillStyle = '#ffe9a0';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i / 10) * TAU;
+        const rad = i % 2 ? 2.6 : 6;
+        ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   /** Jarre (vase de terre cuite en Égypte, panier tressé chez les Aztèques). */
   private drawJar(ctx: CanvasRenderingContext2D, j: Jar, pal: Palette): void {
     const wob = j.flash > 0 ? Math.sin(this.time * 60) * 0.1 : Math.sin(this.time * 2 + j.x) * 0.03;
@@ -3600,9 +3700,12 @@ export class WorldRenderer {
       }
       ctx.restore();
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    // Hauteur sur une rampe : le boulet se rapproche (plus gros), son ombre
+    // s'éloigne sur le plateau et s'estompe.
+    const lift = s.riding ? s.riding.ramp.height(s.riding.d, s.riding.len) : 0;
+    ctx.fillStyle = `rgba(0,0,0,${0.35 - lift * 0.12})`;
     ctx.beginPath();
-    ctx.ellipse(b.x + 4, b.y + 7, b.r, b.r * 0.8, 0, 0, TAU);
+    ctx.ellipse(b.x + 4 + lift * 15, b.y + 7 + lift * 24, b.r * (1 - lift * 0.1), b.r * 0.8 * (1 - lift * 0.1), 0, 0, TAU);
     ctx.fill();
     // Contre-jour : le boulet se détache toujours du décor.
     this.glow(ctx, b.x, b.y, b.r + 16, 'rgba(255,236,200,0.28)');
@@ -3614,6 +3717,7 @@ export class WorldRenderer {
     else if (speed > 1100) mood = 'fast';
     let scale = 1;
     if (b.frozen && s.spawnTimer > 0) scale = 1 + Math.sin(s.spawnTimer * 20) * 0.15;
+    if (s.riding) scale = 1 + lift * 0.42;
     if (fire) drawBallFire(ctx, b.x, b.y, b.r * scale, b.vx, b.vy, fire, this.time);
     if (s.heat > 0) {
       const k = Math.min(1, s.heat / 2);

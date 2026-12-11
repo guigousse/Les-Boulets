@@ -145,7 +145,7 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
   for (const h of rt.hints) if (h.room === room.index) hintPlaque(g, h.x, h.y - room.originY, h.text, h.icon, pal);
 }
 
-type Kind = 'aztec' | 'egypt' | 'medieval' | 'steam' | 'future';
+export type Kind = 'aztec' | 'egypt' | 'medieval' | 'steam' | 'future';
 
 /** Matière des zones hors-jeu, propre à chaque ère. */
 function masonry(g: G, pal: Palette, rand: () => number, kind: Kind, clipShape: (g: G) => void): void {
@@ -221,7 +221,7 @@ const WALL: Record<Kind, { body: string; edge: string; light: string; joint: num
   future: { body: '#2a3348', edge: '#05070e', light: '#c8d8f0', joint: 0 },
 };
 
-function stoneWall(g: G, ax: number, ay: number, bx: number, by: number, pal: Palette, element: boolean, kind: Kind): void {
+export function stoneWall(g: G, ax: number, ay: number, bx: number, by: number, pal: Palette, element: boolean, kind: Kind): void {
   const len = Math.hypot(bx - ax, by - ay);
   if (len < 0.5) return;
   const nx = -(by - ay) / len;
@@ -361,6 +361,28 @@ function drawHintIcon(g: G, x: number, y: number, icon: HintIcon, pal: Palette):
     return;
   }
   switch (icon) {
+    case 'ramp':
+      // Rampe : une arche qui monte puis redescend, flèche au bout.
+      g.moveTo(-7, 6);
+      g.quadraticCurveTo(-6, -8, 3, -5);
+      g.quadraticCurveTo(7, -3, 7, 4);
+      g.moveTo(4, 1);
+      g.lineTo(7, 5);
+      g.lineTo(10, 1);
+      g.stroke();
+      break;
+    case 'secret':
+      // Serrure.
+      g.arc(0, -2.5, 3.2, 0, TAU);
+      g.fill();
+      g.beginPath();
+      g.moveTo(-1.6, -1);
+      g.lineTo(-3, 7);
+      g.lineTo(3, 7);
+      g.lineTo(1.6, -1);
+      g.closePath();
+      g.fill();
+      break;
     case 'up':
     case 'climb':
       g.moveTo(-5, 3);
