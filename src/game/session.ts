@@ -133,6 +133,8 @@ export interface FxSink {
   fx(kind: FxKind, x: number, y: number, count: number): void;
   sfx(name: SfxName, intensity: number): void;
   haptic?(ms: number): void;
+  /** Vibration forte et saccadée (secousse). */
+  rumble?(): void;
 }
 
 export const noFx: FxSink = { fx() {}, sfx() {} };
@@ -1428,6 +1430,7 @@ export class GameSession {
     if (this.knightPower === 'steam') this.sink.fx('steam', b.x, b.y + 10, 12);
     this.shake = Math.min(14, this.shake + 6);
     this.sink.sfx('nudge', 1);
+    this.sink.rumble?.();
     if (this.knightPower === 'shockwave') {
       this.sink.fx('shock', b.x, b.y, 30);
       for (const e of this.runtime.entities) {

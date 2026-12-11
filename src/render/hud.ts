@@ -289,7 +289,16 @@ export function drawHud(
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  outlined(ctx, 'SECOUSSE', n.x, n.y + 1, 11, ready ? CREAM : '#8a7a5a');
+  // Texte centré dans le disque (l'alignement d'avant était resté « gauche / haut »),
+  // et rétréci s'il déborde.
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let size = 11;
+  ctx.font = `${size}px ${FONT}`;
+  const room = n.r * 2 - 12;
+  const wTxt = ctx.measureText('SECOUSSE').width;
+  if (wTxt > room) size = Math.floor((size * room) / wTxt);
+  outlined(ctx, 'SECOUSSE', n.x, n.y, size, ready ? CREAM : '#8a7a5a');
   }
 
   if (showTouchHints && !L.launch) {

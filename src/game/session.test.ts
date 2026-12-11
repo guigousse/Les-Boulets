@@ -362,3 +362,18 @@ describe('Bouclier du Soleil sous les flippers', () => {
     expect(s.run.drains).toBe(0);
   });
 });
+
+describe('secousse', () => {
+  test('une secousse fait vibrer fort (rafale) ; sans charge, rien', () => {
+    let rumbles = 0;
+    const sink = { fx() {}, sfx() {}, rumble: () => rumbles++ };
+    const s = new GameSession(level1(), sink);
+    s.cannon = null;
+    s.ball.frozen = false;
+    s.nudgeCharge = 1;
+    expect(s.tryNudge()).toBe(true);
+    expect(rumbles).toBe(1);
+    expect(s.tryNudge()).toBe(false);
+    expect(rumbles).toBe(1);
+  });
+});

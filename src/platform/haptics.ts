@@ -8,6 +8,8 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
 const native = Capacitor.isNativePlatform();
 let last = 0;
+/** Instants (ms) des impacts de la secousse. */
+const RUMBLE_STEPS = [0, 55, 110, 170, 240, 320, 410];
 
 export const haptics = {
   enabled: true,
@@ -24,6 +26,22 @@ export const haptics = {
       void Haptics.impact({ style }).catch(() => {});
     } else {
       navigator.vibrate?.(ms);
+    }
+  },
+
+  /**
+   * Secousse : vibration forte, longue et saccadée (une rafale d'impacts
+   * lourds sur ~0,4 s, de plus en plus espacés).
+   */
+  rumble(): void {
+    if (!this.enabled) return;
+    last = performance.now() + RUMBLE_STEPS[RUMBLE_STEPS.length - 1]!;
+    if (native) {
+      for (const at of RUMBLE_STEPS) {
+        window.setTimeout(() => void Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {}), at);
+      }
+    } else {
+      navigator.vibrate?.([70, 30, 70, 40, 60, 50, 90]);
     }
   },
 

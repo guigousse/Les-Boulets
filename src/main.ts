@@ -94,6 +94,7 @@ const sink: FxSink = {
   fx: (kind, x, y, n) => renderer.particles.emit(kind, x, y, n),
   sfx: (name, i) => synth.play(name, i),
   haptic: (ms) => haptics.pulse(ms),
+  rumble: () => haptics.rumble(),
 };
 
 /** Boosts montrés en jeu : le bouton du canon emporté, tant qu'il n'a pas tiré. */
