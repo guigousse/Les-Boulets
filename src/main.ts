@@ -21,6 +21,7 @@ import type { BoostOffer } from './ui/screens';
 import type { CoinReport } from './game/progress';
 import { WorldRenderer } from './render/renderer';
 import { Screens } from './ui/screens';
+import { haptics } from './platform/haptics';
 
 type Mode = 'menu' | 'playing' | 'paused' | 'over' | 'celebrate';
 
@@ -84,7 +85,7 @@ void document.fonts?.load('20px "Lilita One"').then(() => renderer.invalidate())
 const sink: FxSink = {
   fx: (kind, x, y, n) => renderer.particles.emit(kind, x, y, n),
   sfx: (name, i) => synth.play(name, i),
-  haptic: (ms) => navigator.vibrate?.(ms),
+  haptic: (ms) => haptics.pulse(ms),
 };
 
 /** Boosts montrés en jeu : le bouton du canon emporté, tant qu'il n'a pas tiré. */
@@ -207,6 +208,7 @@ function gameOver(): void {
   if (!session) return;
   mode = 'over';
   input.clear();
+  haptics.notify('error');
   bankPartial();
   const cp = session.checkpoint.section;
   const label = cp === 0 ? 'début du niveau' : `checkpoint ${cp}`;
@@ -253,6 +255,7 @@ function celebrate(): void {
   const flags = progress.submit(result);
   const coins = bankFinal();
   synth.fanfare();
+  haptics.notify('success');
   const lvl = current;
   screens.celebration({
     levelName: lvl.level.name,
@@ -281,11 +284,16 @@ function celebrate(): void {
 }
 
 let last = performance.now();
+/** Flippers tenus à l'image précédente : un petit « clac » haptique à chaque frappe. */
+let held = { left: false, right: false };
 function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (session) {
     if (mode === 'playing') {
+      const st = input.state;
+      if ((st.left && !held.left) || (st.right && !held.right)) haptics.pulse(6);
+      held = { left: st.left, right: st.right };
       session.update(dt, input.state);
       hintTimer = Math.max(0, hintTimer - dt);
       if (session.status === 'dead') gameOver();

@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@capacitor/core": "^7.6.11",
+    "@capacitor/haptics": "^7.0.5",
     "@fontsource/lilita-one": "^5.3.1"
   }
 }

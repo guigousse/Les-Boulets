@@ -246,6 +246,8 @@ describe('mécaniques médiévales', () => {
     throwBall(s, d.x, d.y + 90, 0, -700);
     steps(s, 0.3);
     expect(d.hp).toBe(hp);
+    // On rattrape le boulet avant qu'il ne file entre les flippers.
+    s.ball.frozen = true;
     steps(s, 0.5);
     s.heat = HEAT_TIME;
     throwBall(s, d.x, d.y + 90, 0, -700);

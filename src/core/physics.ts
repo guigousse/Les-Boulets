@@ -11,7 +11,7 @@ import { approach, clamp, closestOnSegment, lerp } from './vec';
 
 export const GRAVITY = 1250;
 export const MAX_SPEED = 2500;
-export const BALL_RADIUS = 11;
+export const BALL_RADIUS = 13;
 
 export interface Ball {
   x: number;
