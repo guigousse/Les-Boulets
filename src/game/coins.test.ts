@@ -39,7 +39,11 @@ function bot(s: GameSession, seconds: number, rand: () => number): void {
     if (hold.l > 0) left = --hold.l < 14;
     if (hold.r > 0) right = --hold.r < 14;
     const launch = s.awaitingLaunch && s.cannon!.t > 0.5 && i % 2 === 0;
-    const eject = !!s.spinning && s.spinning.t > 0.6 && Math.sin(s.spinning.aim) < -0.6 && i % 2 === 0 && rand() < 0.3;
+    // Tourbillon : comme un joueur, le bot relâche le boulet dans l'axe de
+    // sortie prévu par le niveau (parfois ailleurs vers le haut).
+    const sp = s.spinning;
+    const off = sp ? Math.abs(Math.atan2(Math.sin(sp.aim - sp.v.out), Math.cos(sp.aim - sp.v.out))) : 9;
+    const eject = !!sp && sp.t > 0.6 && i % 2 === 0 && (off < 0.15 || (Math.sin(sp.aim) < -0.6 && rand() < 0.1));
     s.update(STEP, { left, right, nudge: launch || eject || (!s.awaitingLaunch && !s.spinning && rand() < 0.002) });
   }
 }
