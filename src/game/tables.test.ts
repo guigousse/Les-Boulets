@@ -84,7 +84,8 @@ describe('tables : placement', () => {
       playable
         .filter((l) => l.id.startsWith(era))
         .flatMap((l) => l.load!().sections.flatMap((s) => s.rooms).flatMap((r) => r.elements))
-        .flatMap((e) => (e.type === 'guard' ? [e.hp ?? 6] : []));
+        // Les sbires d'un boss (qui se relèvent) ne comptent pas : ce sont des verrous, pas des ennemis.
+        .flatMap((e) => (e.type === 'guard' && !e.respawn ? [e.hp ?? 6] : []));
     expect(hp('aztec')).toEqual([]);
     const egypt = hp('egypt');
     const steam = hp('steam');

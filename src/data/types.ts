@@ -49,7 +49,8 @@ export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 
 export type ElementDef =
   | { type: 'bumper'; x: number; y: number; r?: number }
   | { type: 'wall'; points: number[]; thickness?: number }
-  | { type: 'target'; id: string; x: number; y: number; variant: TargetVariant }
+  /** Cible ; avec `dx`, elle va et vient de ±dx en `period` secondes. */
+  | { type: 'target'; id: string; x: number; y: number; variant: TargetVariant; dx?: number; period?: number }
   /** Totem-Compteur : fragile, prolonge le timer de combo. */
   | { type: 'totem'; x: number; y: number }
   /** Porteur de Bouclier : invulnérable tant que son déclencheur n'est pas activé. */
@@ -153,7 +154,8 @@ export type ElementDef =
    * coup retire le multiplicateur de combo (×2 en feu). Renversé, il compte
    * comme une cible `id`.
    */
-  | { type: 'guard'; id: string; x: number; y: number; dx: number; period?: number; hp?: number }
+  | { type: 'guard'; id: string; x: number; y: number; dx: number; period?: number; hp?: number; respawn?: number }
+  // (`respawn` : renversé, il se relève au bout de ce nombre de secondes.)
   /** Chevalier à l'épée : patrouille (±dx) ; à portée, il frappe le boulet qui part n'importe où. */
   | { type: 'swordsman'; id: string; x: number; y: number; dx: number; hp?: number }
   /** Arbalétrier : posté, il tire un carreau sur le boulet toutes les `period` secondes. */
@@ -253,6 +255,12 @@ export interface BossDef {
   hp: number;
   /** Énigme qui ouvre la garde du boss quand elle est résolue. */
   vulnerableWhen: string;
+  /**
+   * Énigme de garde de chaque phase (la 1ʳᵉ est `vulnerableWhen`) : le boss
+   * change de défense à chaque phase. `phaseHints` : le mot d'ordre affiché.
+   */
+  phases?: string[];
+  phaseHints?: string[];
   /** Chevalier boulet libéré à sa défaite. */
   rewardKnight: string;
   bouletId: string;

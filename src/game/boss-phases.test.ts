@@ -23,7 +23,7 @@ function arena(): { s: GameSession; boss: BossEntity; hooks: never } {
 const from = (ny: number): Contact => ({ collider: null as never, impact: 500, nx: 0, ny });
 
 function open(s: GameSession, boss: BossEntity): void {
-  s.runtime.puzzles.get(boss.def.vulnerableWhen)!.forceSolve();
+  s.runtime.puzzles.get(boss.guard)!.forceSolve();
 }
 
 function run(s: GameSession, seconds: number): void {
@@ -45,7 +45,7 @@ describe('boss en trois phases', () => {
     }
     expect(boss.phase).toBe(2);
     expect(boss.enraged).toBeGreaterThan(0);
-    expect(s.runtime.isSolved(boss.def.vulnerableWhen)).toBe(false);
+    expect(s.runtime.isSolved(boss.guard)).toBe(false);
     expect(s.banners.some((b) => b.title === 'PHASE 2')).toBe(true);
     // En colère, il encaisse sans broncher.
     open(s, boss);

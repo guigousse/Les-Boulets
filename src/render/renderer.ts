@@ -2124,7 +2124,7 @@ export class WorldRenderer {
   }
 
   private drawBoss(ctx: CanvasRenderingContext2D, b: BossEntity, s: GameSession): void {
-    const open = s.runtime.isSolved(b.def.vulnerableWhen);
+    const open = s.runtime.isSolved(b.guard);
     const dx = s.ball.x - b.x;
     const dy = s.ball.y - b.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -2171,7 +2171,7 @@ export class WorldRenderer {
     // Crans des phases.
     ctx.fillStyle = '#fff3c0';
     for (const k of BOSS_PHASES) ctx.fillRect(b.x - w / 2 + 2 + (w - 4) * k - 1, b.y - 83, 2, 12);
-    const p = s.runtime.puzzles.get(b.def.vulnerableWhen);
+    const p = s.runtime.puzzles.get(b.guard);
     if (open && p) {
       const total = p.def.kind !== 'all' ? (p.def.rearmAfter ?? 1) : 1;
       ctx.fillStyle = '#ffd45c';

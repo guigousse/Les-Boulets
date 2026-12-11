@@ -126,6 +126,8 @@ export interface Hooks {
   bossPhase(b: BossEntity): void;
 }
 
+const TAU = Math.PI * 2;
+
 /** Rayon du disque d'un miroir d'obsidienne. */
 export const MIRROR_RADIUS = 20;
 
@@ -215,9 +217,22 @@ export class Target extends Entity {
     if (!hidden) this.shown = 0;
     for (const c of this.colliders) c.active = !hidden && this.alive;
   }
+  private x0 = 0;
+  private dx = 0;
+  private period = 4;
+  /** Cible mobile : va et vient de ±dx. */
+  patrol(dx: number, period: number): void {
+    this.x0 = this.x;
+    this.dx = dx;
+    this.period = period;
+  }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
     this.shown += dt;
+    if (this.dx) {
+      this.x = this.x0 + Math.sin((this.t / this.period) * TAU) * this.dx;
+      for (const c of this.colliders) if (c.kind === 'circle') c.x = this.x;
+    }
   }
   override onHit(_c: Contact, h: Hooks): void {
     this.flash = 0.25;
@@ -855,8 +870,12 @@ export class BossEntity extends Entity {
   get tempo(): number {
     return BOSS_TEMPO[this.phase - 1] ?? 1;
   }
+  /** Énigme qui ouvre sa garde pendant la phase en cours. */
+  get guard(): string {
+    return this.def.phases?.[this.phase - 1] ?? this.def.vulnerableWhen;
+  }
   vulnerable(h: Hooks): boolean {
-    return h.isSolved(this.def.vulnerableWhen);
+    return h.isSolved(this.guard);
   }
   /** Phase correspondant aux PV restants. */
   protected phaseFor(hp: number): number {
@@ -971,6 +990,10 @@ export const BURN_TIME = 3;
 export abstract class Enemy extends Entity {
   hp: number;
   readonly maxHp: number;
+  /** Renversé, il se relève au bout de `respawn` secondes (0 : jamais). */
+  respawn = 0;
+  /** Secondes passées à terre. */
+  down = 0;
   hurt = 0;
   /** Secondes de brûlure restantes. */
   burn = 0;
@@ -983,6 +1006,14 @@ export abstract class Enemy extends Entity {
   }
   /** Points rapportés au renversement. */
   protected abstract readonly bounty: number;
+  /** Il se relève, tous ses PV retrouvés. */
+  revive(): void {
+    this.alive = true;
+    this.hp = this.maxHp;
+    this.down = 0;
+    this.burn = 0;
+    for (const c of this.colliders) c.active = true;
+  }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
     this.hurt = Math.max(0, this.hurt - dt);

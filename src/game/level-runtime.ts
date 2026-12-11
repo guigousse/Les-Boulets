@@ -282,7 +282,11 @@ export class LevelRuntime {
         }
         break;
       case 'target':
-        this.entities.push(new Target(i, el.x, el.y + oy, el.id, el.variant, el.variant === 'secret' ? 12 : 15));
+        {
+          const tg = new Target(i, el.x, el.y + oy, el.id, el.variant, el.variant === 'secret' ? 12 : 15);
+          if (el.dx) tg.patrol(el.dx, el.period ?? 4);
+          this.entities.push(tg);
+        }
         if (el.variant === 'secret') this.secretIds.push(el.id);
         break;
       case 'ramp': {
@@ -415,7 +419,11 @@ export class LevelRuntime {
         this.forges.push({ x0: el.x, y0: el.y + oy, x1: el.x + el.w, y1: el.y + el.h + oy, room: i });
         break;
       case 'guard':
-        this.entities.push(new Guard(i, el.x, el.y + oy, el.id, el.dx, el.period ?? 5, el.hp ?? 6));
+        {
+          const gd = new Guard(i, el.x, el.y + oy, el.id, el.dx, el.period ?? 5, el.hp ?? 6);
+          gd.respawn = el.respawn ?? 0;
+          this.entities.push(gd);
+        }
         break;
       case 'gateButton':
         this.entities.push(new GateButton(i, el.x, el.y + oy, el.id));

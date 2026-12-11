@@ -36,6 +36,8 @@ export function medieval5Boss(): LevelDef {
                   name: 'Le Dragon d’Airain',
                   hp: 70,
                   vulnerableWhen: 'p-braseros',
+                  phases: ['p-braseros', 'p-braseros', 'p-braseros'],
+                  phaseHints: ['', 'Ses ailes ont soufflé les braseros : rallume-les !', 'Braseros éteints, et il crache plus vite !'],
                   rewardKnight: 'aimant',
                   bouletId: 'kb3',
                   sweep: 100,

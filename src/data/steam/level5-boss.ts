@@ -20,7 +20,11 @@ export function steam5Boss(): LevelDef {
         name: 'La Salle des Chaudières',
         kind: 'boss',
         ambience: 'boiler',
-        puzzles: [{ id: 'p-pression', kind: 'timed', targets: ['jauge-l', 'jauge-r'], window: 8, rearmAfter: 8 }],
+        puzzles: [
+          { id: 'p-meca', kind: 'timed', targets: ['meca-l', 'meca-r'], window: 10, rearmAfter: 8 },
+          { id: 'p-pression', kind: 'timed', targets: ['jauge-l', 'jauge-r'], window: 8, rearmAfter: 8 },
+          { id: 'p-pression-3', kind: 'timed', targets: ['meca-l', 'meca-r', 'jauge-l', 'jauge-r'], window: 12, rearmAfter: 8 },
+        ],
         rooms: [
           {
             id: 'B',
@@ -35,7 +39,9 @@ export function steam5Boss(): LevelDef {
                   id: 'colossus',
                   name: 'Le Colosse à Vapeur',
                   hp: 7,
-                  vulnerableWhen: 'p-pression',
+                  vulnerableWhen: 'p-meca',
+                  phases: ['p-meca', 'p-pression', 'p-pression-3'],
+                  phaseHints: ['', 'Fais monter la pression des deux jauges', 'Mécaniciens et jauges, tout ensemble !'],
                   rewardKnight: 'vapeur',
                   bouletId: 'kb4',
                   sweep: 90,
@@ -47,9 +53,10 @@ export function steam5Boss(): LevelDef {
               { type: 'steamVent', x: 40, y: 330, w: 60, h: 120, period: 3, on: 1 },
               { type: 'steamVent', x: 300, y: 330, w: 60, h: 120, period: 3, on: 1, phase: 1.5 },
               { type: 'vortex', x: 200, y: 430, out: -90, power: 1300 },
-              { type: 'totem', x: 130, y: 380 },
-              { type: 'totem', x: 270, y: 380 },
-              { type: 'hint', x: 200, y: 485, text: 'Fais monter la pression', icon: 'steam' },
+              // Ses mécaniciens : renversés, ils se relèvent au bout de 9 s.
+              { type: 'guard', id: 'meca-l', x: 140, y: 370, dx: 30, period: 3, hp: 3, respawn: 9 },
+              { type: 'guard', id: 'meca-r', x: 260, y: 370, dx: 30, period: 3, hp: 3, respawn: 9 },
+              { type: 'hint', x: 200, y: 485, text: 'Renverse ses deux mécaniciens', icon: 'guard' },
             ],
           },
         ],

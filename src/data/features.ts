@@ -291,9 +291,9 @@ export const FEATURES: Record<string, Feature[]> = {
   'future-4': [foe('3A', 'foe-drone-4', 150, 250, 80, 18), red('4', 177, 250, 'future'), { room: '2', elements: [outside(200, 250, 'left', { id: 'f4-r', style: 'rail', top: 60, backY: 300, backX: 80 })] }],
 };
 
-/** Objets au plus par salle (hors murs, plaques, portail, cages, portes et pièces). */
+/** Objets au plus par salle (hors murs, plaques, portail, cages, portes, boss et pièces). */
 export const MAX_ITEMS = 8;
-const FIXTURES = new Set(['wall', 'hint', 'portal', 'cage', 'door', 'coins']);
+const FIXTURES = new Set(['wall', 'hint', 'portal', 'cage', 'door', 'coins', 'boss', 'sandGate']);
 /** Ce qu'on retire d'abord d'une salle trop chargée (rien dont une énigme dépend). */
 const TRINKETS = ['totem', 'jar', 'jammer'];
 

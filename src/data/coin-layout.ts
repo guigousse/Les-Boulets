@@ -177,8 +177,8 @@ export const COIN_LAYOUT: Record<string, Record<string, ElementDef[]>> = {
       { type: 'coins', path: [45, 131, 65, 111, 88, 95, 97, 106, 110, 82], n: 5 },
       { type: 'coins', path: [291, 417, 258, 424, 224, 435, 190, 449, 156, 466], n: 5 },
       { type: 'coins', path: [112, 398, 134, 370, 156, 344, 177, 322, 199, 302], n: 5 },
-      { type: 'coins', path: [320, 183, 326, 213, 333, 244, 339, 278, 346, 312], n: 5 },
-      { type: 'jar', x: 250, y: 330, coins: 8 },
+      { type: 'coins', path: [288, 398, 272, 378, 258, 358, 246, 338, 236, 318], n: 5 },
+      { type: 'jar', x: 120, y: 420, coins: 8 },
     ],
   },
   'medieval-1': {

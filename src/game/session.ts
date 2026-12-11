@@ -486,16 +486,46 @@ export class GameSession {
    * réarmement d'un boss).
    */
   private syncSequences(quiet = false): void {
-    for (const p of this.runtime.puzzles.values()) {
-      if (p.def.kind !== 'sequence') continue;
-      for (const e of this.runtime.entities) {
-        if (!(e instanceof Target) || !p.owns(e.id)) continue;
-        const show = p.next === e.id;
-        if (show && e.hidden && !quiet) {
-          this.sink.fx('neon', e.x, e.y, 14);
-          if (!quiet && e.room === this.currentRoom) this.sink.sfx('spawn', 0.6);
-        }
-        e.setHidden(!show);
+    // Boss à phases : seules les cibles de la garde en cours sont en jeu.
+    const phased = new Set<string>();
+    const current = new Set<string>();
+    for (const e of this.runtime.entities) {
+      if (!(e instanceof BossEntity) || !e.def.phases) continue;
+      for (const id of [e.def.vulnerableWhen, ...e.def.phases]) phased.add(id);
+      if (e.alive) current.add(e.guard);
+    }
+    const puzzles = [...this.runtime.puzzles.values()];
+    for (const e of this.runtime.entities) {
+      if (!(e instanceof Target)) continue;
+      const owners = puzzles.filter((p) => p.owns(e.id));
+      if (!owners.length) continue;
+      let show: boolean | null = null;
+      if (owners.some((p) => phased.has(p.def.id))) {
+        const p = owners.find((q) => current.has(q.def.id));
+        show = !p ? false : p.def.kind === 'sequence' ? p.next === e.id : true;
+      } else if (owners.some((p) => p.def.kind === 'sequence')) {
+        show = owners.some((p) => p.def.kind === 'sequence' && p.next === e.id);
+      }
+      if (show === null) continue;
+      if (show && e.hidden && !quiet) {
+        this.sink.fx('neon', e.x, e.y, 14);
+        if (e.room === this.currentRoom) this.sink.sfx('spawn', 0.6);
+      }
+      e.setHidden(!show);
+    }
+  }
+
+  /** Ennemis qui se relèvent (mécaniciens du Colosse…). */
+  private updateRespawns(dt: number): void {
+    for (const e of this.runtime.entities) {
+      if (!(e instanceof Enemy) || e.alive || e.respawn <= 0) continue;
+      e.down += dt;
+      if (e.down < e.respawn) continue;
+      e.revive();
+      this.sink.fx('steam', e.x, e.y, 16);
+      if (e.room === this.currentRoom) {
+        this.popup('IL SE RELÈVE !', e.x, e.y - 40, '#ffb070');
+        this.sink.sfx('spawn', 0.7);
       }
     }
   }
@@ -619,9 +649,12 @@ export class GameSession {
 
   /** Changement de phase : le boss rugit, referme sa garde et accélère. */
   private onBossPhase(b: BossEntity): void {
-    const g = this.runtime.puzzles.get(b.def.vulnerableWhen);
-    if (g?.solved) g.reset();
-    this.banner(`PHASE ${b.phase}`, b.phase === 2 ? 'Son point faible brille : vise dessous !' : 'Dernière phase : il est furieux !', 'warning');
+    // La garde se referme ; celle de la nouvelle phase part de zéro.
+    const before = b.def.phases?.[b.phase - 2] ?? b.def.vulnerableWhen;
+    this.runtime.puzzles.get(before)?.reset();
+    this.runtime.puzzles.get(b.guard)?.reset();
+    const hint = b.def.phaseHints?.[b.phase - 1];
+    this.banner(`PHASE ${b.phase}`, hint ?? (b.phase === 2 ? 'Son point faible brille : vise dessous !' : 'Dernière phase : il est furieux !'), 'warning');
     this.sink.sfx('boss', 0.7);
     this.shake = 14;
     this.hitstop = Math.max(this.hitstop, 0.2);
@@ -769,6 +802,7 @@ export class GameSession {
       }
     }
     for (const e of rt.entities) if (e instanceof Target || e instanceof SunGlyph) e.lit = this.targetLit(e.id);
+    this.updateRespawns(dt);
     this.syncSequences();
     this.updateAllies(dt);
     this.introBoss();
