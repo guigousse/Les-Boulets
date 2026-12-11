@@ -316,7 +316,8 @@ describe('simulation de partie', () => {
 describe('Bouclier du Soleil sous les flippers', () => {
   // Rebondie sous la palette d'un flipper, la bille restait coincée entre le
   // bouclier et le dessous du flipper, puis tombait dès qu'il s'éteignait.
-  test.each([[140, 300], [260, -300], [120, 0], [280, 0], [150, -200], [250, 200]])('bille en x=%s (vx %s) : ressort par le centre', (x, vx) => {
+  // (x = 132 / 268 : au plus près du pivot sans chevaucher l'entonnoir.)
+  test.each([[140, 300], [260, -300], [132, 0], [268, 0], [150, -200], [250, 200]])('bille en x=%s (vx %s) : ressort par le centre', (x, vx) => {
     const s = new GameSession(level1());
     const r = s.runtime.rooms[0]!;
     s.shieldTime = 0.4;
