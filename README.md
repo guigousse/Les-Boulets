@@ -77,6 +77,7 @@ src/
 ├── render/          Canvas 2D
 │   ├── camera.ts      caméra par sous-zone, glissement vertical, tremblement
 │   ├── renderer.ts    décor procédural mis en cache par salle, entités, flippers, traînée
+│   ├── launchers.ts   lanceurs par ère (lance-pierre, lotus, arbalète, canon à vapeur, laser)
 │   ├── boulet.ts      le boulet expressif (fourrure, yeux, humeur, casque, matières exclusives) et ses icônes
 │   ├── backdrops.ts   tableaux de fond, un par ambiance (jungle et temples, cénote, volcan, désert, tombeau, Nil, remparts, forge, lice, cachot, antre, gare, tuyauteries, usine, dirigeable, chaufferie, orbite, serre, quantique, ville néon, cœur)
 │   ├── modern.ts      Cité Vapeur et Néo-Orbite : machines, boss, habillages et décor des deux dernières ères

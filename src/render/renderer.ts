@@ -74,6 +74,7 @@ import { FONT, PALETTES } from './ambience';
 import type { Palette } from './ambience';
 import { characterFor } from '../data/boulets';
 import { drawBoulet, finishTrail } from './boulet';
+import { drawLauncher } from './launchers';
 import { drawBallFire, drawHeart } from './fire';
 import { fireLevel, SKIN_TRAIL_MULT } from '../game/scoring';
 import type { Mood } from './boulet';
@@ -781,16 +782,11 @@ export class WorldRenderer {
   }
 
   /**
-   * Canon de relance : fût de bronze cerclé d'or sur un affût de jade. Il glisse
-   * depuis le bas à gauche, attend le tir, recule, puis repart.
-   */
-  /**
-   * Canon (relance et boost) : un fût qui pivote sur un socle en bas au
-   * centre de la salle ; la trajectoire prévue s'affiche pendant la visée.
+   * Lanceur (relance et boost) : il surgit du bas au centre de la salle, pivote
+   * pour viser (trajectoire prévue affichée), tire, recule puis repart.
    */
   private drawCannon(ctx: CanvasRenderingContext2D, s: GameSession): void {
     const c = s.cannon!;
-    const S = 1.3;
     const ang = c.aim;
     const ux = Math.cos(ang);
     const uy = Math.sin(ang);
@@ -813,89 +809,18 @@ export class WorldRenderer {
     const my = py + uy * CANNON_LEN;
     ctx.save();
     if (waiting) this.glow(ctx, mx, my, 40 + Math.sin(this.time * 6) * 6, 'rgba(255,210,90,0.35)');
-    // Socle fixe.
-    const by = c.y + drop;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(c.x + 4, by + 26, 46, 9, 0, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = '#1f7a5c';
-    ctx.strokeStyle = '#0c2e22';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(c.x - 44, by + 26);
-    ctx.lineTo(c.x + 44, by + 26);
-    ctx.lineTo(c.x + 28, by - 2);
-    ctx.lineTo(c.x - 28, by - 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#f4c34a';
-    for (let k = 0; k < 5; k++) ctx.fillRect(c.x - 31 + k * 14, by + 12, 6, 6);
-    // Fût, de la culasse (derrière le pivot) à la bouche.
-    ctx.save();
-    ctx.translate(mx, my);
-    ctx.rotate(ang);
-    ctx.scale(S, S);
-    const g = ctx.createLinearGradient(0, -14, 0, 14);
-    g.addColorStop(0, '#d9a25a');
-    g.addColorStop(0.45, '#8a5a24');
-    g.addColorStop(1, '#3a220c');
-    ctx.fillStyle = g;
-    ctx.strokeStyle = '#1a0d05';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(-46, -13);
-    ctx.lineTo(-4, -10);
-    ctx.lineTo(-4, 10);
-    ctx.lineTo(-46, 13);
-    ctx.arc(-46, 0, 13, Math.PI / 2, -Math.PI / 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#f4c34a';
-    for (const bx of [-40, -20]) ctx.fillRect(bx, -13, 5, 26);
-    ctx.beginPath();
-    ctx.roundRect(-6, -14, 9, 28, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#120a04';
-    ctx.beginPath();
-    ctx.ellipse(3, 0, 3, 9, 0, 0, TAU);
-    ctx.fill();
     ctx.restore();
-    // Tourillon (roue dorée) au pivot.
-    ctx.fillStyle = '#6a3e1a';
-    ctx.strokeStyle = '#1a0d05';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(px, py, 13, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#f4c34a';
-    ctx.lineWidth = 2;
-    for (let k = 0; k < 3; k++) {
-      const a = (k * Math.PI) / 3 + ang;
-      ctx.beginPath();
-      ctx.moveTo(px + Math.cos(a) * 10, py + Math.sin(a) * 10);
-      ctx.lineTo(px - Math.cos(a) * 10, py - Math.sin(a) * 10);
-      ctx.stroke();
-    }
-    // Fumée au tir.
-    if (c.fired >= 0) {
-      const tf = c.t - c.fired;
-      if (tf < 0.7) {
-        ctx.globalAlpha = 0.6 * (1 - tf / 0.7);
-        ctx.fillStyle = '#e8dcc8';
-        for (let k = 0; k < 4; k++) {
-          const d = 14 + tf * (60 + k * 25);
-          ctx.beginPath();
-          ctx.arc(c.x + ux * (CANNON_LEN + d) + Math.sin(k * 2.1) * 8, c.y + uy * (CANNON_LEN + d) + Math.cos(k * 1.7) * 8, 7 + tf * 22, 0, TAU);
-          ctx.fill();
-        }
-      }
-    }
-    ctx.restore();
+    // Lanceur propre à l'ère (lance-pierre, lotus, arbalète, canon à vapeur, laser).
+    drawLauncher(ctx, this.kind, {
+      px,
+      py,
+      bx: c.x,
+      by: c.y + drop,
+      ang,
+      t: this.time,
+      since: c.fired >= 0 ? c.t - c.fired : -1,
+      waiting,
+    });
   }
 
   /** Trajectoire prévue du canon : pointillés jusqu'au premier obstacle, cible à l'impact. */
