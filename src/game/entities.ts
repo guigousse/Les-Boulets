@@ -122,6 +122,8 @@ export interface Hooks {
   secretFound(t: Target): void;
   /** La pièce rouge est touchée : pluie de pièces éphémères. */
   redCoin(r: RedCoin): void;
+  /** Le boss passe à la phase suivante (colère). */
+  bossPhase(b: BossEntity): void;
 }
 
 /** Rayon du disque d'un miroir d'obsidienne. */
@@ -815,6 +817,17 @@ export class Portal extends Entity {
   }
 }
 
+/** Phases d'un boss : seuils de PV (fraction) sous lesquels il passe en phase 2, puis 3. */
+export const BOSS_PHASES = [2 / 3, 1 / 3];
+/** Cadence des attaques selon la phase. */
+export const BOSS_TEMPO = [1, 1.3, 1.65];
+/** Onde de choc (dès la phase 2) : préparation annoncée, portée, recharge (s). */
+export const SLAM_WINDUP = 1.1;
+export const SLAM_RANGE = 190;
+export const SLAM_CYCLE = 7;
+/** Invulnérabilité pendant la colère d'un changement de phase (s). */
+export const ENRAGE_TIME = 1.4;
+
 export class BossEntity extends Entity {
   readonly kind = 'boss';
   hp: number;
@@ -822,25 +835,98 @@ export class BossEntity extends Entity {
   private readonly x0: number;
   defeated = false;
   hurt = 0;
+  /** Phase en cours (1 à 3). */
+  phase = 1;
+  /** Colère d'un changement de phase : invulnérable, il rugit. */
+  enraged = 0;
+  /** Onde de choc : >0 pendant la préparation (0 → SLAM_WINDUP), puis l'onde s'étend. */
+  slamT = 0;
+  /** Rayon de l'onde lancée (0 : aucune). */
+  wave = 0;
+  private slamClock = 0;
+  private sway = 0;
   constructor(room: number, x: number, y: number, public def: BossDef) {
     super(room, x, y);
     this.x0 = x;
     this.hp = def.hp;
     this.body = this.own(circle(x, y, 44, { restitution: 0.5, kick: 520 }));
   }
+  /** Cadence des attaques (accélère à chaque phase). */
+  get tempo(): number {
+    return BOSS_TEMPO[this.phase - 1] ?? 1;
+  }
   vulnerable(h: Hooks): boolean {
     return h.isSolved(this.def.vulnerableWhen);
+  }
+  /** Phase correspondant aux PV restants. */
+  protected phaseFor(hp: number): number {
+    const k = hp / this.def.hp;
+    return 1 + BOSS_PHASES.filter((t) => k <= t).length;
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
     this.hurt = Math.max(0, this.hurt - dt);
-    const rage = 1 + (1 - this.hp / this.def.hp) * 1.2;
-    const nx = this.x0 + Math.sin(this.t * 0.9 * rage) * this.def.sweep;
+    this.enraged = Math.max(0, this.enraged - dt);
+    const next = this.phaseFor(this.hp);
+    if (next > this.phase && this.hp > 0) {
+      this.phase = next;
+      this.enraged = ENRAGE_TIME;
+      this.slamClock = 0;
+      this.slamT = 0;
+      this.wave = 1;
+      h.bossPhase(this);
+    }
+    this.sway += dt * 0.9 * this.tempo;
+    const nx = this.x0 + Math.sin(this.sway) * this.def.sweep;
     this.body.vx = (nx - this.x) / Math.max(dt, 1e-6);
     this.x = this.body.x = nx;
+    // Onde de choc : annoncée (l'anneau rougit), puis elle repousse le boulet.
+    if (this.wave > 0) {
+      this.wave += dt * 520;
+      const b = h.ballPos();
+      const dx = b.x - this.x;
+      const dy = b.y - this.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (Math.abs(d - this.wave) < 18 && d < SLAM_RANGE + 20) {
+        h.pushBall((dx / d) * 760, (dy / d) * 760);
+        h.popup('BOUM !', b.x, b.y - 30, '#ff8a6a');
+        this.wave = SLAM_RANGE + 40;
+      }
+      if (this.wave > SLAM_RANGE + 30) this.wave = 0;
+    }
+    if (this.phase < 2) return;
+    if (this.slamT > 0) {
+      this.slamT += dt;
+      if (this.slamT >= SLAM_WINDUP) {
+        this.slamT = 0;
+        this.wave = 1;
+        h.sfx('break', 1);
+        h.shake(6);
+        h.fx('stone', this.x, this.y + 40, 16);
+      }
+      return;
+    }
+    this.slamClock += dt * this.tempo;
+    if (this.slamClock >= SLAM_CYCLE) {
+      this.slamClock = 0;
+      this.slamT = 0.0001;
+      h.sfx('tick', 1);
+    }
   }
-  override onHit(_c: Contact, h: Hooks): void {
+  /** Point faible (dès la phase 2) : le ventre, touché par en dessous. */
+  weakSpot(c: Contact): boolean {
+    return this.phase >= 2 && c.ny > 0.6;
+  }
+  /** Coup qui rebondit sur un boss en colère (changement de phase). */
+  protected shrug(h: Hooks): boolean {
+    if (this.enraged <= 0) return false;
+    h.sfx('clank');
+    h.fx('spark', this.x, this.y + 30, 6);
+    return true;
+  }
+  override onHit(c: Contact, h: Hooks): void {
     this.flash = 0.2;
+    if (this.shrug(h)) return;
     if (!this.vulnerable(h)) {
       h.sfx('clank');
       h.fx('spark', this.x, this.y + 30, 6);
@@ -849,7 +935,12 @@ export class BossEntity extends Entity {
     }
     this.cooldown = 0.35;
     this.hurt = 0.4;
-    this.hp = Math.max(0, this.hp - (h.damage() > 1 ? 2 : 1));
+    let d = h.damage() > 1 ? 2 : 1;
+    if (this.weakSpot(c)) {
+      d *= 2;
+      h.popup('CRITIQUE !', this.x, this.y + 70, '#ffd45c');
+    }
+    this.hp = Math.max(0, this.hp - d);
     h.sfx('bossHit');
     h.fx('stone', this.x, this.y, 20);
     h.shake(8);
@@ -1276,7 +1367,7 @@ export class DragonBoss extends BossEntity {
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
-    this.cycle += dt;
+    this.cycle += dt * this.tempo;
     if (this.cycle >= BREATH_CYCLE) {
       this.cycle = 0;
       this.breathT = 0.0001;
@@ -1294,8 +1385,9 @@ export class DragonBoss extends BossEntity {
     const d = Math.hypot(dx, dy);
     if (d < BREATH_LEN && dy > 0 && Math.abs(Math.atan2(dx, dy)) < BREATH_HALF_ANGLE) h.heatBall();
   }
-  override onHit(_c: Contact, h: Hooks): void {
+  override onHit(c: Contact, h: Hooks): void {
     this.flash = 0.2;
+    if (this.shrug(h)) return;
     if (!this.vulnerable(h)) {
       h.sfx('clank');
       h.fx('spark', this.x, this.y + 30, 6);
@@ -1306,7 +1398,11 @@ export class DragonBoss extends BossEntity {
     }
     this.cooldown = 0.3;
     this.hurt = 0.4;
-    const d = h.enemyDamage();
+    let d = h.enemyDamage();
+    if (this.weakSpot(c)) {
+      d *= 2;
+      h.popup('CRITIQUE !', this.x, this.y + 70, '#ffd45c');
+    }
     this.hp = Math.max(0, this.hp - d);
     h.popup(`-${d}`, this.x + (Math.random() - 0.5) * 30, this.y - 50, d >= 5 ? '#ff5a5a' : '#fff2b0');
     h.sfx('bossHit');
@@ -1698,7 +1794,7 @@ export class ColossusBoss extends BossEntity {
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
-    this.cycle += dt;
+    this.cycle += dt * this.tempo;
     if (this.cycle >= BLAST_CYCLE) {
       this.cycle = 0;
       this.blastT = 0.0001;
@@ -1735,7 +1831,7 @@ export class WardenBoss extends BossEntity {
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
     this.zapped = Math.max(0, this.zapped - dt);
-    this.clock += dt;
+    this.clock += dt * this.tempo;
     // Un demi-tour de balayage, puis une pause.
     const sweep = Math.PI / LASER_SPEED;
     const c = this.clock % (sweep + LASER_REST);

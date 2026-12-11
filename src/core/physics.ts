@@ -151,6 +151,14 @@ export function flipperTip(f: Flipper): { x: number; y: number } {
 
 export class PhysicsWorld {
   readonly ball: Ball = { x: 0, y: 0, vx: 0, vy: 0, r: BALL_RADIUS, spin: 0, frozen: true };
+  /**
+   * Boulets alliés (multiball) : ils rebondissent sur tout ce qui est solide et
+   * sur les flippers, mais ignorent les capteurs (rampes, tourbillons, tubes…).
+   */
+  extras: Ball[] = [];
+  /** Balle en cours de résolution. */
+  private cur: Ball = this.ball;
+  private extraContacts: { ball: Ball; contact: Contact }[] = [];
   colliders: Collider[] = [];
   flippers: Flipper[] = [];
   gravity = GRAVITY;
@@ -161,11 +169,13 @@ export class PhysicsWorld {
   private flipperContacts = new Set<Flipper>();
 
   /** Avance la simulation de `dt` secondes ; renvoie les contacts (un par collider). */
-  step(dt: number): { contacts: Contact[]; flippers: Flipper[] } {
+  step(dt: number): { contacts: Contact[]; flippers: Flipper[]; extra: { ball: Ball; contact: Contact }[] } {
     this.contacts.clear();
     this.flipperContacts.clear();
+    this.extraContacts = [];
     const b = this.ball;
-    const speed = Math.hypot(b.vx, b.vy);
+    let speed = Math.hypot(b.vx, b.vy);
+    for (const e of this.extras) speed = Math.max(speed, Math.hypot(e.vx, e.vy));
     let maxTip = 0;
     for (const f of this.flippers) maxTip = Math.max(maxTip, f.speed * (f.length + f.r1));
     const maxTravel = b.r * 0.33;
@@ -174,7 +184,7 @@ export class PhysicsWorld {
     for (let i = 0; i < n; i++) this.substep(h);
     this.extraAx = 0;
     this.extraAy = 0;
-    return { contacts: [...this.contacts.values()], flippers: [...this.flipperContacts] };
+    return { contacts: [...this.contacts.values()], flippers: [...this.flipperContacts], extra: this.extraContacts };
   }
 
   private substep(h: number): void {
@@ -184,10 +194,18 @@ export class PhysicsWorld {
       f.angle = approach(f.angle, target, f.speed * h);
       f.angVel = (f.angle - prev) / h;
     }
-    const b = this.ball;
+    this.moveBall(this.ball, h);
+    for (const e of this.extras) this.moveBall(e, h);
+    this.cur = this.ball;
+    if (this.extras.length) this.collideBalls();
+  }
+
+  private moveBall(b: Ball, h: number): void {
     if (b.frozen) return;
-    b.vy += (this.gravity + this.extraAy) * h;
-    b.vx += this.extraAx * h;
+    this.cur = b;
+    const main = b === this.ball;
+    b.vy += (this.gravity + (main ? this.extraAy : 0)) * h;
+    if (main) b.vx += this.extraAx * h;
     const sp = Math.hypot(b.vx, b.vy);
     if (sp > MAX_SPEED) {
       b.vx *= MAX_SPEED / sp;
@@ -199,13 +217,48 @@ export class PhysicsWorld {
 
     for (const c of this.colliders) {
       if (!c.active) continue;
+      if (b !== this.ball && c.sensor) continue;
       if (c.kind === 'segment') this.collideSegment(c);
       else this.collideCircle(c);
     }
     for (const f of this.flippers) this.collideFlipper(f);
   }
 
+  /** Chocs élastiques entre boulets (masses égales). */
+  private collideBalls(): void {
+    const all = [this.ball, ...this.extras].filter((b) => !b.frozen);
+    for (let i = 0; i < all.length; i++)
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i]!;
+        const c = all[j]!;
+        const dx = c.x - a.x;
+        const dy = c.y - a.y;
+        const min = a.r + c.r;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= min * min || d2 === 0) continue;
+        const d = Math.sqrt(d2);
+        const nx = dx / d;
+        const ny = dy / d;
+        const push = (min - d) / 2;
+        a.x -= nx * push;
+        a.y -= ny * push;
+        c.x += nx * push;
+        c.y += ny * push;
+        const vn = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+        if (vn >= 0) continue;
+        const k = vn * 0.95;
+        a.vx += nx * k;
+        a.vy += ny * k;
+        c.vx -= nx * k;
+        c.vy -= ny * k;
+      }
+  }
+
   private record(c: Collider, impact: number, nx: number, ny: number): void {
+    if (this.cur !== this.ball) {
+      this.extraContacts.push({ ball: this.cur, contact: { collider: c, impact, nx, ny } });
+      return;
+    }
     const prev = this.contacts.get(c);
     if (!prev || prev.impact < impact) this.contacts.set(c, { collider: c, impact, nx, ny });
   }
@@ -218,7 +271,7 @@ export class PhysicsWorld {
     svx: number,
     svy: number,
   ): void {
-    const b = this.ball;
+    const b = this.cur;
     const dx = b.x - cx;
     const dy = b.y - cy;
     const d2 = dx * dx + dy * dy;
@@ -263,7 +316,7 @@ export class PhysicsWorld {
   }
 
   private collideSegment(s: SegmentCollider): void {
-    const b = this.ball;
+    const b = this.cur;
     const minX = Math.min(s.ax, s.bx) - b.r - s.thickness;
     const maxX = Math.max(s.ax, s.bx) + b.r + s.thickness;
     const minY = Math.min(s.ay, s.by) - b.r - s.thickness;
@@ -274,14 +327,14 @@ export class PhysicsWorld {
   }
 
   private collideCircle(c: CircleCollider): void {
-    const b = this.ball;
+    const b = this.cur;
     const reach = b.r + c.r;
     if (Math.abs(b.x - c.x) > reach || Math.abs(b.y - c.y) > reach) return;
     this.resolve(c, c.x, c.y, c.r, c.vx, c.vy);
   }
 
   private collideFlipper(f: Flipper): void {
-    const b = this.ball;
+    const b = this.cur;
     const tip = flipperTip(f);
     const p = closestOnSegment(b.x, b.y, f.px, f.py, tip.x, tip.y);
     const radius = lerp(f.r0, f.r1, p.t);
@@ -312,7 +365,7 @@ export class PhysicsWorld {
       nvy -= nx * tn * 0.01;
       b.vx = nvx + svx;
       b.vy = nvy + svy;
-      this.flipperContacts.add(f);
+      if (b === this.ball) this.flipperContacts.add(f);
     }
   }
 }

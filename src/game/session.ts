@@ -7,8 +7,9 @@ import { DRAIN_Y, FLIPPER_Y, HOLE_X0, HOLE_X1, LANE_TOP, ROOM_H, ROOM_W, WALL_L,
 import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
-import type { BossEntity, FxKind, Hooks, RampRoute, SfxName } from './entities';
-import { BonusCoin, Cage, Coin, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
+import type { Ball, Contact } from '../core/physics';
+import type { FxKind, Hooks, RampRoute, SfxName } from './entities';
+import { BonusCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -81,6 +82,21 @@ export const PIPE_SPEED = 1300;
 export const RAMP_POINTS = 500;
 /** Délai pour enchaîner deux rampes. */
 export const RAMP_CHAIN = 6;
+/** Durée de jeu d'un boulet libéré qui rejoint la partie (s). */
+export const ALLY_TIME = 20;
+/** Boulets alliés en jeu au plus. */
+export const MAX_ALLIES = 3;
+
+/** Boulet libéré en renfort : une balle de plus, sans vie en jeu. */
+export interface Ally {
+  ball: Ball;
+  bouletId: string;
+  /** Secondes restantes. */
+  t: number;
+  /** Secondes passées hors de la salle du boulet principal. */
+  away: number;
+}
+
 /** Points d'un bouton secret. */
 export const SECRET_POINTS = 2500;
 /** Pièce rouge touchée, chaque pièce éphémère, et le grand chelem. */
@@ -202,6 +218,9 @@ export class GameSession {
   readonly secrets = new Set<string>();
   /** Pluie de pièces en cours (pièce rouge) : temps restant et butin. */
   rush: { t: number; time: number; n: number; got: number } | null = null;
+  /** Boulets libérés qui jouent avec nous quelques secondes (multiball). */
+  allies: Ally[] = [];
+  private bossIntroduced = false;
   /** Rayons de Râ du pas courant (pour le rendu). */
   beams: Beam[] = [];
   private inSand = false;
@@ -291,6 +310,7 @@ export class GameSession {
     this.currentRoom = this.runtime.sections[section]?.baseRoom ?? 0;
     this.heat = 0;
     this.rush = null;
+    this.allies = [];
     this.syncSequences(true);
   }
 
@@ -414,6 +434,7 @@ export class GameSession {
       rampShot: (r) => this.rampShot(r),
       secretFound: (t) => this.onSecret(t),
       redCoin: (r) => this.onRedCoin(r),
+      bossPhase: (b) => this.onBossPhase(b),
     };
   }
 
@@ -515,6 +536,7 @@ export class GameSession {
 
   private onFree(id: string, x: number, y: number, knight?: string, life = false): void {
     const pts = this.run.freeBoulet(id);
+    this.spawnAlly(id, x, y);
     if (pts > 0) this.popup(`+${pts}`, x, y - 34, '#ffd45c');
     if (life) {
       // Boulet déjà sauvé : sa cage renfermait une vie bonus.
@@ -535,7 +557,89 @@ export class GameSession {
     this.sink.haptic?.(40);
   }
 
-  private onBossDefeated(_b: BossEntity): void {
+  // ————————————————————————————————————— Multiball : les boulets libérés
+  /** Le boulet libéré bondit hors de sa cage et joue avec nous ALLY_TIME secondes. */
+  private spawnAlly(bouletId: string, x: number, y: number): void {
+    if (this.allies.length >= MAX_ALLIES || this.status !== 'playing') return;
+    const a = -Math.PI / 2 + (this.allies.length % 2 ? 0.5 : -0.5);
+    const ball: Ball = { x, y, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, r: BALL_RADIUS, spin: 0, frozen: false };
+    this.allies.push({ ball, bouletId, t: ALLY_TIME, away: 0 });
+    this.runtime.world.extras.push(ball);
+    this.popup('RENFORT !', x, y - 56, '#7dff8a');
+  }
+
+  /** Ce que les renforts touchent : bumpers, cibles, ennemis, cages, jarres… */
+  private allyContacts(list: { ball: Ball; contact: Contact }[]): void {
+    for (const { contact } of list) {
+      const o = contact.collider.owner;
+      const ok =
+        o instanceof Bumper ||
+        o instanceof Sling ||
+        (o instanceof Target && o.variant !== 'secret' && o.variant !== 'brazier') ||
+        o instanceof Totem ||
+        o instanceof Jar ||
+        o instanceof Cage ||
+        o instanceof CrackedWall ||
+        o instanceof GateButton ||
+        o instanceof Enemy;
+      if (!ok || !o.alive || o.cooldown > 0) continue;
+      o.cooldown = 0.08;
+      o.onHit(contact, this.hooks);
+    }
+  }
+
+  private updateAllies(dt: number): void {
+    if (!this.allies.length) return;
+    const rt = this.runtime;
+    const keep: Ally[] = [];
+    for (const al of this.allies) {
+      const b = al.ball;
+      al.t -= dt;
+      const room = rt.roomAt(b.y);
+      al.away = room.index === this.currentRoom ? 0 : al.away + dt;
+      // Il ramasse les pièces qu'il frôle.
+      for (const e of rt.entities)
+        if (e instanceof Coin && e.alive && Math.abs(e.x - b.x) < 24 && Math.abs(e.y - b.y) < 24 && Math.hypot(e.x - b.x, e.y - b.y) < b.r + e.sensor.r)
+          e.onHit({} as Contact, this.hooks);
+      const drained = room.isBase && b.y - room.originY > DRAIN_Y;
+      const lost = !Number.isFinite(b.x) || !Number.isFinite(b.y) || b.x < -20 || b.x > ROOM_W + 20 || b.y > ROOM_H + 40;
+      if (al.t > 0 && !drained && !lost && al.away < 1 && this.status === 'playing') {
+        keep.push(al);
+        continue;
+      }
+      // Il rentre au village : petit nuage, sans perte de vie.
+      if (Number.isFinite(b.x) && Number.isFinite(b.y)) this.sink.fx('free', b.x, Math.min(b.y, room.originY + DRAIN_Y), 14);
+      if (al.t <= 0) this.popup('À PLUS !', b.x, b.y - 30, '#a6ffb0');
+    }
+    if (keep.length !== this.allies.length) {
+      this.allies = keep;
+      rt.world.extras = keep.map((a) => a.ball);
+    }
+  }
+
+  /** Changement de phase : le boss rugit, referme sa garde et accélère. */
+  private onBossPhase(b: BossEntity): void {
+    const g = this.runtime.puzzles.get(b.def.vulnerableWhen);
+    if (g?.solved) g.reset();
+    this.banner(`PHASE ${b.phase}`, b.phase === 2 ? 'Son point faible brille : vise dessous !' : 'Dernière phase : il est furieux !', 'warning');
+    this.sink.sfx('boss', 0.7);
+    this.shake = 14;
+    this.hitstop = Math.max(this.hitstop, 0.2);
+    this.sink.haptic?.(60);
+  }
+
+  /** Arrivée dans l'arène : le boss se présente. */
+  private introBoss(): void {
+    if (this.bossIntroduced) return;
+    const boss = this.runtime.entities.find((e): e is BossEntity => e instanceof BossEntity && e.alive && e.room === this.currentRoom);
+    if (!boss) return;
+    this.bossIntroduced = true;
+    this.banner(boss.def.name, 'Trois phases : tiens bon !', 'warning');
+    this.sink.sfx('boss', 0.5);
+  }
+
+  private onBossDefeated(b: BossEntity): void {
+    this.banner('VICTOIRE !', `${b.def.name} est vaincu`, 'knight');
     this.runtime.puzzles.get(BOSS_DEFEATED)?.forceSolve();
     this.shake = 14;
     this.hitstop = 0.25;
@@ -627,7 +731,7 @@ export class GameSession {
     for (const e of rt.entities) if (e.alive) e.update(dt, this.hooks);
     this.traceBeams();
 
-    const { contacts, flippers } = w.step(dt);
+    const { contacts, flippers, extra } = w.step(dt);
     for (const c of contacts) {
       const owner = c.collider.owner as { onHit?: unknown; cooldown: number; alive: boolean } | null;
       if (owner && typeof owner.onHit === 'function' && owner.alive && owner.cooldown <= 0) {
@@ -637,6 +741,7 @@ export class GameSession {
         this.sink.sfx('wall', Math.min(1, c.impact / 1600));
       }
     }
+    this.allyContacts(extra);
     if (flippers.length && Math.hypot(b.vx, b.vy) > 900) this.sink.haptic?.(8);
     // Garde-fou : une pièce mobile (aiguillage, porte) ne pousse jamais le
     // boulet au travers des murs latéraux de la table.
@@ -665,6 +770,8 @@ export class GameSession {
     }
     for (const e of rt.entities) if (e instanceof Target || e instanceof SunGlyph) e.lit = this.targetLit(e.id);
     this.syncSequences();
+    this.updateAllies(dt);
+    this.introBoss();
 
     if (this.run.tick(dt)) this.sink.sfx('comboLost', 1);
 

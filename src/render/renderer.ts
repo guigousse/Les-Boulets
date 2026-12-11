@@ -7,7 +7,7 @@ import { flipperTip } from '../core/physics';
 import type { Flipper } from '../core/physics';
 import { CEILING_Y, LANE_TOP, ROOM_H, ROOM_W } from '../data/geometry';
 import type { Ambience, Theme } from '../data/types';
-import {
+import { BOSS_PHASES, SLAM_RANGE, SLAM_WINDUP,
   BossEntity,
   Bumper,
   Cage,
@@ -63,7 +63,7 @@ import {
 } from '../game/entities';
 import type { AnyEntity } from '../game/entities';
 import type { Current, LevelRuntime, Quicksand, RuntimeRoom } from '../game/level-runtime';
-import { CANNON_INTRO, CANNON_LEN, SHIELD_Y } from '../game/session';
+import { ALLY_TIME, CANNON_INTRO, CANNON_LEN, SHIELD_Y } from '../game/session';
 import { HOLE_X0, HOLE_X1, WALL_L, WALL_R } from '../data/geometry';
 import { MAGNET_RADIUS } from '../data/shop';
 import type { GameSession } from '../game/session';
@@ -221,6 +221,7 @@ export class WorldRenderer {
 
     this.drawShield(ctx, session);
     if (session.cannon) this.drawCannon(ctx, session);
+    this.drawAllies(ctx, session);
     this.drawBall(ctx, session);
     if (session.magnetTime > 0) this.drawMagnet(ctx, session);
     this.particles.draw(ctx);
@@ -741,7 +742,11 @@ export class WorldRenderer {
     if (e instanceof Jammer) return this.drawJammer(ctx, e);
     if (e instanceof Cage) return this.drawCage(ctx, e, s, pal);
     if (e instanceof CrackedWall) return this.drawCracked(ctx, e, pal);
-    if (e instanceof BossEntity) return this.drawBoss(ctx, e, s);
+    if (e instanceof BossEntity) {
+      this.drawBossFx(ctx, e, 'under');
+      this.drawBoss(ctx, e, s);
+      return this.drawBossFx(ctx, e, 'over');
+    }
   }
 
   /**
@@ -2028,6 +2033,67 @@ export class WorldRenderer {
     ctx.restore();
   }
 
+  /**
+   * Phases d'un boss : colère rouge, onde de choc annoncée (anneau qui se
+   * resserre), puis l'onde qui s'étend ; dès la phase 2, son point faible luit.
+   */
+  private drawBossFx(ctx: CanvasRenderingContext2D, b: BossEntity, layer: 'under' | 'over'): void {
+    const t = this.time;
+    if (layer === 'under') {
+      if (b.enraged > 0) this.glow(ctx, b.x, b.y, 110 + Math.sin(t * 30) * 8, `rgba(255,60,40,${0.55 * Math.min(1, b.enraged)})`);
+      if (b.slamT > 0) {
+        const k = b.slamT / SLAM_WINDUP;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255,70,50,${0.25 + k * 0.6})`;
+        ctx.lineWidth = 3 + k * 4;
+        ctx.setLineDash([12, 10]);
+        ctx.lineDashOffset = -t * 60;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, SLAM_RANGE * (1.15 - k * 0.15), 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = `rgba(255,70,50,${0.08 + k * 0.12})`;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, SLAM_RANGE, 0, TAU);
+        ctx.fill();
+      }
+      return;
+    }
+    if (b.wave > 0) {
+      const k = b.wave / (SLAM_RANGE + 30);
+      ctx.strokeStyle = `rgba(255,230,190,${0.9 * (1 - k)})`;
+      ctx.lineWidth = 10 * (1 - k) + 2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.wave, 0, TAU);
+      ctx.stroke();
+    }
+    if (b.phase >= 2 && b.alive) {
+      // Point faible : un cœur doré sous le ventre, et une flèche qui y mène.
+      const p = 0.5 + Math.sin(t * 6) * 0.5;
+      const y = b.y + 46;
+      this.glow(ctx, b.x, y, 26 + p * 8, `rgba(255,212,92,${0.55 + p * 0.3})`);
+      ctx.fillStyle = '#fff3c0';
+      ctx.strokeStyle = '#a0651a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(b.x, y - 9);
+      ctx.lineTo(b.x + 8, y);
+      ctx.lineTo(b.x, y + 9);
+      ctx.lineTo(b.x - 8, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      const ay = y + 26 + Math.sin(t * 5) * 4;
+      ctx.fillStyle = `rgba(255,212,92,${0.6 + p * 0.4})`;
+      ctx.beginPath();
+      ctx.moveTo(b.x, ay - 8);
+      ctx.lineTo(b.x + 7, ay + 2);
+      ctx.lineTo(b.x - 7, ay + 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
   private drawBoss(ctx: CanvasRenderingContext2D, b: BossEntity, s: GameSession): void {
     if (b.def.id === 'sphinx') return this.drawSphinx(ctx, b, s);
     if (b.def.id === 'dragon') return this.drawDragon(ctx, b, s);
@@ -2111,6 +2177,9 @@ export class WorldRenderer {
     ctx.fillRect(b.x - w / 2, b.y - 82, w, 10);
     ctx.fillStyle = '#e0473c';
     ctx.fillRect(b.x - w / 2 + 2, b.y - 80, (w - 4) * (b.hp / b.def.hp), 6);
+    // Crans des phases.
+    ctx.fillStyle = '#fff3c0';
+    for (const k of BOSS_PHASES) ctx.fillRect(b.x - w / 2 + 2 + (w - 4) * k - 1, b.y - 83, 2, 12);
     const p = s.runtime.puzzles.get(b.def.vulnerableWhen);
     if (open && p) {
       const total = p.def.kind !== 'all' ? (p.def.rearmAfter ?? 1) : 1;
@@ -3829,6 +3898,35 @@ export class WorldRenderer {
     ctx.arc(b.x, b.y, MAGNET_RADIUS * (1 - k) + b.r, 0, TAU);
     ctx.stroke();
     ctx.restore();
+  }
+
+  /** Boulets libérés en renfort : halo vert et anneau du temps qui leur reste. */
+  private drawAllies(ctx: CanvasRenderingContext2D, s: GameSession): void {
+    for (const al of s.allies) {
+      const b = al.ball;
+      const k = Math.max(0, al.t / ALLY_TIME);
+      // Les dernières secondes, il clignote.
+      if (al.t < 3 && Math.sin(this.time * 18) < -0.2) continue;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(b.x + 4, b.y + 7, b.r, b.r * 0.8, 0, 0, TAU);
+      ctx.fill();
+      this.glow(ctx, b.x, b.y, b.r + 16, 'rgba(125,255,138,0.35)');
+      drawBoulet(ctx, b.x, b.y, b.r, {
+        vx: b.vx,
+        vy: b.vy,
+        spin: b.spin,
+        t: this.time + b.r,
+        mood: Math.hypot(b.vx, b.vy) > 1100 ? 'fast' : 'happy',
+        character: characterFor(s.def.id, al.bouletId).look,
+      });
+      ctx.strokeStyle = 'rgba(125,255,138,0.9)';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r + 5, -Math.PI / 2, -Math.PI / 2 + TAU * k);
+      ctx.stroke();
+    }
   }
 
   private drawBall(ctx: CanvasRenderingContext2D, s: GameSession): void {
