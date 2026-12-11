@@ -82,7 +82,27 @@ export type ElementDef =
    * (par défaut celle du dernier tronçon) à `power`. Trop lent, il redescend.
    * Avec `id`, chaque passage compte comme la cible `id` (énigmes).
    */
-  | { type: 'ramp'; id?: string; x: number; y: number; angle: number; path: number[]; out?: number; power?: number; minSpeed?: number; style?: 'ramp' | 'rail' }
+  /**
+   * Rampe : bouche (x, y) orientée `angle` (degrés), tracé `path` (coordonnées
+   * locales ; il peut sortir du cadre, ou monter dans les salles du dessus).
+   * `alt` : second parcours, choisi par le levier `lever` (aiguillage).
+   * `requires` : énigme qui ouvre la bouche.
+   */
+  | {
+      type: 'ramp';
+      id?: string;
+      x: number;
+      y: number;
+      angle: number;
+      path: number[];
+      out?: number;
+      power?: number;
+      minSpeed?: number;
+      style?: 'ramp' | 'rail';
+      alt?: { path: number[]; out?: number; power?: number };
+      lever?: string;
+      requires?: string;
+    }
   /** Portail/totem de fin de niveau. */
   | { type: 'portal'; x: number; y: number; requires?: string }
   | { type: 'boss'; boss: BossDef; x: number; y: number }

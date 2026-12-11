@@ -1794,10 +1794,28 @@ export type AnyEntity =
 export const RAMP_MOUTH = 20;
 export const RAIL_MOUTH = 15;
 
+/** Un parcours de rampe : tracé (coordonnées du monde), sortie. */
+export interface RampRoute {
+  path: number[];
+  /** Direction de sortie (rad) et vitesse donnée au boulet. */
+  out: number;
+  power: number;
+  len: number;
+}
+
+export function routeOf(path: number[], out: number, power: number): RampRoute {
+  let len = 0;
+  for (let k = 2; k < path.length; k += 2) len += Math.hypot(path[k]! - path[k - 2]!, path[k + 1]! - path[k - 1]!);
+  return { path, out, power, len };
+}
+
 /**
- * Rampe surélevée ou rail métallique : une bouche au ras du plateau (capteur),
+ * Rampe surélevée (ou voie étroite) : une bouche au ras du plateau (capteur),
  * un tracé qui passe au-dessus des éléments, une sortie. Le boulet n'y monte
  * que s'il arrive assez vite dans le bon sens ; sinon il redescend.
+ *
+ * Avec un aiguillage, un levier choisit entre deux parcours. Une rampe peut
+ * être fermée tant qu'une énigme n'est pas résolue.
  */
 export class Ramp extends Entity {
   readonly kind = 'ramp';
@@ -1808,6 +1826,8 @@ export class Ramp extends Entity {
   miss = 0;
   /** Passages réussis pendant la partie. */
   shots = 0;
+  /** Aiguillage visuel : 0 = parcours principal, 1 = bis (suit le levier en douceur). */
+  blade = 0;
   constructor(
     room: number,
     x: number,
@@ -1816,34 +1836,36 @@ export class Ramp extends Entity {
     public style: 'ramp' | 'rail',
     /** Direction d'entrée (rad). */
     public entry: number,
-    /** Tracé en coordonnées du monde, de la bouche à la sortie. */
-    public path: number[],
-    /** Direction de sortie (rad). */
-    public out: number,
-    public power: number,
+    /** Parcours principal, puis parcours bis (aiguillage). */
+    public routes: RampRoute[],
     public minSpeed: number,
+    /** Levier de l'aiguillage. */
+    public lever: string | null = null,
+    /** Énigme qui ouvre la bouche. */
+    public requires: string | null = null,
   ) {
     super(room, x, y);
     this.sensor = this.own(circle(x, y, style === 'rail' ? RAIL_MOUTH : RAMP_MOUTH, { sensor: true }));
   }
-  /** Longueur du tracé. */
+  get path(): number[] {
+    return this.routes[0]!.path;
+  }
   get length(): number {
-    let len = 0;
-    for (let k = 2; k < this.path.length; k += 2) len += Math.hypot(this.path[k]! - this.path[k - 2]!, this.path[k + 1]! - this.path[k - 1]!);
-    return len;
+    return this.routes[0]!.len;
   }
   /**
-   * Hauteur au-dessus du plateau (0 à la bouche, 1 au sommet) à la distance `d`.
-   * La rampe monte, file en palier puis redescend vers sa sortie ; une rampe
-   * d'ascension (sortie vers le haut) reste haute jusqu'au bout.
+   * Hauteur au-dessus du plateau (0 à la bouche, 1 au sommet) à la distance `d`
+   * d'un parcours. La rampe monte, file en palier puis redescend vers sa
+   * sortie ; une sortie vers le haut (ascension) reste haute jusqu'au bout.
    */
-  height(d: number, len = this.length): number {
+  height(d: number, route: RampRoute = this.routes[0]!): number {
+    const len = route.len;
     const ease = (t: number): number => {
       const u = Math.max(0, Math.min(1, t));
       return u * u * (3 - 2 * u);
     };
     const up = ease(d / Math.min(140, len * 0.35));
-    if (Math.sin(this.out) < -0.3) return up;
+    if (Math.sin(route.out) < -0.3) return up;
     return Math.min(up, ease((len - d) / Math.min(110, len * 0.3)));
   }
   get exit(): { x: number; y: number } {
@@ -1854,9 +1876,12 @@ export class Ramp extends Entity {
     super.update(dt, h);
     this.rest = Math.max(0, this.rest - dt);
     this.miss = Math.max(0, this.miss - dt);
+    const want = this.lever && h.leverState(this.lever) ? 1 : 0;
+    this.blade += (want - this.blade) * Math.min(1, dt * 8);
   }
   override onHit(_c: Contact, h: Hooks): void {
     if (this.rest > 0) return;
     h.rampShot(this);
   }
 }
+

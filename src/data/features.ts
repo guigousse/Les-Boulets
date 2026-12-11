@@ -80,6 +80,113 @@ export function climb(x: number, y: number, side: 'left' | 'right', o: RampOpts 
   return { type: 'ramp', ...(o.id ? { id: o.id } : {}), x, y, angle: o.angle ?? -90, path, out: -90, power: 900, style: o.style ?? 'ramp' };
 }
 
+/** Abscisse d'un passage hors du cadre, derrière le mur `side`. */
+const OUT = { left: -34, right: 434 } as const;
+
+/**
+ * Rampe en spirale : la bouche file droit vers le haut, le tablier fait trois
+ * quarts de tour autour de (cx, cy), repasse au-dessus de sa montée et
+ * redescend en biais. `side` : côté de la montée (et de la sortie).
+ */
+export function spiral(cx: number, cy: number, r: number, y: number, side: 'left' | 'right', o: { id?: string; style?: 'ramp' | 'rail' } = {}): ElementDef {
+  const pts: number[] = [cx + r, cy];
+  for (let i = 1; i <= 24; i++) {
+    const t = -(i / 24) * 1.5 * Math.PI;
+    pts.push(Math.round(cx + r * Math.cos(t)), Math.round(cy + r * Math.sin(t)));
+  }
+  pts.push(cx + r + 20, cy + r, cx + r + 44, cy + r + 46);
+  const mx = (v: number): number => (side === 'right' ? v : 2 * cx - v);
+  const path = pts.map((v, i) => (i % 2 ? v : mx(v)));
+  const n = path.length;
+  const out = (Math.atan2(path[n - 1]! - path[n - 3]!, path[n - 2]! - path[n - 4]!) * 180) / Math.PI;
+  return { type: 'ramp', ...(o.id ? { id: o.id } : {}), x: mx(cx + r), y, angle: -90, path, out, power: 460, style: o.style ?? 'ramp' };
+}
+
+/**
+ * Rampe qui sort du cadre : elle monte, traverse le haut de la table, plonge
+ * dans le mur `to` par un tunnel et ressort plus bas en (backX, backY).
+ */
+export function outside(x: number, y: number, to: 'left' | 'right', o: { id?: string; top?: number; backY?: number; backX?: number; style?: 'ramp' | 'rail' } = {}): ElementDef {
+  const top = o.top ?? 70;
+  const by = o.backY ?? 300;
+  const bx = o.backX ?? (to === 'left' ? 80 : 320);
+  const wx = OUT[to];
+  const path = smooth([x, y, x, top, wx, top, wx, by - 40, bx, by], o.style === 'rail' ? 24 : 32).slice(2);
+  const out = (Math.atan2(40, bx - wx) * 180) / Math.PI;
+  return { type: 'ramp', ...(o.id ? { id: o.id } : {}), x, y, angle: -90, path, out, power: 420, style: o.style ?? 'ramp' };
+}
+
+/** Branche d'aiguillage (points d'angle après le sommet de la montée). */
+type Branch =
+  /** Redescend sur le plateau en (x, y). */
+  | { down: [number, number] }
+  /** Monte à l'ouverture du plafond (salle du dessus). */
+  | { climb: 'left' | 'right' }
+  /** Rampe express : par le mur `side`, jusqu'à `rooms` salles plus haut, posée en `land`. */
+  | { express: 'left' | 'right'; rooms: number; land: [number, number] };
+
+function branch(b: Branch, top: number): { pts: number[]; out: number; power: number } {
+  if ('down' in b) return { pts: [b.down[0], top, b.down[0], b.down[1]], out: 90, power: 420 };
+  if ('climb' in b) {
+    const lx = b.climb === 'left' ? 40 : 360;
+    return { pts: [lx, top, lx, 52], out: -90, power: 900 };
+  }
+  const wx = OUT[b.express];
+  const ly = b.land[1] - 700 * b.rooms;
+  return { pts: [wx, top, wx, ly - 40, b.land[0], ly], out: (Math.atan2(40, b.land[0] - wx) * 180) / Math.PI, power: 380 };
+}
+
+/**
+ * Rampe à aiguillage : la montée part de (x, y) jusqu'à `top`, puis le levier
+ * `lever` choisit la branche `a` (au départ) ou `b`.
+ */
+export function tee(x: number, y: number, a: Branch, b: Branch, o: { lever: string; top?: number; id?: string; style?: 'ramp' | 'rail' }): ElementDef {
+  const top = o.top ?? 70;
+  const r = o.style === 'rail' ? 24 : 30;
+  const A = branch(a, top);
+  const B = branch(b, top);
+  return {
+    type: 'ramp',
+    ...(o.id ? { id: o.id } : {}),
+    x,
+    y,
+    angle: -90,
+    path: smooth([x, y, x, top, ...A.pts], r).slice(2),
+    out: A.out,
+    power: A.power,
+    alt: { path: smooth([x, y, x, top, ...B.pts], r).slice(2), out: B.out, power: B.power },
+    lever: o.lever,
+    style: o.style ?? 'ramp',
+  };
+}
+
+/**
+ * Rampe express : par le mur `side`, elle monte de `rooms` salles et dépose le
+ * boulet en `land`. Fermée tant que la sortie de la salle reste close
+ * (`requires: EXIT`), elle permet alors de sauter des salles.
+ */
+export function express(x: number, y: number, side: 'left' | 'right', rooms: number, land: [number, number], o: { id?: string; top?: number; style?: 'ramp' | 'rail' } = {}): ElementDef {
+  const top = o.top ?? 70;
+  const B = branch({ express: side, rooms, land }, top);
+  return {
+    type: 'ramp',
+    ...(o.id ? { id: o.id } : {}),
+    x,
+    y,
+    angle: -90,
+    path: smooth([x, y, x, top, ...B.pts], 30).slice(2),
+    out: B.out,
+    power: B.power,
+    requires: EXIT,
+    style: o.style ?? 'ramp',
+  };
+}
+
+/** `requires` spécial : l'énigme qui ouvre la sortie de la salle. */
+const EXIT = '@exit';
+
+const lever = (id: string, x: number, y: number): ElementDef => ({ type: 'lever', id, x, y });
+
 /**
  * Recoin secret dans un coin du haut (`corner`) : muré de deux côtés, fermé en
  * bas par un pan de mur dérobé que le bouton `button` fait tomber. Dedans,
@@ -135,7 +242,7 @@ export const FEATURES: Record<string, Feature[]> = {
   ],
   'aztec-4': [
     red('4', 245, 250, 'aztec'),
-    { room: '1', elements: [loop(330, 290, 'left', { exitX: 232, exitY: 110, top: 64 })] },
+    { room: '1', elements: [outside(330, 290, 'left', { top: 64, backY: 300, backX: 86 })] },
     nook('3B', 'sec-a4', { x: 330, y: 250 }, 'left', { w: 90, h: 105 }),
   ],
 
@@ -154,13 +261,13 @@ export const FEATURES: Record<string, Feature[]> = {
   'egypt-3': [
     red('2', 211, 250, 'egypt'),
     { room: '1', elements: [climb(240, 380, 'right')] },
-    { room: '3B', elements: [loop(300, 320, 'left', { top: 140, exitY: 300, style: 'rail' })] },
+    { room: '3B', elements: [spiral(240, 190, 60, 330, 'right', { style: 'rail' })] },
     nook('4', 'sec-e3a', { x: 130, y: 240 }, 'left', { w: 80, h: 110 }),
     nook('3A', 'sec-e3b', { x: 200, y: 260 }, 'left', { w: 80, h: 100 }),
   ],
   'egypt-4': [
     red('3A', 194, 286, 'egypt'),
-    { room: '1', elements: [climb(320, 300, 'right')] },
+    { room: '1', elements: [express(320, 300, 'right', 2, [330, 214])] },
     { room: '3B', elements: [loop(150, 390, 'left', { top: 90, exitY: 190, style: 'rail' })] },
     nook('4', 'sec-e4', { x: 150, y: 250 }, 'right', { w: 75, h: 110 }),
   ],
@@ -170,61 +277,61 @@ export const FEATURES: Record<string, Feature[]> = {
   'medieval-1': [
     red('1', 211, 250, 'medieval'),
     { room: '1', elements: [climb(330, 380, 'right')] },
-    { room: '2', elements: [loop(130, 280, 'right', { style: 'rail', exitX: 330, exitY: 250 })] },
-    { room: '3A', elements: [loop(300, 300, 'left', { id: 'm1-r', exitY: 300 })] },
+    { room: '2', elements: [loop(130, 280, 'right', { style: 'rail', exitX: 300, exitY: 290 })] },
+    { room: '3A', elements: [tee(300, 300, { down: [82, 300] }, { express: 'right', rooms: 1, land: [330, 286] }, { id: 'm1-r', lever: 'lv-m1' }), lever('lv-m1', 160, 286)] },
     nook('3A', 'sec-m1a', { x: 110, y: 250 }, 'left', { w: 80, h: 100, also: ['m1-r'] }),
     nook('4', 'sec-m1b', { x: 110, y: 220 }, 'left', { w: 80, h: 95 }),
   ],
   'medieval-2': [
     red('3B', 177, 250, 'medieval'),
     { room: '1', elements: [climb(335, 330, 'right')] },
-    { room: '2', elements: [loop(110, 330, 'right', { style: 'rail', exitX: 270, exitY: 260 })] },
-    { room: '3A', elements: [loop(250, 330, 'left', { id: 'm2-r', exitY: 300 })] },
+    { room: '2', elements: [outside(110, 330, 'right', { style: 'rail', top: 80, backY: 250, backX: 300 })] },
+    { room: '3A', elements: [spiral(190, 190, 60, 330, 'left', { id: 'm2-r' })] },
     nook('4', 'sec-m2b', { x: 300, y: 250 }, 'left', { w: 75, h: 90 }),
   ],
   'medieval-3': [
     red('4', 211, 250, 'medieval'),
     { room: '1', elements: [climb(240, 300, 'right')] },
-    { room: '2', elements: [loop(330, 300, 'left', { style: 'rail', top: 60, exitX: 120, exitY: 250 })] },
-    { room: '3A', elements: [loop(330, 330, 'left', { id: 'm3-r', exitX: 90, exitY: 250 })] },
+    { room: '2', elements: [outside(330, 300, 'left', { style: 'rail', top: 60, backY: 280, backX: 90 })] },
+    { room: '3A', elements: [tee(330, 330, { down: [90, 250] }, { express: 'right', rooms: 1, land: [330, 214] }, { id: 'm3-r', lever: 'lv-m3' }), lever('lv-m3', 177, 250)] },
     nook('3A', 'sec-m3a', { x: 300, y: 220 }, 'left', { w: 80, h: 100, also: ['m3-r'] }),
     nook('2', 'sec-m3b', { x: 150, y: 230 }, 'right', { w: 80, h: 100 }),
   ],
   'medieval-4': [
     red('2', 245, 250, 'medieval'),
-    { room: '1', elements: [climb(330, 330, 'right')] },
+    { room: '1', elements: [express(330, 330, 'right', 2, [330, 286])] },
     { room: '2', elements: [loop(130, 250, 'right', { style: 'rail', exitX: 300, exitY: 290 })] },
-    { room: '3A', elements: [loop(300, 300, 'left', { exitY: 280 })] },
+    { room: '3A', elements: [spiral(240, 180, 60, 300, 'right')] },
   ],
-  'medieval-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 338, exitY: 230 })] }],
+  'medieval-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 345, exitY: 205 })] }],
 
   // ——— Ère 4 : tables chargées, énigmes à rampes.
   'steam-1': [
     red('4', 177, 250, 'steam'),
-    { room: '1', elements: [loop(150, 300, 'right', { exitX: 330, exitY: 230 })] },
+    { room: '1', elements: [spiral(105, 180, 55, 300, 'right')] },
     { room: '2', elements: [climb(110, 300, 'left')] },
-    { room: '3A', elements: [loop(200, 260, 'left', { id: 's1-r', style: 'rail', top: 60, exitX: 90, exitY: 230 })] },
+    { room: '3A', elements: [tee(200, 260, { down: [90, 230] }, { express: 'right', rooms: 1, land: [330, 214] }, { id: 's1-r', lever: 'lv-s1', style: 'rail', top: 60 }), lever('lv-s1', 245, 250)] },
     nook('3A', 'sec-s1a', { x: 300, y: 240 }, 'left', { w: 80, h: 100, also: ['s1-r'] }),
     nook('4', 'sec-s1b', { x: 110, y: 300 }, 'left', { w: 75, h: 95 }),
   ],
   'steam-2': [
     red('2', 177, 250, 'steam'),
-    { room: '3A', elements: [loop(250, 240, 'left', { id: 's2-a', exitX: 90, exitY: 200 })] },
+    { room: '3A', elements: [outside(250, 240, 'left', { id: 's2-a', top: 60, backY: 220, backX: 90 })] },
     { room: '3B', elements: [loop(330, 300, 'left', { style: 'rail', top: 180, exitX: 90, exitY: 300 })] },
     nook('3A', 'sec-s2a', { x: 180, y: 420 }, 'left', { w: 75, h: 90, also: ['s2-a'] }),
   ],
   'steam-3': [
     red('3B', 211, 250, 'steam'),
-    { room: '1', elements: [climb(110, 330, 'left')] },
-    { room: '2', elements: [loop(200, 330, 'right', { style: 'rail', top: 200, exitX: 330, exitY: 260 })] },
+    { room: '1', elements: [express(110, 330, 'left', 2, [75, 250])] },
+    { room: '2', elements: [spiral(140, 200, 60, 330, 'right', { style: 'rail' })] },
     { room: '3A', elements: [loop(110, 300, 'right', { id: 's3-a', exitY: 260 })] },
     nook('4', 'sec-s3', { x: 130, y: 330 }, 'left', { w: 70, h: 85 }),
   ],
   'steam-4': [
     red('3B', 211, 250, 'steam'),
-    { room: '1', elements: [climb(250, 300, 'right')] },
+    { room: '1', elements: [tee(250, 300, { down: [90, 300] }, { climb: 'right' }, { lever: 'lv-s4' }), lever('lv-s4', 160, 286)] },
     { room: '2', elements: [climb(140, 320, 'left')] },
-    { room: '3A', elements: [loop(200, 280, 'left', { style: 'rail', exitX: 110, exitY: 300 })] },
+    { room: '3A', elements: [spiral(160, 160, 50, 280, 'right', { style: 'rail' })] },
     nook('4', 'sec-s4', { x: 300, y: 280 }, 'left', { w: 75, h: 90 }),
   ],
   'steam-5': [{ room: 'B', elements: [loop(64, 380, 'right', { style: 'rail', top: 44, exitX: 338, exitY: 230 })] }],
@@ -232,22 +339,22 @@ export const FEATURES: Record<string, Feature[]> = {
   // ——— Ère 5 : le grand jeu.
   'future-1': [
     red('2', 211, 250, 'future'),
-    { room: '1', elements: [loop(130, 300, 'right', { exitX: 300, exitY: 220 })] },
+    { room: '1', elements: [spiral(100, 180, 50, 300, 'right')] },
     { room: '2', elements: [climb(140, 260, 'left')] },
-    { room: '3A', elements: [loop(200, 360, 'left', { id: 'f1-r', style: 'rail', top: 160, exitX: 90, exitY: 240 })] },
+    { room: '3A', elements: [tee(200, 360, { down: [90, 240] }, { express: 'right', rooms: 1, land: [330, 286] }, { id: 'f1-r', lever: 'lv-f1', style: 'rail', top: 160 }), lever('lv-f1', 245, 250)] },
     nook('3A', 'sec-f1a', { x: 290, y: 230 }, 'left', { w: 80, h: 100, also: ['f1-r'] }),
     nook('4', 'sec-f1b', { x: 320, y: 250 }, 'left', { w: 75, h: 90 }),
   ],
   'future-2': [
     red('4', 211, 250, 'future'),
-    { room: '1', elements: [loop(250, 240, 'left', { top: 150, exitX: 82, exitY: 250 })] },
+    { room: '1', elements: [loop(250, 240, 'left', { top: 150, exitX: 120, exitY: 250 })] },
     { room: '2', elements: [loop(200, 290, 'left', { style: 'rail', top: 200, exitX: 120, exitY: 250 })] },
-    { room: '3A', elements: [loop(130, 330, 'right', { id: 'f2-b', exitX: 318, exitY: 300 })] },
+    { room: '3A', elements: [outside(130, 330, 'right', { id: 'f2-b', top: 70, backY: 300, backX: 318 })] },
     nook('1', 'sec-f2', { x: 60, y: 240 }, 'right', { w: 75, h: 90 }),
   ],
   'future-3': [
     red('3B', 211, 250, 'future'),
-    { room: '1', elements: [climb(330, 280, 'right')] },
+    { room: '1', elements: [express(330, 280, 'right', 2, [330, 286])] },
     { room: '2', elements: [climb(110, 300, 'left')] },
     { room: '3A', elements: [loop(200, 330, 'left', { id: 'f3-r', style: 'rail', exitY: 280 })] },
     nook('3A', 'sec-f3a', { x: 300, y: 250 }, 'left', { w: 75, h: 90, also: ['f3-r'] }),
@@ -256,9 +363,9 @@ export const FEATURES: Record<string, Feature[]> = {
   'future-4': [
     red('4', 177, 250, 'future'),
     red('3B', 177, 250, 'future'),
-    { room: '1', elements: [loop(130, 360, 'right', { id: 'f4-a', exitX: 330, exitY: 330 })] },
-    { room: '2', elements: [loop(200, 250, 'left', { id: 'f4-r', style: 'rail', exitX: 80, exitY: 200 })] },
-    { room: '3A', elements: [loop(110, 330, 'right', { style: 'rail', top: 200, exitY: 240 })] },
+    { room: '1', elements: [tee(130, 360, { down: [330, 330] }, { express: 'left', rooms: 2, land: [75, 250] }, { id: 'f4-a', lever: 'lv-f4' }), lever('lv-f4', 228, 286)] },
+    { room: '2', elements: [outside(200, 250, 'left', { id: 'f4-r', style: 'rail', top: 60, backY: 300, backX: 80 })] },
+    { room: '3A', elements: [spiral(170, 190, 60, 330, 'left', { style: 'rail' })] },
     nook('2', 'sec-f4a', { x: 260, y: 220 }, 'left', { w: 80, h: 100, also: ['f4-r'] }),
     nook('1', 'sec-f4b', { x: 130, y: 200 }, 'right', { w: 75, h: 95, also: ['f4-a'] }),
   ],
@@ -273,7 +380,13 @@ export function withFeatures(load: () => LevelDef): () => LevelDef {
       const sec = def.sections.find((s) => s.rooms.some((r) => r.id === f.room));
       const room = sec?.rooms.find((r) => r.id === f.room);
       if (!sec || !room) throw new Error(`${def.id} : salle ${f.room} introuvable`);
-      room.elements.push(...f.elements.map((e) => structuredClone(e)));
+      for (const e of f.elements.map((x) => structuredClone(x))) {
+        if (e.type === 'ramp' && e.requires === EXIT) {
+          if (room.exit?.requires) e.requires = room.exit.requires;
+          else delete e.requires;
+        }
+        room.elements.push(e);
+      }
       if (f.puzzles) (sec.puzzles ??= []).push(...f.puzzles.map((p) => structuredClone(p)));
     }
     return def;

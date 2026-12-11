@@ -11,7 +11,7 @@ import { buildShell, ROOM_H } from '../data/geometry';
 import { coinPositions, JAR_COINS } from '../data/coins';
 import type { RoomShell, ShellRole, Zone } from '../data/geometry';
 import type { ElementDef, FlowDir, HintIcon, LevelDef, RoomDef, SectionDef, Side } from '../data/types';
-import { RedCoin,
+import { RedCoin, routeOf,
   Coin,
   Jar,
   BossEntity,
@@ -286,11 +286,17 @@ export class LevelRuntime {
         if (el.variant === 'secret') this.secretIds.push(el.id);
         break;
       case 'ramp': {
-        const pts: number[] = [el.x, el.y + oy];
-        for (let k = 0; k + 1 < el.path.length; k += 2) pts.push(el.path[k]!, el.path[k + 1]! + oy);
-        const n = pts.length;
-        const last = Math.atan2(pts[n - 1]! - pts[n - 3]!, pts[n - 2]! - pts[n - 4]!);
         const rail = el.style === 'rail';
+        const route = (path: number[], out: number | undefined, power: number | undefined) => {
+          const pts: number[] = [el.x, el.y + oy];
+          for (let k = 0; k + 1 < path.length; k += 2) pts.push(path[k]!, path[k + 1]! + oy);
+          const n = pts.length;
+          const last = Math.atan2(pts[n - 1]! - pts[n - 3]!, pts[n - 2]! - pts[n - 4]!);
+          return routeOf(pts, out !== undefined ? (out * Math.PI) / 180 : last, power ?? 650);
+        };
+        const routes = [route(el.path, el.out, el.power)];
+        if (el.alt) routes.push(route(el.alt.path, el.alt.out, el.alt.power));
+        if (el.lever && !this.levers.has(el.lever)) this.levers.set(el.lever, false);
         this.entities.push(
           new Ramp(
             i,
@@ -299,10 +305,10 @@ export class LevelRuntime {
             el.id ?? null,
             rail ? 'rail' : 'ramp',
             (el.angle * Math.PI) / 180,
-            pts,
-            el.out !== undefined ? (el.out * Math.PI) / 180 : last,
-            el.power ?? 650,
+            routes,
             el.minSpeed ?? rampMinSpeed(this.def.id, rail),
+            el.lever ?? null,
+            el.requires ?? null,
           ),
         );
         break;

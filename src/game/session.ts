@@ -7,7 +7,7 @@ import { DRAIN_Y, FLIPPER_Y, HOLE_X0, HOLE_X1, LANE_TOP, ROOM_H, ROOM_W, WALL_L,
 import type { KnightPower, LevelDef } from '../data/types';
 import { knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
-import type { BossEntity, FxKind, Hooks, SfxName } from './entities';
+import type { BossEntity, FxKind, Hooks, RampRoute, SfxName } from './entities';
 import { BonusCoin, Cage, Coin, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
@@ -194,7 +194,7 @@ export class GameSession {
   /** Boulet en route dans un tube pneumatique : ligne brisée (monde), distance parcourue. */
   piping: { from: PipeMouth; to: PipeMouth; pts: number[]; len: number; d: number } | null = null;
   /** Le boulet roule sur une rampe ou un rail (au-dessus du plateau). */
-  riding: { ramp: Ramp; len: number; d: number; speed: number } | null = null;
+  riding: { ramp: Ramp; route: RampRoute; len: number; d: number; speed: number } | null = null;
   /** Rampes enchaînées (dans le délai RAMP_CHAIN) et moment du dernier passage. */
   rampChain = 0;
   private lastRamp = -99;
@@ -718,7 +718,8 @@ export class GameSession {
     const along = b.vx * dx + b.vy * dy;
     // Il passe devant la bouche sans y entrer (ou en ressort) : rien.
     if (along < 80) return;
-    if (along < r.minSpeed) {
+    const locked = !!r.requires && !this.runtime.puzzles.get(r.requires)?.solved;
+    if (locked || along < r.minSpeed) {
       const back = along * 0.45 + 160;
       const mouth = r.style === 'rail' ? RAIL_MOUTH : RAMP_MOUTH;
       b.x = r.x - dx * (mouth + b.r * 0.5);
@@ -728,13 +729,13 @@ export class GameSession {
       r.rest = 0.5;
       r.miss = 0.6;
       this.sink.sfx('rampMiss', 1);
-      if (r.cooldown <= 0) this.popup('PLUS FORT !', r.x, r.y - 30, '#ffb050');
+      if (r.cooldown <= 0) this.popup(locked ? 'FERMÉE !' : 'PLUS FORT !', r.x, r.y - 30, '#ffb050');
       r.cooldown = 1.2;
       return;
     }
-    let len = 0;
-    for (let k = 2; k < r.path.length; k += 2) len += Math.hypot(r.path[k]! - r.path[k - 2]!, r.path[k + 1]! - r.path[k - 1]!);
-    this.riding = { ramp: r, len, d: 0, speed: Math.max(650, Math.min(1150, along)) };
+    // Aiguillage : le levier choisit le parcours.
+    const route = r.routes[r.lever && this.runtime.levers.get(r.lever) ? 1 : 0] ?? r.routes[0]!;
+    this.riding = { ramp: r, route, len: route.len, d: 0, speed: Math.max(650, Math.min(1150, along)) };
     b.frozen = true;
     r.rest = 1;
     r.shots++;
@@ -744,7 +745,9 @@ export class GameSession {
     this.lastRamp = this.run.time;
     const n = this.rampChain;
     this.hooks.score(RAMP_POINTS * n, r.x, r.y - 30, { comboGain: 2 });
-    this.popup(n > 1 ? `RAMPES ×${n} !` : r.style === 'rail' ? 'RAIL !' : 'RAMPE !', r.x, r.y - 56, n > 1 ? '#7dff8a' : '#ffe27a');
+    // Rampe express : elle file vers une salle du dessus.
+    const express = this.runtime.roomAt(route.path[route.path.length - 1]!).index > r.room;
+    this.popup(n > 1 ? `RAMPES ×${n} !` : express ? 'EXPRESS !' : r.style === 'rail' ? 'RAIL !' : 'RAMPE !', r.x, r.y - 56, n > 1 || express ? '#7dff8a' : '#ffe27a');
     this.sink.sfx('ramp', Math.min(1, 0.5 + n * 0.15));
     this.sink.haptic?.(20);
     this.shake = Math.min(14, this.shake + 2);
@@ -759,7 +762,7 @@ export class GameSession {
     // Le boulet ralentit un peu dans la montée, sans jamais s'arrêter.
     p.speed = Math.max(560, p.speed - 260 * dt);
     let left = p.d;
-    const pts = r.path;
+    const pts = p.route.path;
     for (let k = 2; k < pts.length; k += 2) {
       const ax = pts[k - 2]!;
       const ay = pts[k - 1]!;
@@ -783,8 +786,8 @@ export class GameSession {
     // Sortie : le boulet redescend sur le plateau.
     this.riding = null;
     b.frozen = false;
-    b.vx = Math.cos(r.out) * r.power;
-    b.vy = Math.sin(r.out) * r.power;
+    b.vx = Math.cos(p.route.out) * p.route.power;
+    b.vy = Math.sin(p.route.out) * p.route.power;
     r.rest = 0.6;
     this.sink.sfx('wall', 0.6);
     this.sink.fx('spark', b.x, b.y, 8);
@@ -875,7 +878,7 @@ export class GameSession {
     const hub = { x: ROOM_W / 2, y: oy + 470 };
     const nearRamp = (px: number, py: number): boolean =>
       ramps.some((r) => {
-        for (let k = 2; k < r.path.length; k += 2) if (segD(px, py, r.path[k - 2]!, r.path[k - 1]!, r.path[k]!, r.path[k + 1]!) < 26) return true;
+        for (const { path: q } of r.routes) for (let k = 2; k < q.length; k += 2) if (segD(px, py, q[k - 2]!, q[k - 1]!, q[k]!, q[k + 1]!) < 26) return true;
         return false;
       });
     const cand: { x: number; y: number }[] = [];

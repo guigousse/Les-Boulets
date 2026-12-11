@@ -64,7 +64,7 @@ import {
 import type { AnyEntity } from '../game/entities';
 import type { Current, LevelRuntime, Quicksand, RuntimeRoom } from '../game/level-runtime';
 import { CANNON_INTRO, CANNON_LEN, SHIELD_Y } from '../game/session';
-import { HOLE_X0, HOLE_X1 } from '../data/geometry';
+import { HOLE_X0, HOLE_X1, WALL_L, WALL_R } from '../data/geometry';
 import { MAGNET_RADIUS } from '../data/shop';
 import type { GameSession } from '../game/session';
 import { FONT, PALETTES } from './ambience';
@@ -206,9 +206,18 @@ export class WorldRenderer {
     this.drawBeams(ctx, session);
     for (const f of rt.world.flippers) if (f.py > top && f.py < bottom) this.drawFlipper(ctx, f);
     // Rampes et rails : au-dessus du plateau et de ses éléments.
-    for (const e of rt.entities)
-      if (e instanceof Ramp && e.y > top - 400 && e.y < bottom + 400)
-        drawRampDeck(ctx, e, this.kind, this.pal(rt, rt.rooms[e.room]!), this.time, session.riding?.ramp === e);
+    for (const e of rt.entities) {
+      if (!(e instanceof Ramp)) continue;
+      // Un parcours peut monter jusqu'aux salles du dessus.
+      let y0 = e.y;
+      let y1 = e.y;
+      for (const r of e.routes) for (let k = 1; k < r.path.length; k += 2) (y0 = Math.min(y0, r.path[k]!)), (y1 = Math.max(y1, r.path[k]!));
+      if (y1 < top - 60 || y0 > bottom + 60) continue;
+      drawRampDeck(ctx, e, this.kind, this.pal(rt, rt.rooms[e.room]!), this.time, {
+        ridden: session.riding?.ramp === e ? session.riding.route : null,
+        locked: this.rampLocked(e, rt),
+      });
+    }
 
     this.drawShield(ctx, session);
     if (session.cannon) this.drawCannon(ctx, session);
@@ -667,7 +676,7 @@ export class WorldRenderer {
 
   private drawEntity(ctx: CanvasRenderingContext2D, e: AnyEntity, s: GameSession, pal: Palette): void {
     const t = this.time;
-    if (e instanceof Ramp) return drawRampMouth(ctx, e, this.kind, t);
+    if (e instanceof Ramp) return drawRampMouth(ctx, e, this.kind, t, this.rampLocked(e, s.runtime));
     if (e instanceof Target && e.variant === 'secret') return drawSecret(ctx, e, pal, t);
     if (e instanceof SteamVent) return M.drawSteamVent(ctx, e, t);
     if (e instanceof PipeMouth) return M.drawPipeMouth(ctx, e, t, this.era ?? 'steam');
@@ -1015,28 +1024,88 @@ export class WorldRenderer {
     ctx.stroke();
     // Manche et panache.
     ctx.rotate(l.tilt * 0.7);
-    ctx.strokeStyle = '#5a3418';
+    ctx.strokeStyle = this.kind === 'steam' ? '#c8924a' : this.kind === 'future' ? '#9ab8c8' : this.kind === 'medieval' ? '#4a3a2a' : '#5a3418';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(0, 4);
     ctx.lineTo(0, -16);
     ctx.stroke();
-    const cols = ['#2fbf5a', '#ffc23a', '#d8402a'];
-    for (let k = 0; k < 3; k++) {
-      ctx.save();
-      ctx.translate(0, -16);
-      ctx.rotate((k - 1) * 0.45);
-      ctx.fillStyle = cols[k]!;
-      ctx.beginPath();
-      ctx.ellipse(0, -9, 4, 10, 0, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-    }
+    this.leverHead(ctx);
     ctx.fillStyle = pal.gold;
     ctx.beginPath();
     ctx.arc(0, 0, 4, 0, TAU);
     ctx.fill();
+    ctx.restore();
+  }
+
+  /**
+   * Tête du levier, selon l'ère : panache de plumes (Aztèques), lotus
+   * (Égypte), pommeau de fer (Moyen Âge), boule rouge (vapeur), bille de
+   * lumière (futur).
+   */
+  private leverHead(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    ctx.translate(0, -16);
+    switch (this.kind) {
+      case 'aztec': {
+        const cols = ['#2fbf5a', '#ffc23a', '#d8402a'];
+        for (let k = 0; k < 3; k++) {
+          ctx.save();
+          ctx.rotate((k - 1) * 0.45);
+          ctx.fillStyle = cols[k]!;
+          ctx.beginPath();
+          ctx.ellipse(0, -9, 4, 10, 0, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+        break;
+      }
+      case 'egypt': {
+        for (let k = 0; k < 3; k++) {
+          ctx.save();
+          ctx.rotate((k - 1) * 0.5);
+          ctx.fillStyle = k === 1 ? '#2a9a96' : '#4ab8a8';
+          ctx.beginPath();
+          ctx.ellipse(0, -7, 3.5, 8, 0, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#e8c85a';
+        ctx.beginPath();
+        ctx.arc(0, -2, 3, 0, TAU);
+        ctx.fill();
+        break;
+      }
+      case 'medieval': {
+        ctx.fillStyle = '#2a2a30';
+        ctx.beginPath();
+        ctx.arc(0, -4, 6, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = '#8a8a96';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        break;
+      }
+      case 'steam': {
+        const g = ctx.createRadialGradient(-2, -6, 1, 0, -4, 7);
+        g.addColorStop(0, '#ff9a8a');
+        g.addColorStop(1, '#a01c14');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, -4, 7, 0, TAU);
+        ctx.fill();
+        break;
+      }
+      default: {
+        ctx.shadowColor = '#7ff0ff';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = '#c8fbff';
+        ctx.beginPath();
+        ctx.arc(0, -4, 6, 0, TAU);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -1142,6 +1211,10 @@ export class WorldRenderer {
       ctx.arc(g.ax + (g.bx - g.ax) * t, g.ay + (g.by - g.ay) * t, 2.5, 0, TAU);
       ctx.fill();
     }
+  }
+
+  private rampLocked(r: Ramp, rt: LevelRuntime): boolean {
+    return !!r.requires && !rt.puzzles.get(r.requires)?.solved;
   }
 
   private glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
@@ -3680,6 +3753,11 @@ export class WorldRenderer {
 
   private drawBall(ctx: CanvasRenderingContext2D, s: GameSession): void {
     const b = s.ball;
+    // Dans le tunnel d'une rampe (hors du cadre), le boulet est caché.
+    if (s.riding && (b.x < WALL_L - 4 || b.x > WALL_R + 4)) {
+      this.trail.length = 0;
+      return;
+    }
     const fire = s.status === 'playing' ? fireLevel(s.run.multiplier) : 0;
     const trailRgb = fire === 2 ? '110,190,255' : fire === 1 ? '255,140,40' : '255,200,120';
     // Traînée : un ruban effilé qui suit la trajectoire.
@@ -3702,7 +3780,7 @@ export class WorldRenderer {
     }
     // Hauteur sur une rampe : le boulet se rapproche (plus gros), son ombre
     // s'éloigne sur le plateau et s'estompe.
-    const lift = s.riding ? s.riding.ramp.height(s.riding.d, s.riding.len) : 0;
+    const lift = s.riding ? s.riding.ramp.height(s.riding.d, s.riding.route) : 0;
     ctx.fillStyle = `rgba(0,0,0,${0.35 - lift * 0.12})`;
     ctx.beginPath();
     ctx.ellipse(b.x + 4 + lift * 15, b.y + 7 + lift * 24, b.r * (1 - lift * 0.1), b.r * 0.8 * (1 - lift * 0.1), 0, 0, TAU);

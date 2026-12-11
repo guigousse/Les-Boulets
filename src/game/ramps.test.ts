@@ -6,7 +6,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { allLevels } from '../data/worlds';
 import type { LevelDef } from '../data/types';
-import { Door, Ramp, Target } from './entities';
+import { Door, Lever, Ramp, Target } from './entities';
 import { GameSession, STEP } from './session';
 
 const idle = { left: false, right: false, nudge: false };
@@ -121,16 +121,48 @@ describe('rampes et secrets : placement dans les niveaux', () => {
         const oy = room.originY;
         if (e instanceof Ramp) {
           const label = `rampe ${e.id ?? ''} salle ${room.def.id} (${e.x},${e.y - oy})`;
-          const ex = e.exit;
-          if (ex.x < 36 || ex.x > 364 || ex.y - oy < 24 || ex.y - oy > 540) bad.push(`${label} : sortie hors du plateau`);
-          for (const st of probe.runtime.statics)
-            if (st.room === room.index && segDist(ex.x, ex.y, st) < 18) bad.push(`${label} : sortie contre un mur`);
-          // Atteignable d'un tir de flipper.
+          const open = (s: GameSession): Ramp => {
+            const r = s.runtime.entities.find((x) => x instanceof Ramp && x.x === e.x && x.y === e.y) as Ramp;
+            if (r.requires) s.runtime.puzzles.get(r.requires)!.forceSolve();
+            return r;
+          };
+          e.routes.forEach((route, ri) => {
+            const tag = e.routes.length > 1 ? `${label} voie ${ri ? 'bis' : 'principale'}` : label;
+            const n = route.path.length;
+            const ex = { x: route.path[n - 2]!, y: route.path[n - 1]! };
+            // La sortie peut être dans une salle du dessus (rampe express).
+            const at = probe.runtime.roomAt(ex.y);
+            const ly = ex.y - at.originY;
+            if (ex.x < 36 || ex.x > 364 || ly < 24 || ly > 540) bad.push(`${tag} : sortie hors du plateau`);
+            for (const st of probe.runtime.statics) if (st.room === at.index && segDist(ex.x, ex.y, st) < 18) bad.push(`${tag} : sortie contre un mur`);
+            for (const c of probe.runtime.world.colliders)
+              if (c.kind === 'circle' && !c.sensor && Math.hypot(ex.x - c.x, ex.y - c.y) < c.r + 24) bad.push(`${tag} : sortie (${ex.x.toFixed(0)},${ly.toFixed(0)}) sur un élément (${c.x.toFixed(0)},${(c.y - at.originY).toFixed(0)} r${c.r})`);
+            // Après la sortie, le boulet redescend (ou change de salle).
+            const s = sectionSession(def, si);
+            const r = open(s);
+            if (r.lever) s.runtime.levers.set(r.lever, ri === 1);
+            const b = s.ball;
+            b.x = r.x;
+            b.y = r.y;
+            b.vx = Math.cos(r.entry) * 1000;
+            b.vy = Math.sin(r.entry) * 1000;
+            b.frozen = false;
+            (s as unknown as { rampShot(r: Ramp): void }).rampShot(r);
+            if (s.riding?.route !== r.routes[ri]) bad.push(`${tag} : l'aiguillage ne choisit pas cette voie`);
+            let down = false;
+            for (let i = 0; i < 25 / STEP && !down; i++) {
+              s.update(STEP, idle);
+              const here = s.runtime.roomAt(b.y);
+              down = !s.riding && (s.status !== 'playing' || b.y - here.originY > 560 || here.index !== room.index);
+            }
+            if (!down) bad.push(`${tag} : le boulet ne redescend pas après la sortie (${b.x.toFixed(0)},${(b.y - oy).toFixed(0)})`);
+          });
+          // Atteignable d'un tir de flipper (bouche ouverte).
           let ok = false;
           for (const p of shots(oy)) {
             for (const off of [0, -12, 12]) {
               const s = sectionSession(def, si);
-              const r = s.runtime.entities.find((x) => x instanceof Ramp && x.x === e.x && x.y === e.y) as Ramp;
+              const r = open(s);
               shoot(s, p.x, p.y, r.x + off, r.y, 1450);
               for (let i = 0; i < 1.2 / STEP && !ok; i++) {
                 s.update(STEP, idle);
@@ -141,22 +173,37 @@ describe('rampes et secrets : placement dans les niveaux', () => {
             if (ok) break;
           }
           if (!ok) bad.push(`${label} : aucun tir de flipper n'y entre`);
-          // Après la sortie, le boulet redescend (ou change de salle).
-          const s = sectionSession(def, si);
-          const r = s.runtime.entities.find((x) => x instanceof Ramp && x.x === e.x && x.y === e.y) as Ramp;
-          const b = s.ball;
-          b.x = r.x;
-          b.y = r.y;
-          b.vx = Math.cos(r.entry) * 1000;
-          b.vy = Math.sin(r.entry) * 1000;
-          b.frozen = false;
-          (s as unknown as { rampShot(r: Ramp): void }).rampShot(r);
-          let down = false;
-          for (let i = 0; i < 25 / STEP && !down; i++) {
-            s.update(STEP, idle);
-            down = !s.riding && (s.status !== 'playing' || b.y - oy > 560 || s.currentRoom !== room.index);
+          // Bouche fermée : un tir rebondit, la rampe ne l'avale pas.
+          if (e.requires) {
+            const s = sectionSession(def, si);
+            const r = s.runtime.entities.find((x) => x instanceof Ramp && x.x === e.x && x.y === e.y) as Ramp;
+            const b = s.ball;
+            b.x = r.x;
+            b.y = r.y;
+            b.vx = Math.cos(r.entry) * 1000;
+            b.vy = Math.sin(r.entry) * 1000;
+            b.frozen = false;
+            (s as unknown as { rampShot(r: Ramp): void }).rampShot(r);
+            if (s.riding) bad.push(`${label} : la rampe fermée avale le boulet`);
           }
-          if (!down) bad.push(`${label} : le boulet ne redescend pas après la sortie (${b.x.toFixed(0)},${(b.y - oy).toFixed(0)})`);
+          // Le levier de l'aiguillage se touche d'un tir.
+          if (e.lever) {
+            const lv = probe.runtime.entities.find((x): x is Lever => x instanceof Lever && x.id === e.lever);
+            if (!lv) bad.push(`${label} : levier ${e.lever} absent`);
+            else {
+              let hit = false;
+              for (const p of shots(oy)) {
+                const s = sectionSession(def, si);
+                shoot(s, p.x, p.y, lv.x, lv.y, 1450);
+                for (let i = 0; i < 1.2 / STEP && !hit; i++) {
+                  s.update(STEP, idle);
+                  if (s.runtime.levers.get(e.lever)) hit = true;
+                }
+                if (hit) break;
+              }
+              if (!hit) bad.push(`${label} : aucun tir ne bascule le levier`);
+            }
+          }
         }
         if (e instanceof Target && e.variant === 'secret') {
           const label = `secret ${e.id} salle ${room.def.id}`;
@@ -185,6 +232,7 @@ describe('rampes et secrets : placement dans les niveaux', () => {
       }
     });
     spy.mockRestore();
+    if (bad.length) console.log('BAD ' + level.id + ' ' + bad.join(' ; '));
     expect(bad).toEqual([]);
   }, 120_000);
 });
