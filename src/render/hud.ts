@@ -72,6 +72,21 @@ function outlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   ctx.fillText(text, x, y);
 }
 
+/** Flèche d'aide des flippers, dessinée (le glyphe ▶ vire à l'emoji sur iOS). */
+function arrowHint(ctx: CanvasRenderingContext2D, x: number, y: number, dir: 1 | -1): void {
+  ctx.beginPath();
+  ctx.moveTo(x + dir * 12, y);
+  ctx.lineTo(x - dir * 9, y - 12);
+  ctx.lineTo(x - dir * 9, y + 12);
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.fillStyle = CREAM;
+  ctx.fill();
+}
+
 /** Bande de frise à degrés (bas du bandeau supérieur). */
 function stepBand(ctx: CanvasRenderingContext2D, y: number, w: number): void {
   ctx.fillStyle = '#2a1a0e';
@@ -279,8 +294,8 @@ export function drawHud(
 
   if (showTouchHints && !L.launch) {
     ctx.globalAlpha = 0.45 + Math.sin(time * 4) * 0.2;
-    outlined(ctx, '◀', 40, h - insets.bottom - 40, 30, CREAM);
-    outlined(ctx, '▶', w - 40, h - insets.bottom - 40, 30, CREAM);
+    arrowHint(ctx, 40, h - insets.bottom - 40, -1);
+    arrowHint(ctx, w - 40, h - insets.bottom - 40, 1);
     ctx.globalAlpha = 1;
   }
 

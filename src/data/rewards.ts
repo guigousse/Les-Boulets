@@ -1,3 +1,4 @@
+import type { IconName } from '../ui/icons';
 /**
  * Ce que rapporte la collection : étoiles, primes en pièces, talents
  * permanents et apparences de la bille.
@@ -94,21 +95,21 @@ export interface TalentDef {
   stars: number;
   name: string;
   description: string;
-  icon: string;
+  icon: IconName;
 }
 
 /** Talents étalés sur les 125 étoiles du jeu complet. */
 export const TALENTS: TalentDef[] = [
-  { id: 'treasure', stars: 5, name: 'Trésor de fin', description: '+15 pièces à chaque niveau terminé.', icon: '💰' },
-  { id: 'extraBall', stars: 12, name: 'Boulet de rab', description: 'Une bille de plus au départ.', icon: '➕' },
-  { id: 'quickNudge', stars: 20, name: 'Secousse vive', description: 'La secousse se recharge 30 % plus vite.', icon: '💥' },
-  { id: 'coinMagnet', stars: 30, name: 'Flair doré', description: 'Les pièces proches viennent toutes seules.', icon: '🧲' },
-  { id: 'longCombo', stars: 40, name: 'Combo tenace', description: 'Le combo tient 1 s de plus.', icon: '🔥' },
-  { id: 'guardian', stars: 52, name: 'Ange gardien', description: 'La première chute de chaque niveau est rattrapée.', icon: '😇' },
-  { id: 'richJars', stars: 64, name: 'Jarres pleines', description: 'Les jarres donnent deux fois plus de pièces.', icon: '🏺' },
-  { id: 'discount', stars: 78, name: 'Ristourne', description: 'Tout est 20 % moins cher à la boutique.', icon: '🏷️' },
-  { id: 'secondWind', stars: 92, name: 'Second souffle', description: 'Reprendre au checkpoint ne coûte plus de score.', icon: '🌬️' },
-  { id: 'fanfare', stars: 108, name: 'Départ en fanfare', description: 'Chaque niveau commence avec 10 s de bouclier.', icon: '🎺' },
+  { id: 'treasure', stars: 5, name: 'Trésor de fin', description: '+15 pièces à chaque niveau terminé.', icon: 'chest' },
+  { id: 'extraBall', stars: 12, name: 'Boulet de rab', description: 'Une bille de plus au départ.', icon: 'plus' },
+  { id: 'quickNudge', stars: 20, name: 'Secousse vive', description: 'La secousse se recharge 30 % plus vite.', icon: 'burst' },
+  { id: 'coinMagnet', stars: 30, name: 'Flair doré', description: 'Les pièces proches viennent toutes seules.', icon: 'magnet' },
+  { id: 'longCombo', stars: 40, name: 'Combo tenace', description: 'Le combo tient 1 s de plus.', icon: 'flame' },
+  { id: 'guardian', stars: 52, name: 'Ange gardien', description: 'La première chute de chaque niveau est rattrapée.', icon: 'halo' },
+  { id: 'richJars', stars: 64, name: 'Jarres pleines', description: 'Les jarres donnent deux fois plus de pièces.', icon: 'jar' },
+  { id: 'discount', stars: 78, name: 'Ristourne', description: 'Tout est 20 % moins cher à la boutique.', icon: 'tag' },
+  { id: 'secondWind', stars: 92, name: 'Second souffle', description: 'Reprendre au checkpoint ne coûte plus de score.', icon: 'wind' },
+  { id: 'fanfare', stars: 108, name: 'Départ en fanfare', description: 'Chaque niveau commence avec 10 s de bouclier.', icon: 'horn' },
 ];
 
 /** Pièces du talent Trésor de fin. */

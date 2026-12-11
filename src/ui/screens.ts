@@ -20,6 +20,7 @@ const MEDAL_CLASS = ['', 'bronze', 'silver', 'gold'] as const;
 const NEXT_CLASS = ['t-bronze', 't-silver', 't-gold'] as const;
 import type { StarKind } from '../data/rewards';
 import { drawBoostIcon, formatTime } from '../render/hud';
+import { icon } from './icons';
 import { BOOSTS } from '../data/shop';
 import type { BoostId } from '../data/shop';
 import type { CoinReport } from '../game/progress';
@@ -136,23 +137,28 @@ export class Screens {
       total += st.total;
     }
     const stars = this.progress.totalStars();
-    this.root.append(
+    const done = this.completedCount();
+    // Premier lancement : pas de compteurs à zéro ni de menus vides, juste JOUER.
+    if (done) this.root.append(
       el(
         'div',
         'main-stats',
         `<span><i class="star">★</i> <b>${stars}</b> / ${this.progress.plannedStars()}</span>
          <span><img src="${bouletIcon(18)}" alt=""> <b>${freed}</b> / ${total}</span>
-         <span>🛡️ <b>${this.progress.data.knights.length}</b> / ${KNIGHTS.length}</span>`,
+         <span>${icon('shield')} <b>${this.progress.data.knights.length}</b> / ${KNIGHTS.length}</span>`,
       ),
     );
 
     const next = this.nextLevel(actions);
+    // Un seul tap pour reprendre là où on en était.
     const play = button(
-      `<span class="pl">JOUER</span>${next ? `<small>${next.level.name}</small>` : ''}`,
+      `<span class="pl">${done ? 'CONTINUER' : 'JOUER'}</span>${next ? `<small>${done ? `Ère ${next.world.number} · ` : ''}${next.level.name}</small>` : ''}`,
       'primary play-btn',
-      () => this.eras(actions),
+      () => (next ? actions.play(next.level, next.world) : this.eras(actions)),
     );
     this.root.append(play);
+    if (done) this.root.append(button('Carte des ères', 'ghost map-btn', () => this.eras(actions)));
+    if (!done) return;
 
     const talent = TALENTS.find((t) => t.stars > stars);
     const tiles = el('div', 'main-tiles');
@@ -175,8 +181,15 @@ export class Screens {
     );
     this.root.append(tiles);
 
-    const cloud = { on: '☁️ Progression sauvegardée sur votre compte', syncing: '☁️ Synchronisation de la progression…', off: '💾 Progression sauvegardée sur cet appareil' }[this.progress.cloud];
+    const cloud = { on: icon('cloud') + ' Progression sauvegardée sur votre compte', syncing: icon('cloud') + ' Synchronisation de la progression…', off: icon('disk') + ' Progression sauvegardée sur cet appareil' }[this.progress.cloud];
     this.root.append(el('p', `save-state ${this.progress.cloud}`, cloud));
+  }
+
+  /** Nombre de niveaux terminés, toutes ères confondues. */
+  private completedCount(): number {
+    let n = 0;
+    for (const w of WORLDS) for (const l of w.levels) if (this.progress.record(l.id)?.completed) n++;
+    return n;
   }
 
   /** Prochain niveau à jouer (le premier ouvert et pas encore terminé). */
@@ -240,18 +253,18 @@ export class Screens {
             <span><img src="${bouletIcon(14)}" alt=""> ${st.freed} / ${st.total}</span>
             <span><i class="star">★</i> ${ws.got} / ${ws.max}</span>
             <span>${st.levelsDone} / ${st.levelsPlayable} niveaux</span>
-            <span>${st.bossBeaten ? '☠ Boss vaincu' : '☠ Boss à vaincre'}</span>
+            <span>${st.bossBeaten ? `${icon('skull')} Boss vaincu` : `${icon('skull')} Boss à vaincre`}</span>
           </div>`;
       } else if (open) {
-        body = `<div class="era-lock soon">🚧 En construction : bientôt jouable</div>`;
+        body = `<div class="era-lock soon">${icon('build')} En construction : bientôt jouable</div>`;
       } else {
         const prev = WORLDS[i - 1]!;
         const ps = this.progress.worldStatus(prev);
         const boss = bossOf(prev);
         body = `
           <div class="era-lock">
-            <b>🔒 Pour ouvrir cette ère :</b>
-            <span class="${ps.bossBeaten ? 'ok' : ''}">${ps.bossBeaten ? '✓' : '☠'} Vaincre ${lowerArticle(boss?.name ?? 'le boss')}</span>
+            <b>${icon('lock')} Pour ouvrir cette ère :</b>
+            <span class="${ps.bossBeaten ? 'ok' : ''}">${ps.bossBeaten ? icon('check') : icon('skull')} Vaincre ${lowerArticle(boss?.name ?? 'le boss')}</span>
             ${
               ps.total
                 ? `<span class="${ps.freed >= ps.quota ? 'ok' : ''}">${ps.freed >= ps.quota ? '✓' : '◯'} Secourir ${ps.quota} boulets (${Math.min(ps.freed, ps.quota)} / ${ps.quota})</span>`
@@ -312,14 +325,14 @@ export class Screens {
       <div class="era-hero-text"><p class="era-kicker">${world.era}</p><h1>${world.name}</h1></div>`;
     this.root.append(hero);
 
-    if (!st.levelsPlayable) this.root.append(el('p', 'era-soon', '🚧 Cette ère est en construction : ses niveaux arrivent bientôt.'));
+    if (!st.levelsPlayable) this.root.append(el('p', 'era-soon', `${icon('build')}` + ' Cette ère est en construction : ses niveaux arrivent bientôt.'));
     if (st.levelsPlayable) {
       const pct = st.total ? (st.freed / st.total) * 100 : 0;
       const mark = st.total ? (st.quota / st.total) * 100 : 50;
       const goal = el('div', 'era-goal');
       goal.innerHTML = `
         <div class="goal-row"><span><img src="${bouletIcon(16)}" alt=""> <b>${st.freed}</b> / ${st.total} boulets secourus</span>
-        <span class="${st.bossBeaten ? 'ok' : ''}">${st.bossBeaten ? '✓ Boss vaincu' : '☠ Boss à vaincre'}</span></div>
+        <span class="${st.bossBeaten ? 'ok' : ''}">${st.bossBeaten ? `${icon('check')} Boss vaincu` : `${icon('skull')} Boss à vaincre`}</span></div>
         <div class="goal-bar"><i style="width:${pct}%"></i><em style="left:${mark}%"></em></div>
         <p class="goal-hint">${
           !next
@@ -345,17 +358,17 @@ export class Screens {
             ? `Record ${fmt(rec.bestScore)}`
             : 'À jouer'
           : lvl.isBoss
-            ? '🔒 Terminez les 4 niveaux'
-            : '🔒 Terminez le niveau précédent';
+            ? `${icon('lock')} Terminez les 4 niveaux`
+            : `${icon('lock')} Terminez le niveau précédent`;
       node.innerHTML = `
-        <div class="num">${lvl.isBoss ? '☠' : lvl.number}</div>
+        <div class="num">${lvl.isBoss ? icon('skull') : lvl.number}</div>
         <div class="info">
           <div class="name">${lvl.name}</div>
           <div class="sub">${lvl.load && unlocked ? `${this.starsMini(lvl.id)} ` : ''}${status}</div>
           ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
           ${unlocked ? this.portraitRow(lvl, 30) : ''}
         </div>
-        ${unlocked ? '<span class="go">▶</span>' : ''}`;
+        ${unlocked ? `<span class="go">${icon('play')}</span>` : ''}`;
       if (unlocked) node.addEventListener('click', () => this.levelDetail(lvl, world, actions));
       if (unlocked && !rec?.completed && !focus) focus = node;
       path.append(node);
@@ -401,7 +414,7 @@ export class Screens {
     for (const t of TALENTS) {
       const on = stars >= t.stars;
       const item = el('div', `talent ${on ? 'on' : 'locked'}`);
-      item.innerHTML = `<span class="ti">${on ? t.icon : '🔒'}</span><div><b>${t.name}</b><p>${t.description}</p></div><span class="tstars">★ ${t.stars}</span>`;
+      item.innerHTML = `<span class="ti">${icon(on ? t.icon : 'lock')}</span><div><b>${t.name}</b><p>${t.description}</p></div><span class="tstars">★ ${t.stars}</span>`;
       list.append(item);
     }
     const star = SPECIAL_SKINS.find((k) => k.allStars);
@@ -431,8 +444,8 @@ export class Screens {
       card.innerHTML = '<h2>Vestiaire</h2>';
       const tabs = el('div', 'seg');
       tabs.append(
-        button('🎨 Apparence', t === 'skin' ? 'on' : '', () => render('skin')),
-        button('🛡️ Chevalier', t === 'knight' ? 'on' : '', () => render('knight')),
+        button(`${icon('palette')} Apparence`, t === 'skin' ? 'on' : '', () => render('skin')),
+        button(`${icon('shield')} Chevalier`, t === 'knight' ? 'on' : '', () => render('knight')),
       );
       card.append(tabs);
       if (t === 'skin') card.append(this.skinPicker(() => render('skin')));
@@ -579,9 +592,9 @@ export class Screens {
   }
 
   private muteButton(actions: MenuActions): HTMLButtonElement {
-    const mute = button(this.progress.data.muted ? '🔇' : '🔊', 'icon round', () => {
+    const mute = button(icon(this.progress.data.muted ? 'mute' : 'sound'), 'icon round', () => {
       actions.toggleMute();
-      mute.innerHTML = this.progress.data.muted ? '🔇' : '🔊';
+      mute.innerHTML = icon(this.progress.data.muted ? 'mute' : 'sound');
     });
     return mute;
   }
@@ -660,8 +673,8 @@ export class Screens {
       'equip-btn',
       () => this.wardrobe(actions, 'knight', () => reopen()),
     );
-    if (!this.progress.data.knights.length) kb.disabled = true;
-    card.append(kb);
+    // On ne montre le compagnon qu'une fois un chevalier délivré.
+    if (this.progress.data.knights.length) card.append(kb);
     const kit = this.progress.loadout();
     const boosts = el('div', 'kit');
     boosts.innerHTML = '<p class="kicker">Boosts à emporter</p>';
@@ -693,7 +706,9 @@ export class Screens {
           : 'Touchez un boost pour l’emporter. L’aimant est décompté au départ ; le bouclier et le canon seulement s’ils servent.',
       ),
     );
-    card.append(boosts);
+    // Les boosts arrivent après les premiers niveaux (ou dès qu'on en possède).
+    const owned = BOOSTS.some((b) => b.loadout && this.progress.boostCount(b.id) > 0);
+    if (owned || this.completedCount() >= 3) card.append(boosts);
 
     const act = el('div', 'actions');
     act.append(button('Retour', 'ghost', () => modal.remove()));
@@ -983,10 +998,10 @@ export class Screens {
     // 4. Pour finir : talents débloqués, et la suite.
     const showSummary = () => {
       const sec = stage(
-        f.newTalents.map((t) => `<div class="talent-unlock"><span>${t.icon}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join(''),
+        f.newTalents.map((t) => `<div class="talent-unlock"><span>${icon(t.icon)}</span><div><b>Nouveau talent : ${t.name}</b><p>${t.description}</p></div></div>`).join(''),
       );
       const act = el('div', 'actions end-actions');
-      const home = button('🏠', 'icon round home', opts.onHome);
+      const home = button(icon('home'), 'icon round home', opts.onHome);
       home.setAttribute('aria-label', 'Menu principal');
       act.append(home);
       act.append(button('Recommencer', '', opts.onReplay));

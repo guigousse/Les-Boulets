@@ -1895,11 +1895,18 @@ export class WorldRenderer {
       ctx.beginPath();
       ctx.arc(0, 0, 29, 0, TAU);
       ctx.fill();
-      ctx.fillStyle = pal.wallDark;
-      ctx.font = `22px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('☼', 0, 1);
+      // Soleil éteint : disque et huit rayons, dessinés.
+      ctx.strokeStyle = pal.wallDark;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, TAU);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        ctx.moveTo(Math.cos(a) * 9, Math.sin(a) * 9);
+        ctx.lineTo(Math.cos(a) * 13, Math.sin(a) * 13);
+      }
+      ctx.stroke();
     }
     ctx.restore();
   }

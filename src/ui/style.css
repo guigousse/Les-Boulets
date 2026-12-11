@@ -255,7 +255,7 @@ html, body {
 .era-card.locked { cursor: default; border-color: #6a6a6a; }
 .era-card.locked .era-art, .era-card.locked .era-band { filter: grayscale(1) brightness(.5) contrast(.9); }
 .era-card.locked h2 { color: #c8c8c8; text-shadow: 0 3px 0 #222, 0 4px 10px #000; }
-.era-card.locked::before { content: '🔒'; position: absolute; right: 12px; top: 16px; z-index: 2; font-size: 28px; filter: drop-shadow(0 2px 3px #000); }
+.era-card.locked::before { content: ''; width: 26px; height: 26px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 10.5h14V21H5z' fill='%23e9d9b8' stroke='%233a1d0c' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M8 10.5V8a4 4 0 0 1 8 0v2.5' fill='none' stroke='%23e9d9b8' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat; position: absolute; right: 12px; top: 16px; z-index: 2; font-size: 28px; filter: drop-shadow(0 2px 3px #000); }
 .era-card.soon:not(.locked) .era-art { filter: saturate(.6) brightness(.8); }
 
 /* ——— Menu d'une ère */
@@ -616,3 +616,16 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Pictogrammes dessinés (src/ui/icons.ts) */
+.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none;
+  fill: currentColor; stroke: #3a1d0c; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; overflow: visible; }
+.ico .d { fill: none; stroke: #3a1d0c; stroke-width: 1.8; stroke-linecap: round; }
+.ico .o { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.ico .h { fill: #3a1d0c; stroke: none; }
+.btn.icon .ico { width: 24px; height: 24px; vertical-align: middle; }
+.talent .ti .ico, .talent-unlock > span .ico { width: 28px; height: 28px; color: #ffd45c; }
+.talent.locked .ti .ico { color: #9a8a74; }
+.node .num .ico { width: 26px; height: 26px; vertical-align: middle; }
+.node .go .ico { width: 18px; height: 18px; vertical-align: middle; }
+.btn.map-btn { margin: 2px 0 4px; padding: 8px 20px; font: 16px var(--display); letter-spacing: 1px; }
