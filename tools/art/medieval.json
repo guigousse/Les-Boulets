@@ -1,0 +1,299 @@
+{
+  "era": "medieval",
+  "theme": "a cheerful medieval castle: grey stone, oak wood, wrought iron, royal red and gold heraldry, banners",
+  "sheets": [
+    {
+      "id": "props",
+      "note": "Objets jouables : ils fixent le style de l'ère (planche de référence des suivantes).",
+      "cols": 4,
+      "rows": 4,
+      "cells": [
+        {
+          "id": "bumper",
+          "size": 50,
+          "anchor": "center",
+          "desc": "round pinball bumper seen from above, shaped like a round knight's shield with a gold rim and a red and gold heraldic star in the middle"
+        },
+        {
+          "id": "bumper.lit",
+          "size": 50,
+          "anchor": "center",
+          "desc": "the same round shield bumper, lit up: brighter colors and a glowing white-gold center"
+        },
+        {
+          "id": "crest",
+          "size": 38,
+          "anchor": "center",
+          "desc": "round heraldic target seen from above: a small blue shield emblem with a silver lion, gold rim, unlit"
+        },
+        {
+          "id": "crest.lit",
+          "size": 38,
+          "anchor": "center",
+          "desc": "the same heraldic target, lit: glowing gold rim and bright colors"
+        },
+        {
+          "id": "bell",
+          "size": 40,
+          "anchor": "center",
+          "desc": "small bronze bell hanging from a short wooden beam, seen slightly from above"
+        },
+        {
+          "id": "bell.lit",
+          "size": 40,
+          "anchor": "center",
+          "desc": "the same bronze bell swinging and glowing gold, small motion lines"
+        },
+        {
+          "id": "brazier",
+          "size": 40,
+          "anchor": "feet",
+          "desc": "unlit iron brazier on three short legs, filled with dark coals"
+        },
+        {
+          "id": "brazier.lit",
+          "size": 40,
+          "anchor": "feet",
+          "desc": "the same iron brazier with bright orange flames"
+        },
+        {
+          "id": "lever.left",
+          "size": 40,
+          "anchor": "center",
+          "desc": "castle wall lever on a round iron base, wooden handle tilted to the left"
+        },
+        {
+          "id": "lever.right",
+          "size": 40,
+          "anchor": "center",
+          "desc": "the same castle wall lever, wooden handle tilted to the right"
+        },
+        {
+          "id": "jar",
+          "size": 38,
+          "anchor": "center",
+          "desc": "small round clay pot with a cork, a gold coin peeking out"
+        },
+        {
+          "id": "cage",
+          "size": 58,
+          "anchor": "center",
+          "desc": "round iron birdcage seen from above, empty inside, hanging ring on top"
+        },
+        {
+          "id": "portal",
+          "size": 84,
+          "anchor": "center",
+          "desc": "round magic stone portal seen from above, ring of carved stones with a swirling golden-blue vortex inside"
+        },
+        {
+          "id": "portal.off",
+          "size": 84,
+          "anchor": "center",
+          "desc": "the same round stone portal ring, dormant: grey stones, dark empty center"
+        },
+        {
+          "id": "coin",
+          "size": 22,
+          "anchor": "center",
+          "desc": "shiny gold coin with a crown stamped on it"
+        },
+        {
+          "id": "torch",
+          "size": 46,
+          "anchor": "feet",
+          "desc": "wall torch in an iron holder with a lively flame",
+          "decor": true
+        }
+      ]
+    },
+    {
+      "id": "enemies",
+      "note": "Ennemis : chaque animation sur une même rangée, même personnage d'une image à l'autre.",
+      "cols": 4,
+      "rows": 4,
+      "ref": "props",
+      "cells": [
+        {
+          "id": "guard.walk.0",
+          "size": 56,
+          "anchor": "feet",
+          "desc": "chubby castle guard in steel armor with a red tabard and a halberd, walking to the right, left foot forward (walk frame 1 of 4)"
+        },
+        {
+          "id": "guard.walk.1",
+          "size": 56,
+          "anchor": "feet",
+          "desc": "the exact same guard, walk frame 2 of 4: feet together, body slightly raised"
+        },
+        {
+          "id": "guard.walk.2",
+          "size": 56,
+          "anchor": "feet",
+          "desc": "the exact same guard, walk frame 3 of 4: right foot forward"
+        },
+        {
+          "id": "guard.walk.3",
+          "size": 56,
+          "anchor": "feet",
+          "desc": "the exact same guard, walk frame 4 of 4: feet together, body slightly lowered"
+        },
+        {
+          "id": "guard.hurt",
+          "size": 56,
+          "anchor": "feet",
+          "desc": "the exact same guard, hit: leaning back, eyes squeezed shut, helmet askew"
+        },
+        {
+          "id": "knight.idle",
+          "size": 60,
+          "anchor": "feet",
+          "desc": "brave knight in shining armor with a blue plume and a sword held low, facing right, standing"
+        },
+        {
+          "id": "knight.windup",
+          "size": 60,
+          "anchor": "feet",
+          "desc": "the exact same knight raising his sword high above his head, ready to strike"
+        },
+        {
+          "id": "knight.strike",
+          "size": 60,
+          "anchor": "feet",
+          "desc": "the exact same knight swinging his sword forward in a wide arc, with a white swoosh trail"
+        },
+        {
+          "id": "archer.idle",
+          "size": 56,
+          "anchor": "feet",
+          "desc": "crossbowman in a green hood and leather armor holding a crossbow, facing down toward the viewer"
+        },
+        {
+          "id": "archer.aim",
+          "size": 56,
+          "anchor": "feet",
+          "desc": "the exact same crossbowman aiming the loaded crossbow straight down toward the viewer, one eye closed"
+        },
+        {
+          "id": "archer.shoot",
+          "size": 56,
+          "anchor": "feet",
+          "desc": "the exact same crossbowman just after firing, crossbow recoiling up, small puff"
+        },
+        {
+          "id": "bolt",
+          "size": 26,
+          "anchor": "center",
+          "desc": "a single crossbow bolt pointing down, red fletching"
+        },
+        {
+          "id": "jailer.walk.0",
+          "size": 64,
+          "anchor": "feet",
+          "desc": "big round jailer in a brown leather apron with a ring of keys on his belt, walking right, walk frame 1 of 4"
+        },
+        {
+          "id": "jailer.walk.1",
+          "size": 64,
+          "anchor": "feet",
+          "desc": "the exact same jailer, walk frame 2 of 4"
+        },
+        {
+          "id": "jailer.walk.2",
+          "size": 64,
+          "anchor": "feet",
+          "desc": "the exact same jailer, walk frame 3 of 4"
+        },
+        {
+          "id": "jailer.walk.3",
+          "size": 64,
+          "anchor": "feet",
+          "desc": "the exact same jailer, walk frame 4 of 4"
+        }
+      ]
+    },
+    {
+      "id": "mages",
+      "note": "Mages : flottement en 2 images, préparation, lancer ; givre (bleu) puis confusion (violet).",
+      "cols": 4,
+      "rows": 3,
+      "ref": "props",
+      "cells": [
+        {
+          "id": "mageFrost.float.0",
+          "size": 72,
+          "anchor": "feet",
+          "desc": "old bearded frost wizard in a blue robe with silver stars and a tall pointed blue hat, holding a wooden staff topped with an icy crystal orb, facing right, floating (float frame 1 of 2)"
+        },
+        {
+          "id": "mageFrost.float.1",
+          "size": 72,
+          "anchor": "feet",
+          "desc": "the exact same frost wizard, float frame 2 of 2: a little higher, robe hem fluttering"
+        },
+        {
+          "id": "mageFrost.charge",
+          "size": 72,
+          "anchor": "feet",
+          "desc": "the exact same frost wizard raising his staff, the ice orb glowing bright with snowflakes swirling around it"
+        },
+        {
+          "id": "mageFrost.cast",
+          "size": 72,
+          "anchor": "feet",
+          "desc": "the exact same frost wizard thrusting his staff forward, a burst of icy light leaving the orb"
+        },
+        {
+          "id": "mageConfuse.float.0",
+          "size": 72,
+          "anchor": "feet",
+          "desc": "mischievous wizard in a purple robe with gold spirals and a tall crooked purple hat, holding a twisted staff topped with a swirling violet orb, facing right, floating (float frame 1 of 2)"
+        },
+        {
+          "id": "mageConfuse.float.1",
+          "size": 72,
+          "anchor": "feet",
+          "desc": "the exact same purple wizard, float frame 2 of 2: a little higher, robe hem fluttering"
+        },
+        {
+          "id": "mageConfuse.charge",
+          "size": 72,
+          "anchor": "feet",
+          "desc": "the exact same purple wizard raising his staff, the violet orb glowing with spinning spirals and question marks shapes made of light"
+        },
+        {
+          "id": "mageConfuse.cast",
+          "size": 72,
+          "anchor": "feet",
+          "desc": "the exact same purple wizard thrusting his staff forward, a burst of violet spirals leaving the orb"
+        },
+        {
+          "id": "spellFrost",
+          "size": 34,
+          "anchor": "center",
+          "desc": "a flying ball of ice magic with a short frosty trail"
+        },
+        {
+          "id": "spellConfuse",
+          "size": 34,
+          "anchor": "center",
+          "desc": "a flying ball of violet swirling magic with a short trail"
+        },
+        {
+          "id": "frost.overlay",
+          "size": 70,
+          "anchor": "center",
+          "desc": "a thin horizontal crust of ice and frost, like an icicle-covered bar, translucent light blue (to lay over a frozen flipper)",
+          "decor": true
+        },
+        {
+          "id": "stars",
+          "size": 40,
+          "anchor": "center",
+          "desc": "a small ring of three yellow dizzy stars",
+          "decor": true
+        }
+      ]
+    }
+  ]
+}

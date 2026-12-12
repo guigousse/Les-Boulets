@@ -98,6 +98,8 @@ import { Particles } from './particles';
 import * as M from './modern';
 import { drawBlock } from './blocks';
 import { drawCursedFlipper, drawMage, drawMageBolt } from './mages';
+import { drawSprite, hasArt, medievalFrame, sprite } from './sprites';
+import type { ArtFrame } from './sprites';
 import type { ModernEra } from './modern';
 
 const TAU = Math.PI * 2;
@@ -751,6 +753,17 @@ export class WorldRenderer {
     if (e instanceof AntiGrav) return M.drawAntiGrav(ctx, e, t);
     if (e instanceof ForceField) return M.drawForceField(ctx, e, t);
     if (e instanceof Booster) return M.drawBooster(ctx, e, t);
+    if (this.castle && hasArt('medieval')) {
+      const f = medievalFrame(e, t);
+      const sp = f && sprite('medieval', f.id);
+      if (f && sp) {
+        if (!e.alive) return;
+        if (e instanceof Enemy) this.drawEnemy(ctx, e, () => this.drawArt(ctx, f));
+        else this.drawArt(ctx, f);
+        if (e instanceof Mage) drawMageBolt(ctx, e, 200, s.runtime.rooms[e.room]!.originY + FLIPPER_Y, t);
+        return;
+      }
+    }
     if (e instanceof Mage) {
       if (!e.alive) return;
       this.drawEnemy(ctx, e, () => drawMage(ctx, e, t));
@@ -3650,6 +3663,20 @@ export class WorldRenderer {
   }
 
   /** Flipper en jade cerclé d'or. */
+  /** Image d'une entité, avec l'éclair blanc d'un coup reçu. */
+  private drawArt(ctx: CanvasRenderingContext2D, f: ArtFrame): void {
+    const sp = sprite('medieval', f.id);
+    if (!sp) return;
+    const o = { flip: f.flip, scale: f.scale };
+    drawSprite(ctx, sp, f.x, f.y, o);
+    if (f.flash) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      drawSprite(ctx, sp, f.x, f.y, { ...o, alpha: f.flash * 0.55 });
+      ctx.restore();
+    }
+  }
+
   private drawFlipper(ctx: CanvasRenderingContext2D, f: Flipper): void {
     const tip = flipperTip(f);
     const a = f.angle;
