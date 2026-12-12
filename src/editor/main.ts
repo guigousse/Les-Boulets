@@ -420,7 +420,7 @@ function renderTop(): void {
   u.disabled = !undo.length;
   const r = btn('↷', 'btn small', doRedo);
   r.disabled = !redo.length;
-  top.append(u, r, btn('▶ Tester', 'btn small', testRoom), btn('Copier', 'btn small primary', copyExport));
+  top.append(u, r, btn('▶ Tester', 'btn small', testRoom), btn('Exporter', 'btn small primary', copyExport));
   gridBtn.textContent = grid ? `▦ ${grid}` : '▦ off';
   gridBtn.classList.toggle('off', !grid);
 }
@@ -446,29 +446,58 @@ function setGrid(g: number): void {
 const gridBtn = btn('', 'ed-grid', () => setGrid(GRID_STEPS[(GRID_STEPS.indexOf(grid) + 1) % GRID_STEPS.length]!));
 stage.append(gridBtn);
 
-async function copyExport(): Promise<void> {
-  const text = exportDraft(draft);
-  let ok = false;
+/** Copie dans le presse-papiers : l'API moderne, sinon la sélection + « copier » (WebView iOS). */
+async function copyText(text: string, ta?: HTMLTextAreaElement): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
-    ok = true;
+    return true;
+  } catch {
+    /* refusé : on passe par la sélection */
+  }
+  const area = ta ?? el('textarea');
+  if (!ta) {
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+  }
+  area.focus();
+  area.select();
+  area.setSelectionRange(0, text.length);
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
   } catch {
     ok = false;
   }
+  if (!ta) area.remove();
+  return ok;
+}
+
+async function copyExport(): Promise<void> {
+  const text = exportDraft(draft);
+  const ok = await copyText(text);
   const modal = el('div', 'ed-modal');
   const card = el('div', 'card');
-  card.append(el('h2', '', ok ? 'Copié !' : 'Code de la salle'));
-  card.append(el('p', 'ed-note', ok ? 'Le code est dans le presse-papiers : colle-le dans la conversation.' : 'Sélectionne tout le texte et copie-le pour me l’envoyer.'));
+  const n = draft.room.elements.length;
+  const title = el('h2', '', ok ? 'Salle copiée !' : 'Exporter la salle');
+  card.append(title);
+  card.append(el('p', 'ed-note', `Toute la salle : ${n} élément${n > 1 ? 's' : ''}, sorties et énigmes.`));
+  const note = el('p', 'ed-note', ok ? 'Le code est dans le presse-papiers : colle-le dans la conversation.' : 'Touche « Copier », puis colle le code dans la conversation.');
+  card.append(note);
   const ta = el('textarea');
   ta.value = text;
-  ta.readOnly = true;
   card.append(ta);
   const row = el('div', 'ed-row');
   row.append(
-    btn('Tout sélectionner', 'btn small', () => {
-      ta.focus();
-      ta.select();
-      ta.setSelectionRange(0, text.length);
+    btn('Copier', 'btn small primary', async () => {
+      if (await copyText(text, ta)) {
+        title.textContent = 'Salle copiée !';
+        note.textContent = 'Le code est dans le presse-papiers : colle-le dans la conversation.';
+        toast('Copié !');
+      } else {
+        note.textContent = 'La copie est bloquée : le texte est sélectionné, utilise « Copier » du menu iOS.';
+      }
     }),
   );
   if (navigator.share) row.append(btn('Partager', 'btn small', () => void navigator.share({ text }).catch(() => {})));
@@ -678,6 +707,8 @@ function renderList(body: HTMLElement): void {
     body.append(el('p', 'ed-note', 'La salle est vide.'));
     return;
   }
+  const n = draft.room.elements.length;
+  body.append(btn(`Exporter toute la salle (${n} élément${n > 1 ? 's' : ''})`, 'btn primary ed-export', copyExport));
   const list = el('div', 'ed-list');
   draft.room.elements.forEach((e, i) => {
     const h = handlesFor(e)[0];
