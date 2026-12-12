@@ -189,6 +189,11 @@
   "h": 72.0,
   "anchor": "feet"
  },
+ "mirror": {
+  "w": 43.7,
+  "h": 44.0,
+  "anchor": "center"
+ },
  "portal": {
   "w": 83.6,
   "h": 84.0,
