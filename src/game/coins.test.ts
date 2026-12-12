@@ -6,7 +6,7 @@ import { allLevels, findLevel } from '../data/worlds';
 import { coinPositions, levelCoinTotal } from '../data/coins';
 import { BOOSTS } from '../data/shop';
 import { ROOM_W } from '../data/geometry';
-import { BonusCoin, Coin, Jar } from './entities';
+import { BonusCoin, Coin, Gear, Jar } from './entities';
 import { MemoryStorage, Progress } from './progress';
 import { AIM_CANNON_SPEED, AIM_CANNON_SWEEP, CANNON, CANNON_TURN_SLOW, GameSession, SHIELD_Y, STEP } from './session';
 import type { InputState } from './session';
@@ -46,7 +46,7 @@ function bot(s: GameSession, seconds: number, rand: () => number): void {
     const gr = s.geared;
     const eject =
       (!!sp && sp.t > 0.6 && i % 2 === 0 && (off < 0.15 || (Math.sin(sp.aim) < -0.6 && rand() < 0.1))) ||
-      (!!gr && gr.t > 0.4 && i % 2 === 0 && Math.sin(gr.g.slotAngle(gr.slot)) < -0.3);
+      (!!gr && gr.t > 0.4 && i % 2 === 0 && s.canEjectGear() && Math.sin(gr.g.slotAngle(gr.slot)) < -0.3);
     s.update(STEP, { left, right, nudge: launch || eject || (!s.awaitingLaunch && !s.spinning && rand() < 0.002) });
   }
 }
@@ -93,6 +93,8 @@ describe('pièces', () => {
         if (!(e instanceof Coin) && !(e instanceof Jar)) continue;
         if (t.runtime.rooms[e.room]!.sectionIndex !== si) continue;
         if (e instanceof Jar) jars++;
+        // Pièce logée dans un engrenage : elle tourne avec lui (parfois hors du terrain).
+        if (t.runtime.entities.some((g) => g instanceof Gear && g.coins.some((c) => c.coin === e))) continue;
         const ly = e.y - t.runtime.rooms[e.room]!.originY;
         expect(e.x).toBeGreaterThan(30);
         expect(e.x).toBeLessThan(370);

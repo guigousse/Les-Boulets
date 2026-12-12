@@ -54,7 +54,9 @@ describe('tables : placement', () => {
           return r !== null && 'x' in e && 'y' in e ? [{ e, r, x: e.x, y: e.y }] : [];
         });
         for (const a of round) {
-          if (a.x - a.r < 22 || a.x + a.r > 378 || a.y - a.r < 22 || a.y + a.r > 500) bad.push(`salle ${room.id} : ${a.e.type} hors du plateau`);
+          // Un engrenage centré sur un bord est à moitié dehors : c'est voulu.
+          const onEdge = a.e.type === 'gear' && (a.x <= 20 || a.x >= 380);
+          if (!onEdge && (a.x - a.r < 22 || a.x + a.r > 378 || a.y - a.r < 22 || a.y + a.r > 500)) bad.push(`salle ${room.id} : ${a.e.type} hors du plateau`);
           for (const b of round)
             if (a !== b && a.x <= b.x && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + 8)
               bad.push(`salle ${room.id} : ${a.e.type} (${a.x},${a.y}) trop près de ${b.e.type} (${b.x},${b.y})`);

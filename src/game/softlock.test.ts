@@ -52,7 +52,7 @@ describe('aucun blocage du boulet', () => {
             b.vx = b.vy = 0;
             let ok = false;
             for (let i = 0; i < 25 / STEP && !ok; i++) {
-              const eject = ((!!s.spinning && s.spinning.t > 1) || (!!s.geared && s.geared.t > 0.5)) && i % 2 === 0;
+              const eject = ((!!s.spinning && s.spinning.t > 1) || (!!s.geared && s.geared.t > 0.5 && s.canEjectGear())) && i % 2 === 0;
               s.update(STEP, { left: false, right: false, nudge: eject });
               ok = s.status !== 'playing' || b.y - r.originY > 560 || s.currentRoom !== r.index;
             }

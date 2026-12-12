@@ -262,7 +262,7 @@ export function drawHud(
   L.boosts.forEach((p, i) => drawBoostButton(ctx, p, boosts[i]!, time));
   // Secousse : disque de pierre cerclé d'or.
   const n = L.nudge;
-  if (!L.launch && (s.spinning || s.geared)) drawEjectButton(ctx, n, time);
+  if (!L.launch && (s.spinning || s.geared)) drawEjectButton(ctx, n, time, !s.geared || s.canEjectGear());
   else if (!L.launch) {
   const ready = s.nudgeCharge >= 1;
   const ng = ctx.createRadialGradient(n.x - 8, n.y - 10, 4, n.x, n.y, n.r);
@@ -491,17 +491,19 @@ function easeOutBack(x: number): number {
 }
 
 /** ÉJECTER : remplace la secousse tant que le boulet est retenu dans un tourbillon. */
-function drawEjectButton(ctx: CanvasRenderingContext2D, n: { x: number; y: number; r: number }, time: number): void {
-  const pulse = 0.5 + Math.sin(time * 8) * 0.5;
+function drawEjectButton(ctx: CanvasRenderingContext2D, n: { x: number; y: number; r: number }, time: number, enabled = true): void {
+  const pulse = enabled ? 0.5 + Math.sin(time * 8) * 0.5 : 0;
   const r = n.r + 4;
   ctx.save();
-  ctx.globalAlpha = 0.35 + pulse * 0.35;
+  // Boulet hors du terrain (engrenage à cheval sur un bord) : bouton éteint.
+  const dim = enabled ? 1 : 0.35;
+  ctx.globalAlpha = (0.35 + pulse * 0.35) * dim;
   ctx.strokeStyle = GOLD;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(n.x, n.y, r + 6 + pulse * 4, 0, TAU);
   ctx.stroke();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = dim;
   const g = ctx.createRadialGradient(n.x - 8, n.y - 10, 4, n.x, n.y, r);
   g.addColorStop(0, '#ffe08a');
   g.addColorStop(1, '#b8741a');
@@ -512,8 +514,9 @@ function drawEjectButton(ctx: CanvasRenderingContext2D, n: { x: number; y: numbe
   ctx.strokeStyle = '#3a2208';
   ctx.lineWidth = 4;
   ctx.stroke();
-  ctx.restore();
+  ctx.globalAlpha = dim;
   outlined(ctx, 'ÉJECTER', n.x, n.y + 1, 12, CREAM);
+  ctx.restore();
 }
 
 /** Pièce d'or (compteur du HUD, boutique). */

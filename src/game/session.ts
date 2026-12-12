@@ -754,7 +754,9 @@ export class GameSession {
       if (pressed) this.launch();
     } else if (pressed) {
       if (this.spinning) this.ejectVortex();
-      else if (this.geared) this.ejectGear();
+      else if (this.geared) {
+        if (!this.ejectGear()) this.sink.sfx('clank', 0.4);
+      }
       else this.tryNudge();
     }
 
@@ -902,7 +904,7 @@ export class GameSession {
     this.sink.sfx('clank', 1);
     this.sink.fx('spark', b.x, b.y, 10);
     this.shake = Math.min(14, this.shake + 3);
-    this.hooks.popup('ÉJECTER !', g.x, g.y - g.r - 18, '#ffd23a');
+    this.hooks.popup('ÉJECTER !', Math.min(WALL_R - 60, Math.max(WALL_L + 60, g.x)), g.y - g.r - 18, '#ffd23a');
   }
 
   private updateGear(dt: number): void {
@@ -917,10 +919,25 @@ export class GameSession {
     this.stuckTimer = 0;
   }
 
+  /**
+   * On ne s'éjecte que si le boulet est au-dessus du terrain, et qu'il en
+   * sortirait sans traverser le mur (engrenages à cheval sur les bords).
+   */
+  canEjectGear(): boolean {
+    const s = this.geared;
+    if (!s) return false;
+    const g = s.g;
+    const b = this.ball;
+    const a = g.slotAngle(s.slot);
+    const ox = g.x + Math.cos(a) * (g.r + b.r + 2);
+    const inside = (x: number) => x >= WALL_L + b.r && x <= WALL_R - b.r;
+    return inside(b.x) && inside(ox);
+  }
+
   /** ÉJECTER : le boulet jaillit de son creux, vers l'extérieur de l'engrenage. */
   ejectGear(): boolean {
     const s = this.geared;
-    if (!s) return false;
+    if (!s || !this.canEjectGear()) return false;
     const g = s.g;
     const b = this.ball;
     this.geared = null;

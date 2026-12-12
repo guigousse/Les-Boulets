@@ -144,6 +144,36 @@ describe('engrenage', () => {
   });
 });
 
+describe('engrenage à cheval sur un bord', () => {
+  test('on ne s’éjecte que si le boulet est au-dessus du terrain', () => {
+    const s = room([{ type: 'gear', x: 20, y: 300, r: 70, speed: -0.2, coins: 0 }]);
+    const g = s.runtime.entities.find((e): e is Gear => e instanceof Gear)!;
+    // Un creux tourné vers le mur (hors du terrain).
+    let slot = 0;
+    for (let i = 0; i < g.teeth; i++) if (Math.cos(g.slotAngle(i)) < Math.cos(g.slotAngle(slot))) slot = i;
+    const a = g.slotAngle(slot);
+    s.ball.x = g.x + Math.cos(a) * g.slotR;
+    s.ball.y = g.y + Math.sin(a) * g.slotR;
+    s.ball.vx = s.ball.vy = 0;
+    s.update(STEP, idle);
+    expect(s.geared).not.toBeNull();
+    expect(s.canEjectGear()).toBe(false);
+    s.update(STEP, { left: false, right: false, nudge: true });
+    expect(s.geared).not.toBeNull();
+    // L'engrenage tourne : le creux revient au-dessus du terrain, on peut sortir.
+    let ok = false;
+    for (let i = 0; i < 6 / STEP && !ok; i++) {
+      s.update(STEP, idle);
+      ok = s.canEjectGear();
+    }
+    expect(ok).toBe(true);
+    expect(s.ball.x).toBeGreaterThan(20);
+    s.update(STEP, { left: false, right: false, nudge: true });
+    expect(s.geared).toBeNull();
+    expect(s.ball.x).toBeGreaterThan(20 + s.ball.r);
+  });
+});
+
 describe('train', () => {
   test('aller à droite sur la voie du haut, retour à gauche sur celle du bas ; casser le wagon libère le boulet', () => {
     const s = room([{ type: 'train', y: 150, y2: 310, bouletId: 'bt', hp: 10, period: 1, speed: 400 }]);

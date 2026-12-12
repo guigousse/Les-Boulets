@@ -1617,6 +1617,10 @@ export class WallPipe extends PipeMouth {
   }
 }
 
+/** Bords du plateau (murs latéraux). */
+const TRACK_L = 20;
+const TRACK_R = 380;
+
 /** Engrenage : rayon des dents (cercles) et profondeur des creux. */
 export const GEAR_TOOTH = 11;
 export const GEAR_DEPTH = 29;
@@ -1690,9 +1694,12 @@ export class Gear extends Entity {
     this.angle += this.omega * dt;
     this.place(dt);
     if (this.rest > 0) return;
-    // Le boulet descendu au fond d'un creux s'y coince.
+    // Le boulet descendu au fond d'un creux s'y coince ; poussé hors du terrain
+    // par une dent (engrenage à cheval sur un bord), il est repris dans un creux.
     const b = h.ballPos();
-    if (Math.hypot(b.x - this.x, b.y - this.y) < this.slotR + 4) h.catchGear(this);
+    const d = Math.hypot(b.x - this.x, b.y - this.y);
+    const out = b.x < TRACK_L + 2 || b.x > TRACK_R - 2;
+    if (d < this.slotR + 4 || (out && d < this.r + b.r)) h.catchGear(this);
   }
 }
 
@@ -1701,9 +1708,6 @@ export const TRAIN_CAR = 58;
 export const TRAIN_GAP = 10;
 export const TRAIN_HALF = 17;
 export const TRAIN_CARS = 4;
-/** Bords du plateau que le train traverse. */
-const TRACK_L = 20;
-const TRACK_R = 380;
 
 export interface TrainCar {
   /** Distance du nez de la voiture à celui de la locomotive. */

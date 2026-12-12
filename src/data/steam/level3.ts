@@ -5,7 +5,8 @@ import type { LevelDef } from '../types';
  * souffleurs, qui gonflent leur soufflet puis soufflent le boulet vers le trou.
  *   1A–1B  Les Ateliers    un automate, puis un tuyau pour monter
  *   2      La Chaîne       2 jauges en 15 s malgré l'automate
- *   3A–3B  Le Beffroi      un engrenage, puis l'automate et la jauge
+ *   3A–3B  Le Beffroi      trois engrenages à cheval sur les bords, puis
+ *                         l'automate et la jauge
  */
 export function steam3(): LevelDef {
   return {
@@ -82,13 +83,17 @@ export function steam3(): LevelDef {
           {
             id: '3A',
             label: '3A',
-            exit: { side: 'right' },
+            exit: { side: 'left' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'gear', x: 200, y: 250, r: 70, speed: -0.18, coins: 3 },
-              { type: 'wallPipe', id: 'b-jet', side: 'left', y: 380, mode: 'steam', period: 3.2, on: 1.1 },
-              { type: 'bumper', x: 310, y: 330, r: 20 },
-              { type: 'hint', x: 200, y: 440, text: 'Monte à droite', icon: 'climb' },
+              // Trois engrenages en quinconce, à cheval sur les bords : leur face
+              // intérieure monte. Coincé hors du terrain, on attend qu'il revienne.
+              { type: 'gear', x: 380, y: 160, r: 70, speed: 0.16, coins: 2 },
+              { type: 'gear', x: 20, y: 300, r: 70, speed: -0.16, coins: 2 },
+              { type: 'gear', x: 380, y: 430, r: 70, speed: 0.16, coins: 2 },
+              { type: 'bumper', x: 200, y: 360, r: 20 },
+              { type: 'coins', path: [200, 260, 200, 180], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Les engrenages montent', icon: 'climb' },
             ],
           },
           {

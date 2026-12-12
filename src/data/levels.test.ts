@@ -40,8 +40,14 @@ function validate(def: LevelDef): void {
         expect(e.y).toBeGreaterThanOrEqual(20);
         if (e.type === 'current' && e.sluice) expect(sluices).toContain(e.sluice);
       } else if ('x' in e && 'y' in e) {
-        expect(e.x).toBeGreaterThan(20);
-        expect(e.x).toBeLessThan(380);
+        // Un engrenage peut être centré sur un bord (à cheval sur le mur).
+        if (e.type === 'gear') {
+          expect(e.x).toBeGreaterThanOrEqual(20);
+          expect(e.x).toBeLessThanOrEqual(380);
+        } else {
+          expect(e.x).toBeGreaterThan(20);
+          expect(e.x).toBeLessThan(380);
+        }
         expect(e.y).toBeGreaterThan(20);
         expect(e.y).toBeLessThan(560);
       }
