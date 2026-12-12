@@ -96,7 +96,8 @@ export function medievalFrame(e: Entity, t: number): ArtFrame | null {
     return { id, x: e.x, y: e.y + 24, flip: e.dir < 0, flash };
   }
   if (e instanceof Crossbowman) return { id: e.aim > 0.85 ? 'archer.shoot' : e.aim > 0 ? 'archer.aim' : 'archer.idle', x: e.x, y: e.y + 20, flash };
-  if (e instanceof Roamer) return { id: `jailer.walk.${cycle(t, 6, 4)}`, x: e.x, y: e.y + 26, flip: e.dir < 0, flash };
+  // Geôlier encore enfermé : ses yeux derrière les barreaux (dessin en code).
+  if (e instanceof Roamer) return !e.released ? null : { id: `jailer.walk.${cycle(t, 6, 4)}`, x: e.x, y: e.y + 26, flip: e.dir < 0, flash };
   if (e instanceof Mage) {
     const base = e.spell === 'frost' ? 'mageFrost' : 'mageConfuse';
     const id = e.bolt >= 0 ? `${base}.cast` : e.charge > 0 ? `${base}.charge` : `${base}.float.${cycle(t, 2.5, 2)}`;

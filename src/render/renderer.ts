@@ -758,8 +758,12 @@ export class WorldRenderer {
       const sp = f && sprite('medieval', f.id);
       if (f && sp) {
         if (!e.alive) return;
+        // Ce qui accompagne le corps : mire et carreaux, zone et alerte du coup d'épée.
+        if (e instanceof Crossbowman) this.drawCrossbowShots(ctx, e, pal);
+        if (e instanceof Swordsman) this.drawSwordZone(ctx, e);
         if (e instanceof Enemy) this.drawEnemy(ctx, e, () => this.drawArt(ctx, f));
         else this.drawArt(ctx, f);
+        if (e instanceof Swordsman) this.drawSwordAlert(ctx, e);
         if (e instanceof Mage) drawMageBolt(ctx, e, 200, s.runtime.rooms[e.room]!.originY + FLIPPER_Y, t);
         return;
       }
@@ -2324,18 +2328,7 @@ export class WorldRenderer {
   /** Chevalier à l'épée : armure complète, écu, et la lame qui se lève avant le coup. */
   private drawSwordsman(ctx: CanvasRenderingContext2D, k: Swordsman, pal: Palette): void {
     const d = k.dir;
-    // Zone de portée pendant la préparation.
-    if (k.state === 'windup') {
-      const p = k.stateT / SWORD_WINDUP;
-      ctx.fillStyle = `rgba(255,80,60,${0.08 + p * 0.18})`;
-      ctx.beginPath();
-      ctx.arc(k.x, k.y, SWORD_REACH, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = `rgba(255,120,90,${0.4 + p * 0.5})`;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
+    this.drawSwordZone(ctx, k);
     ctx.save();
     ctx.translate(k.x, k.y);
     if (k.hurt > 0) ctx.translate((Math.random() - 0.5) * 4, 0);
@@ -2404,54 +2397,39 @@ export class WorldRenderer {
     ctx.ellipse(0, -32, 9, 4, 0, 0, TAU);
     ctx.fill();
     ctx.restore();
-    if (k.state === 'windup') {
-      ctx.font = `20px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#1a0d05';
-      ctx.strokeText('!', k.x + d * 26, k.y - 58);
-      ctx.fillStyle = '#ff5a5a';
-      ctx.fillText('!', k.x + d * 26, k.y - 58);
-    }
+    this.drawSwordAlert(ctx, k);
+  }
+
+  /** Zone de portée du chevalier pendant la préparation (avec ou sans image). */
+  private drawSwordZone(ctx: CanvasRenderingContext2D, k: Swordsman): void {
+    if (k.state !== 'windup') return;
+    const p = k.stateT / SWORD_WINDUP;
+    ctx.fillStyle = `rgba(255,80,60,${0.08 + p * 0.18})`;
+    ctx.beginPath();
+    ctx.arc(k.x, k.y, SWORD_REACH, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255,120,90,${0.4 + p * 0.5})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  /** « ! » au-dessus du chevalier qui va frapper. */
+  private drawSwordAlert(ctx: CanvasRenderingContext2D, k: Swordsman): void {
+    if (k.state !== 'windup') return;
+    ctx.font = `20px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#1a0d05';
+    ctx.strokeText('!', k.x + k.dir * 26, k.y - 58);
+    ctx.fillStyle = '#ff5a5a';
+    ctx.fillText('!', k.x + k.dir * 26, k.y - 58);
   }
 
   /** Arbalétrier : capuche et arbalète ; ligne de mire rouge puis carreaux en vol. */
   private drawCrossbow(ctx: CanvasRenderingContext2D, c: Crossbowman, pal: Palette): void {
-    if (c.aim > 0) {
-      ctx.strokeStyle = `rgba(255,60,60,${0.25 + c.aim * 0.55})`;
-      ctx.lineWidth = 1 + c.aim * 1.5;
-      ctx.beginPath();
-      ctx.moveTo(c.x, c.y);
-      ctx.lineTo(c.aimX, c.aimY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.strokeStyle = `rgba(255,60,60,${0.5 + c.aim * 0.5})`;
-      ctx.beginPath();
-      ctx.arc(c.aimX, c.aimY, 16 - c.aim * 6, 0, TAU);
-      ctx.stroke();
-    }
-    for (const q of c.bolts) {
-      const a = Math.atan2(q.vy, q.vx);
-      ctx.save();
-      ctx.translate(q.x, q.y);
-      ctx.rotate(a);
-      ctx.strokeStyle = '#6a4a24';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-14, 0);
-      ctx.lineTo(6, 0);
-      ctx.stroke();
-      ctx.fillStyle = '#c8ced8';
-      ctx.beginPath();
-      ctx.moveTo(10, 0);
-      ctx.lineTo(4, -3.5);
-      ctx.lineTo(4, 3.5);
-      ctx.fill();
-      ctx.fillStyle = pal.red;
-      ctx.fillRect(-15, -3, 4, 6);
-      ctx.restore();
-    }
+    this.drawCrossbowShots(ctx, c, pal);
     const aim = Math.atan2(c.aimY - c.y || 1, c.aimX - c.x);
     ctx.save();
     ctx.translate(c.x, c.y);
@@ -2484,6 +2462,76 @@ export class WorldRenderer {
     ctx.arc(20, 0, 11, -1.4, 1.4);
     ctx.stroke();
     ctx.restore();
+  }
+
+  /** Ligne de mire de l'arbalétrier et carreaux en vol (avec ou sans image). */
+  private drawCrossbowShots(ctx: CanvasRenderingContext2D, c: Crossbowman, pal: Palette): void {
+    if (c.aim > 0) {
+      ctx.strokeStyle = `rgba(255,60,60,${0.25 + c.aim * 0.55})`;
+      ctx.lineWidth = 1 + c.aim * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(c.aimX, c.aimY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = `rgba(255,60,60,${0.5 + c.aim * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(c.aimX, c.aimY, 16 - c.aim * 6, 0, TAU);
+      ctx.stroke();
+    }
+    for (const q of c.bolts) {
+      const a = Math.atan2(q.vy, q.vx);
+      const ux = Math.cos(a);
+      const uy = Math.sin(a);
+      // Traînée claire derrière le carreau, pour le voir filer.
+      const tr = ctx.createLinearGradient(q.x - ux * 50, q.y - uy * 50, q.x, q.y);
+      tr.addColorStop(0, 'rgba(255,240,200,0)');
+      tr.addColorStop(1, 'rgba(255,240,200,0.7)');
+      ctx.strokeStyle = tr;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(q.x - ux * 50, q.y - uy * 50);
+      ctx.lineTo(q.x - ux * 16, q.y - uy * 16);
+      ctx.stroke();
+      // Carreau au trait épais du jeu : tige de bois, pointe d'acier, empennage rouge.
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      ctx.rotate(a);
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#2a1b14';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(-18, 0);
+      ctx.lineTo(8, 0);
+      ctx.stroke();
+      ctx.strokeStyle = '#a8743c';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.fillStyle = pal.red;
+      ctx.strokeStyle = '#2a1b14';
+      ctx.lineWidth = 2;
+      for (const sy of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(-20, 0);
+        ctx.lineTo(-24, sy * 7);
+        ctx.lineTo(-13, sy * 2);
+        ctx.lineTo(-11, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#dfe4ec';
+      ctx.beginPath();
+      ctx.moveTo(17, 0);
+      ctx.lineTo(6, -6);
+      ctx.lineTo(8, 0);
+      ctx.lineTo(6, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   /** Bumper médiéval : rondache écartelée à umbo de bronze. */
   private drawBumperCastle(ctx: CanvasRenderingContext2D, b: Bumper, pal: Palette): void {
