@@ -29,6 +29,7 @@ import { BOSS_PHASES, SLAM_RANGE, SLAM_WINDUP,
   Totem,
   Vortex,
   BonusCoin,
+  SpilledCoin,
   Coin,
   Jar,
   RedCoin,
@@ -94,7 +95,7 @@ import { drawRampDeck, drawRampMouth, drawSecret } from './ramps';
 import * as B from './bosses';
 import * as A from './aztec';
 import type { BossLook } from './bosses';
-import { Particles } from './particles';
+import { drawStar, Particles } from './particles';
 import * as M from './modern';
 import { drawBlock } from './blocks';
 import { drawCursedFlipper, drawMage, drawMageBolt } from './mages';
@@ -753,6 +754,14 @@ export class WorldRenderer {
     if (e instanceof AntiGrav) return M.drawAntiGrav(ctx, e, t);
     if (e instanceof ForceField) return M.drawForceField(ctx, e, t);
     if (e instanceof Booster) return M.drawBooster(ctx, e, t);
+    // Pièce lâchée par le boulet frappé : elle clignote avant de s'évanouir.
+    if (e instanceof SpilledCoin) {
+      if (!e.alive) return;
+      if (e.life < 1 && Math.floor(this.time * 12) % 2 === 0) return;
+      const sp = this.castle ? sprite('medieval', 'coin') : null;
+      if (sp) return drawSprite(ctx, sp, e.x, e.y + Math.sin(this.time * 3 + e.x) * 1.5);
+      return this.drawCoin(ctx, e);
+    }
     if (this.castle && hasArt('medieval')) {
       const f = medievalFrame(e, t);
       const sp = f && sprite('medieval', f.id);
@@ -3911,6 +3920,7 @@ export class WorldRenderer {
     let mood: Mood = 'idle';
     if (s.status === 'complete') mood = 'happy';
     else if (this.hitMood > 0) mood = 'hit';
+    else if (s.stun > 0) mood = 'dizzy';
     else if (s.jamFlash > 0) mood = 'scared';
     // En feu (combo ×5, puis ×10) : le boulet s'énerve, puis devient furieux.
     else if (fire === 2) mood = 'furious';
@@ -3936,6 +3946,21 @@ export class WorldRenderer {
       knightColor: s.knightColor ?? undefined,
       character: s.skin ?? undefined,
     });
+    if (s.stun > 0) {
+      // Étourdi : trois étoiles tournent au-dessus de sa tête.
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, s.stun / 0.3);
+      ctx.fillStyle = '#ffd45c';
+      ctx.strokeStyle = '#2a1b14';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 3; i++) {
+        const a = this.time * 6 + (i * TAU) / 3;
+        drawStar(ctx, b.x + Math.cos(a) * b.r * 1.3, b.y - b.r * 1.15 + Math.sin(a) * b.r * 0.4, 5, a);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     if (b.frozen && s.spawnTimer > 0) {
       ctx.strokeStyle = `rgba(255,212,92,${s.spawnTimer})`;
       ctx.lineWidth = 3;

@@ -1,4 +1,4 @@
-import { COMBO_PER_LEVEL, RunState, START_BALLS } from './scoring';
+import { COMBO_PER_LEVEL, HIT_COIN_LOSS, RunState, START_BALLS } from './scoring';
 import { PuzzleState } from './puzzles';
 import { emptySave, MemoryStorage, Progress } from './progress';
 import type { LevelResult } from './progress';
@@ -33,6 +33,22 @@ describe('combo et score', () => {
     expect(r.multiplier).toBe(4);
     r.jam();
     expect(r.multiplier).toBe(3);
+  });
+
+  test('un coup d’ennemi : un cran de multiplicateur en moins, quelques pièces lâchées', () => {
+    const r = new RunState();
+    for (let i = 0; i < COMBO_PER_LEVEL * 4; i++) r.hit(10);
+    r.coins = 10;
+    expect(r.multiplier).toBe(5);
+    expect(r.struck()).toBe(HIT_COIN_LOSS);
+    expect(r.multiplier).toBe(4);
+    expect(r.coins).toBe(10 - HIT_COIN_LOSS);
+    // Bourse presque vide : il ne lâche que ce qu'il a ; jamais sous le plancher de combo.
+    r.coins = 1;
+    r.comboFloor = COMBO_PER_LEVEL * 3;
+    expect(r.struck()).toBe(1);
+    expect(r.coins).toBe(0);
+    expect(r.multiplier).toBe(4);
   });
 
   test('3 boulets au départ ; chaque boulet libéré en ajoute un', () => {

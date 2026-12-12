@@ -108,6 +108,8 @@ export interface Hooks {
   enemyDamage(): number;
   /** Projette le boulet (coup d'épée, carreau d'arbalète). */
   pushBall(vx: number, vy: number): void;
+  /** Une attaque ennemie touche le boulet : combo −1, pièces lâchées, étourdi. */
+  ballHit(x: number, y: number): void;
   /** Un bouton mural lève la herse `id` (et libère ce qu'elle retient). */
   openGate(id: string): void;
   /** Accélération ajoutée au boulet pendant ce pas (jets de vapeur, souffleries, apesanteur). */
@@ -715,6 +717,21 @@ export class BonusCoin extends Coin {
   }
 }
 
+/** Pièce lâchée par le boulet frappé : à rattraper avant qu'elle s'évanouisse. */
+export class SpilledCoin extends Coin {
+  constructor(room: number, x: number, y: number, id: string, public life: number) {
+    super(room, x, y, id);
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.life -= dt;
+    if (this.life <= 0 && this.alive) {
+      this.kill();
+      h.fx('spark', this.x, this.y, 4);
+    }
+  }
+}
+
 /** Pièce rouge : une fois touchée, des pièces éphémères envahissent la salle. */
 export class RedCoin extends Entity {
   readonly kind = 'redCoin';
@@ -998,6 +1015,7 @@ export class BossEntity extends Entity {
       const d = Math.hypot(dx, dy) || 1;
       if (Math.abs(d - this.wave) < 18 && d < SLAM_RANGE + 20) {
         h.pushBall((dx / d) * 760, (dy / d) * 760);
+        h.ballHit(b.x, b.y);
         h.popup('BOUM !', b.x, b.y - 30, '#ff8a6a');
         this.wave = SLAM_RANGE + 40;
       }
@@ -1233,6 +1251,7 @@ export class Swordsman extends Enemy {
         const a = -Math.PI * (0.05 + Math.random() * 0.9);
         const v = 1000 + Math.random() * 500;
         h.pushBall(Math.cos(a) * v, Math.sin(a) * v);
+        h.ballHit(b.x, b.y);
         h.popup('TCHAC !', b.x, b.y - 30, '#e8eef8');
         h.fx('spark', b.x, b.y, 14);
         h.shake(6);
@@ -1305,6 +1324,7 @@ export class Crossbowman extends Enemy {
       if (Math.hypot(q.x - b.x, q.y - b.y) < b.r + 5) {
         q.t = 99;
         h.pushBall(q.vx * 1.6 + (Math.random() - 0.5) * 200, q.vy * 1.6);
+        h.ballHit(b.x, b.y);
         h.popup('AÏE !', b.x, b.y - 30, '#ff9a8a');
         h.fx('spark', b.x, b.y, 10);
         h.shake(3);
@@ -2469,6 +2489,7 @@ export class WardenBoss extends BossEntity {
     // Repoussé de part et d'autre du rayon.
     const side = rx * -uy + ry * ux > 0 ? 1 : -1;
     h.pushBall(-uy * side * 900, ux * side * 900 - 200);
+    h.ballHit(b.x, b.y);
     h.popup('ZAP !', b.x, b.y - 30, '#ff4fd8');
     h.sfx('zap', 1);
     h.fx('neon', b.x, b.y, 12);

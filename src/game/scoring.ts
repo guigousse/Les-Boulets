@@ -17,6 +17,8 @@ export function fireLevel(mult: number): 0 | 1 | 2 {
 export function fireDamage(mult: number): number {
   return [1, 2, 5][fireLevel(mult)]!;
 }
+/** Pièces lâchées par un coup d'ennemi (à rattraper avant qu'elles s'évanouissent). */
+export const HIT_COIN_LOSS = 3;
 /** Boulets disponibles au départ (et après une reprise au checkpoint). */
 export const START_BALLS = 3;
 export const BOULET_POINTS = 5000;
@@ -48,7 +50,7 @@ export class RunState {
   drains = 0;
   time = 0;
   freed = new Set<string>();
-  /** Pièces ramassées pendant la partie (jarres comprises) : acquises quoi qu'il arrive. */
+  /** Pièces ramassées pendant la partie (jarres comprises) : acquises, sauf celles qu'un coup d'ennemi fait lâcher. */
   coins = 0;
   /** Pièces et jarres déjà prises : elles ne reviennent pas après une reprise au checkpoint. */
   coinIds = new Set<string>();
@@ -91,6 +93,18 @@ export class RunState {
     const level = this.multiplier;
     this.combo = Math.max(this.comboFloor, (level - 2) * COMBO_PER_LEVEL);
     this.comboTimer = Math.min(this.comboTimer, 1.2);
+  }
+
+  /**
+   * Un ennemi frappe le boulet : le multiplicateur perd un cran et le boulet
+   * lâche jusqu'à `HIT_COIN_LOSS` pièces ; renvoie le nombre de pièces lâchées.
+   */
+  struck(): number {
+    this.combo = Math.max(this.comboFloor, (this.multiplier - 2) * COMBO_PER_LEVEL);
+    this.comboTimer = Math.min(this.comboTimer, 1.2);
+    const lost = Math.min(HIT_COIN_LOSS, this.coins);
+    this.coins -= lost;
+    return lost;
   }
 
   /** Boulet perdu : renvoie `true` s'il n'en reste plus aucun. */

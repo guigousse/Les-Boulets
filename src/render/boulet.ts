@@ -7,8 +7,8 @@ import { drawSprite, preloadArt, sprite } from './sprites';
 
 preloadArt('boulets');
 
-/** `angry` : en feu au combo ×5 ; `furious` : au ×10. */
-export type Mood = 'idle' | 'fast' | 'hit' | 'happy' | 'scared' | 'captive' | 'angry' | 'furious';
+/** `angry` : en feu au combo ×5 ; `furious` : au ×10 ; `dizzy` : étourdi par un coup d'ennemi. */
+export type Mood = 'idle' | 'fast' | 'hit' | 'happy' | 'scared' | 'captive' | 'angry' | 'furious' | 'dizzy';
 
 export interface BouletLook {
   vx?: number;

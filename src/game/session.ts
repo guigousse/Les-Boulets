@@ -9,7 +9,7 @@ import { atLevel, KNIGHT_STATS, knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { Ball, Contact } from '../core/physics';
 import type { FxKind, Hooks, RampRoute, SfxName } from './entities';
-import { Mage, BonusCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, WallPipe, WALL_PIPE_EXIT, Train, Gear, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
+import { Mage, BonusCoin, SpilledCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, WallPipe, WALL_PIPE_EXIT, Train, Gear, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -32,6 +32,10 @@ export const HEAT_TIME = 6;
 /** Vitesse angulaire normale d'un flipper, et part qu'il en garde gelé par un mage. */
 export const FLIPPER_SPEED = 26;
 export const FROST_SLOW = 0.4;
+/** Coup d'ennemi : durée de l'étourdissement, répit avant le coup suivant, vie des pièces lâchées. */
+export const STUN_TIME = 1.2;
+export const HIT_GRACE = 1;
+export const SPILL_TIME = 2.5;
 const NUDGE_RECHARGE = 4;
 const STUCK_TIME = 4;
 /** Garde-fou : au-delà de ce nombre de passages rapprochés, les miroirs se troublent un instant. */
@@ -270,6 +274,10 @@ export class GameSession {
   spawnTimer = 0;
   /** Éclair rouge quand un Brouilleur frappe. */
   jamFlash = 0;
+  /** Étourdi par un coup d'ennemi : flippers ralentis (secondes restantes). */
+  stun = 0;
+  /** Répit après un coup : un même assaut ne punit qu'une fois. */
+  private hitGrace = 0;
   completion: CompletionBreakdown | null = null;
   /** Billes sorties du terrain (ne devrait jamais arriver : anti-tunneling). */
   escapes = 0;
@@ -392,7 +400,9 @@ export class GameSession {
       },
       coin: (c) => {
         this.run.coins++;
-        if (c instanceof BonusCoin) {
+        if (c instanceof SpilledCoin) {
+          // Pièce lâchée et rattrapée : elle revient dans la bourse, sans plus.
+        } else if (c instanceof BonusCoin) {
           // Pièce éphémère : elle remplit la bourse, pas le total du niveau.
           this.run.score += RUSH_COIN_POINTS;
           if (this.rush && ++this.rush.got === this.rush.n) this.rushComplete(c);
@@ -437,6 +447,7 @@ export class GameSession {
           if (e instanceof Roamer && e.gateId === id) e.release();
         }
       },
+      ballHit: (x, y) => this.onBallHit(x, y),
       pushBall: (vx, vy) => {
         const b = this.ball;
         if (b.frozen) return;
@@ -715,6 +726,8 @@ export class GameSession {
   update(dt: number, input: InputState): void {
     this.shake = Math.max(0, this.shake - dt * 30);
     this.jamFlash = Math.max(0, this.jamFlash - dt);
+    this.stun = Math.max(0, this.stun - dt);
+    this.hitGrace = Math.max(0, this.hitGrace - dt);
     this.coinPulse = Math.max(0, this.coinPulse - dt);
     for (const p of this.popups) p.t += dt;
     while (this.popups.length && this.popups[0]!.t > 1.1) this.popups.shift();
@@ -756,7 +769,7 @@ export class GameSession {
       if (this.curse.left <= 0 || !this.curse.src.alive) this.curse = null;
     }
     const confused = this.curse?.spell === 'confuse';
-    const frozen = this.curse?.spell === 'frost';
+    const frozen = this.curse?.spell === 'frost' || this.stun > 0;
     for (const f of w.flippers) {
       // Gel : les flippers ne battent plus qu'au ralenti.
       f.speed = frozen ? FLIPPER_SPEED * FROST_SLOW : FLIPPER_SPEED;
@@ -1107,6 +1120,37 @@ export class GameSession {
    * Pièce rouge : des pièces éphémères surgissent aux quatre coins de la salle,
    * le temps d'un compte à rebours.
    */
+  /**
+   * Une attaque ennemie touche le boulet : le multiplicateur perd un cran, le
+   * boulet lâche quelques pièces (à rattraper vite) et reste étourdi un instant
+   * (flippers ralentis). Le bouclier en protège ; un même assaut ne compte qu'une fois.
+   */
+  private onBallHit(x: number, y: number): void {
+    if (this.hitGrace > 0 || this.shieldTime > 0 || this.status !== 'playing') return;
+    this.hitGrace = HIT_GRACE;
+    const before = this.run.multiplier;
+    const lost = this.run.struck();
+    this.stun = STUN_TIME;
+    const room = this.currentRoom;
+    // Les pièces jaillissent autour du boulet, assez loin pour qu'il faille aller les chercher.
+    const spots = this.freeSpots(room, 40)
+      .filter((p) => Math.hypot(p.x - x, p.y - y) > 45)
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))
+      .slice(0, lost);
+    const world = this.runtime.world;
+    spots.forEach((p, k) => {
+      const c = new SpilledCoin(room, p.x, p.y, `spill/${this.run.time.toFixed(2)}/${k}`, SPILL_TIME);
+      this.runtime.entities.push(c);
+      for (const col of c.colliders) world.colliders.push(col);
+    });
+    // Pièces sans place libre : perdues pour de bon.
+    if (lost) this.sink.fx('coin', x, y, 6 * lost);
+    this.popup(before > 1 ? `COMBO ×${this.run.multiplier}` : 'ÉTOURDI !', x, y - 52, '#ffb35c');
+    this.sink.sfx('jam', 0.6);
+    this.sink.haptic?.(30);
+    this.shake = Math.min(14, this.shake + 4);
+  }
+
   private onRedCoin(r: RedCoin): void {
     const spots = this.freeSpots(r.room, r.n);
     const world = this.runtime.world;

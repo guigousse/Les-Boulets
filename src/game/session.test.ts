@@ -8,9 +8,10 @@ import { level3 } from '../data/aztec/level3';
 import { level4 } from '../data/aztec/level4';
 import { level5Boss } from '../data/aztec/level5-boss';
 import { ROOM_W } from '../data/geometry';
-import { Cage, Mirror } from './entities';
+import { Cage, Mirror, SpilledCoin } from './entities';
+import type { Hooks } from './entities';
 import { CANNON, CANNON_LEN, GameSession, STEP, timeGoal } from './session';
-import { COMBO_PER_LEVEL, fireDamage, START_BALLS } from './scoring';
+import { COMBO_PER_LEVEL, fireDamage, HIT_COIN_LOSS, START_BALLS } from './scoring';
 import { DRAIN_Y } from '../data/geometry';
 import type { InputState } from './session';
 import type { LevelDef } from '../data/types';
@@ -394,5 +395,40 @@ describe('départ', () => {
     expect(s.run.drains).toBe(0);
     expect(s.launch()).toBe(true);
     expect(s.awaitingLaunch).toBe(false);
+  });
+
+  test('coup d’ennemi : combo −1, pièces lâchées à rattraper, étourdi ; un seul coup par assaut', () => {
+    const s = new GameSession(level1());
+    const hooks = (s as unknown as { hooks: Hooks }).hooks;
+    const b = s.ball;
+    b.frozen = false;
+    s.spawnTimer = 0;
+    s.cannon = null;
+    b.x = 200;
+    b.y = 300;
+    s.run.combo = COMBO_PER_LEVEL * 4;
+    s.run.comboTimer = 3;
+    s.run.coins = 10;
+    hooks.ballHit(b.x, b.y);
+    expect(s.run.multiplier).toBe(4);
+    expect(s.run.coins).toBe(10 - HIT_COIN_LOSS);
+    expect(s.stun).toBeGreaterThan(0);
+    const spilled = s.runtime.entities.filter((e): e is SpilledCoin => e instanceof SpilledCoin && e.alive);
+    expect(spilled.length).toBe(HIT_COIN_LOSS);
+    for (const c of spilled) expect(Math.hypot(c.x - b.x, c.y - b.y)).toBeGreaterThan(45);
+    // Même assaut : pas de seconde punition.
+    hooks.ballHit(b.x, b.y);
+    expect(s.run.multiplier).toBe(4);
+    // Rattraper une pièce la rend à la bourse ; les autres s'évanouissent.
+    hooks.coin(spilled[0]!);
+    expect(s.run.coins).toBe(10 - HIT_COIN_LOSS + 1);
+    for (let i = 0; i < 3 / STEP; i++) s.update(STEP, { left: false, right: false, nudge: false });
+    expect(s.runtime.entities.some((e) => e instanceof SpilledCoin && e.alive && e !== spilled[0])).toBe(false);
+    expect(s.stun).toBe(0);
+    // Sous bouclier, rien ne se perd.
+    s.shieldTime = 5;
+    const m = s.run.multiplier;
+    hooks.ballHit(b.x, b.y);
+    expect(s.run.multiplier).toBe(m);
   });
 });
