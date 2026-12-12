@@ -718,9 +718,9 @@ export class BonusCoin extends Coin {
 }
 
 /** Pièce lâchée par le boulet frappé : à rattraper avant qu'elle s'évanouisse. */
-export class SpilledCoin extends Coin {
+export class SpilledCoin extends BonusCoin {
   constructor(room: number, x: number, y: number, id: string, public life: number) {
-    super(room, x, y, id);
+    super(room, x, y, id, 0);
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);

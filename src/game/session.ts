@@ -1176,7 +1176,7 @@ export class GameSession {
     if (rush.t > 0) return;
     // Temps écoulé : les pièces restantes s'évanouissent.
     for (const e of this.runtime.entities) {
-      if (!(e instanceof BonusCoin) || !e.alive) continue;
+      if (!(e instanceof BonusCoin) || e instanceof SpilledCoin || !e.alive) continue;
       e.kill();
       this.sink.fx('spark', e.x, e.y, 4);
     }

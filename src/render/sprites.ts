@@ -5,7 +5,7 @@
  * point d'ancrage). Un élément qui a son image est dessiné avec elle ; sinon
  * le dessin en code prend le relais : on peut ajouter les images une à une.
  */
-import { BonusCoin, Bumper, Cage, Coin, Crossbowman, Guard, Jar, Lever, Mage, Portal, Roamer, SpilledCoin, Swordsman, Target } from '../game/entities';
+import { BonusCoin, Bumper, Cage, Coin, Crossbowman, Guard, Jar, Lever, Mage, Portal, Roamer, Swordsman, Target } from '../game/entities';
 import type { Entity } from '../game/entities';
 
 export interface SpriteInfo {
@@ -94,7 +94,7 @@ export function medievalFrame(e: Entity, t: number): ArtFrame | null {
   if (e instanceof Cage) return { id: 'cage', x: e.x, y: e.y, flash };
   if (e instanceof Portal) return { id: e.active ? 'portal' : 'portal.off', x: e.x, y: e.y };
   // Les pièces éphémères (pluie, pièces lâchées) gardent leur dessin animé.
-  if (e instanceof Coin) return e instanceof BonusCoin || e instanceof SpilledCoin ? null : { id: 'coin', x: e.x, y: e.y };
+  if (e instanceof Coin) return e instanceof BonusCoin ? null : { id: 'coin', x: e.x, y: e.y };
   // Ennemis : pieds au bas du corps ; images tournées vers la droite.
   if (e instanceof Guard) return { id: e.hurt > 0 ? 'guard.hurt' : `guard.walk.${cycle(t, 7, 4)}`, x: e.x, y: e.y + 22, flip: e.dir < 0, flash };
   if (e instanceof Swordsman) {
