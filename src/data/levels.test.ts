@@ -146,6 +146,9 @@ describe('registre des mondes', () => {
 });
 
 /** Mécanique propre à chaque ère, et celles qu'elle peut reprendre ponctuellement. */
+/** Gare Fumante, salle 1 : le soldat qui garde le tuyau (choix de l'auteur). */
+const LEVEL1_REPRISES: Record<string, string[]> = { steam: ['guard'] };
+
 const ERAS: { id: string; own: string[]; reprises: string[]; knight: string }[] = [
   { id: 'egypt', own: ['mirror'], reprises: [], knight: 'tonnerre' },
   { id: 'medieval', own: ['guard', 'swordsman', 'crossbow'], reprises: ['mirror'], knight: 'aimant' },
@@ -172,7 +175,9 @@ describe.each(ERAS)('ère $id : une mécanique, des reprises ponctuelles', (era)
     const def = levels[0]!.load!();
     const types = new Set<string>(elements(def).map((e) => e.type));
     expect(era.own.some((t) => types.has(t))).toBe(true);
-    for (const t of era.reprises) expect(types.has(t), t).toBe(false);
+    // Reprises voulues par l'auteur dès le niveau 1 (placées dans l'éditeur).
+    const allowed = LEVEL1_REPRISES[era.id] ?? [];
+    for (const t of era.reprises) if (!allowed.includes(t)) expect(types.has(t), t).toBe(false);
   });
 
   test('3 sections par niveau ; le boss libère le chevalier de l’ère', () => {
