@@ -3912,6 +3912,9 @@ export class WorldRenderer {
     if (s.status === 'complete') mood = 'happy';
     else if (this.hitMood > 0) mood = 'hit';
     else if (s.jamFlash > 0) mood = 'scared';
+    // En feu (combo ×5, puis ×10) : le boulet s'énerve, puis devient furieux.
+    else if (fire === 2) mood = 'furious';
+    else if (fire === 1) mood = 'angry';
     else if (speed > 1100) mood = 'fast';
     let scale = 1;
     if (b.frozen && s.spawnTimer > 0) scale = 1 + Math.sin(s.spawnTimer * 20) * 0.15;

@@ -41,6 +41,11 @@ export function sprite(era: string, id: string): Sprite | null {
   return s && s.img.complete && s.img.naturalWidth > 0 ? s : null;
 }
 
+/** Charge d'avance toutes les images d'une ère (pas de trou au premier affichage). */
+export function preloadArt(era: string): void {
+  for (const id of Object.keys(manifests[`../assets/art/${era}/manifest.json`] ?? {})) sprite(era, id);
+}
+
 /** Une ère a-t-elle des images ? */
 export function hasArt(era: string): boolean {
   return !!manifests[`../assets/art/${era}/manifest.json`];

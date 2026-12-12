@@ -1,0 +1,28 @@
+{
+  "era": "boulets",
+  "theme": "a whimsical adventure through the ages",
+  "character": "Boulet, the hero, IS the pinball ball: a small, perfectly round, fluffy furball creature. Soft chestnut-brown fur in rounded tufts all around its round body, a lighter caramel belly-face area, a little three-strand tuft of hair sticking up on top of its head, big expressive eyes with warm hazel irises and white highlights, small rosy cheeks, a small mouth. NO arms, NO legs, NO hands, NO feet, NO tail: just a round fluffy ball with a face. Cheerful, jovial and cute by nature. Always the same size, round silhouette and colors in every cell, seen from the front, centered.",
+  "sheets": [
+    {
+      "id": "player",
+      "cols": 4,
+      "rows": 3,
+      "refs": [{ "style": "medieval-props" }],
+      "note": "Le boulet du joueur : jovial ; énervé au combo ×5, furieux au ×10 (2 images chacun, poils qui se hérissent).",
+      "cells": [
+        { "id": "player.idle.0", "size": 34, "desc": "Boulet, jovial and relaxed, warm happy smile, eyes open looking at the viewer" },
+        { "id": "player.idle.1", "size": 34, "desc": "Boulet, exactly the same as cell 1 but blinking: eyes closed as happy curved lines" },
+        { "id": "player.happy", "size": 34, "desc": "Boulet laughing with joy, big open smile showing a pink tongue, eyes squeezed into happy arcs, fur bouncy" },
+        { "id": "player.fast", "size": 34, "desc": "Boulet zooming at full speed, thrilled: wide sparkling eyes, big open grin, fur swept backward by the wind" },
+        { "id": "player.hit", "size": 34, "desc": "Boulet just bumped: comically squashed flatter and wider, eyes shut tight like > and <, mouth in a wobbly 'ouch' grimace, a few fur tufts flying" },
+        { "id": "player.scared", "size": 34, "desc": "Boulet frightened: tiny pupils in big white eyes, worried raised eyebrows, small open trembling mouth, fur flattened" },
+        { "id": "player.captive", "size": 34, "desc": "Boulet sad and hopeful, like a captive waiting to be freed: big shiny puppy eyes looking up, worried eyebrows, small sad pout" },
+        { "id": "player.dizzy", "size": 34, "desc": "Boulet dizzy: spiral swirl eyes, wavy silly mouth, fur messy, tiny stars are NOT drawn" },
+        { "id": "player.angry.0", "size": 34, "desc": "Boulet getting angry (combo x5): deeply furrowed eyebrows, determined glaring eyes, gritted teeth, cheeks reddish, fur starting to bristle into spikes" },
+        { "id": "player.angry.1", "size": 34, "desc": "exactly the same angry Boulet as cell 9, second animation frame: fur bristling a little more, teeth clenched harder" },
+        { "id": "player.furious.0", "size": 34, "desc": "Boulet absolutely furious (combo x10): whole face flushed red, fur standing straight up in sharp spikes all around, eyes burning with rage, mouth wide open roaring with teeth, small puffs of white steam from the sides" },
+        { "id": "player.furious.1", "size": 34, "desc": "exactly the same furious Boulet as cell 11, second animation frame: spikes trembling and slightly longer, bigger steam puffs, mouth roaring wider" }
+      ]
+    }
+  ]
+}

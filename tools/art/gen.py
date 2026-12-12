@@ -56,7 +56,7 @@ def aspect(cols: int, rows: int) -> str:
     return a
 
 
-def prompt(spec: dict, sheet: dict, has_ref: bool) -> str:
+def prompt(spec: dict, sheet: dict, refs: list[tuple[str, Path]]) -> str:
     cols, rows = sheet["cols"], sheet["rows"]
     lines = []
     for i, c in enumerate(sheet["cells"]):
@@ -67,14 +67,20 @@ def prompt(spec: dict, sheet: dict, has_ref: bool) -> str:
         )
         lines.append(f"{i + 1}. {c['desc']} ({kind})")
     empty = cols * rows - len(sheet["cells"])
-    style = (
-        "The attached image is the reference: copy its art style exactly (outline weight, colors, shading, proportions), not its objects. "
-        if has_ref
-        else ""
-    )
+    notes = []
+    for n, (role, _) in enumerate(refs, 1):
+        if role == "style":
+            notes.append(f"Attached image {n} is the art style reference: copy its art style exactly (outline weight, colors, shading, proportions), not its objects.")
+        else:
+            notes.append(
+                f"Attached image {n} is the character design reference: keep each character's design exactly (body shape, fur color, hair tuft, "
+                "eyes, outfit, colors), redrawn in the art style; its poses and expressions are only examples."
+            )
+    style = " ".join(notes) + " " if notes else ""
     return "\n".join(
         [
             f"{style}Game art for a colorful cartoon pinball game set in {spec['theme']}.",
+            *([f"The character: {spec['character']}"] if spec.get("character") else []),
             "Style: bright, colorful cartoon. Playable objects (everything the ball can hit) have a thick, even, rounded very dark brown outline (#2A1B14), "
             "vivid flat colors, one darker shade and one soft highlight per main shape, light coming from the top left, chunky simple shapes "
             "that stay readable when small on a phone. Background decorations have a thin outline or none and softer colors.",
@@ -92,10 +98,9 @@ def prompt(spec: dict, sheet: dict, has_ref: bool) -> str:
     )
 
 
-def generate(spec: dict, sheet: dict, ref: Path | None) -> Image.Image:
-    parts: list[dict] = [{"text": prompt(spec, sheet, ref is not None)}]
-    if ref is not None:
-        parts.insert(0, {"inlineData": {"mimeType": "image/png", "data": base64.b64encode(ref.read_bytes()).decode()}})
+def generate(spec: dict, sheet: dict, refs: list[tuple[str, Path]]) -> Image.Image:
+    parts: list[dict] = [{"inlineData": {"mimeType": "image/png", "data": base64.b64encode(p.read_bytes()).decode()}} for _, p in refs]
+    parts.append({"text": prompt(spec, sheet, refs)})
     body = {
         "contents": [{"parts": parts}],
         "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": aspect(sheet["cols"], sheet["rows"]), "imageSize": SIZE}},
@@ -233,6 +238,24 @@ def cut(spec: dict, sheet: dict, img: Image.Image, manifest: dict) -> None:
         print(f"  {group} : {len(ids)} image(s) {fw}×{fh} → ×{scale:.2f}")
 
 
+def references(era: str, sheet: dict) -> list[tuple[str, Path]]:
+    """Images jointes à la demande : `ref` (planche de style de la même ère), et
+    `refs` : [{"style": "medieval-props"}] (planche d'une autre ère, dans raw/)
+    ou [{"design": "tools/art/refs/x.png"}] (apparence des personnages à garder)."""
+    out: list[tuple[str, Path]] = []
+    if sheet.get("ref"):
+        out.append(("style", RAW / f"{era}-{sheet['ref']}.png"))
+    for r in sheet.get("refs", []):
+        if "style" in r:
+            out.append(("style", RAW / f"{r['style']}.png"))
+        else:
+            out.append(("design", ROOT / r["design"]))
+    for _, p in out:
+        if not p.exists():
+            sys.exit(f"image de référence absente : {p.relative_to(ROOT)} (la générer d'abord)")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("era")
@@ -248,11 +271,9 @@ def main() -> None:
             continue
         raw = RAW / f"{args.era}-{sheet['id']}.png"
         if not args.cut_only:
-            ref = RAW / f"{args.era}-{sheet['ref']}.png" if sheet.get("ref") else None
-            if ref is not None and not ref.exists():
-                sys.exit(f"planche de référence absente : {ref.name} (générer « {sheet['ref']} » d'abord)")
+            refs = references(args.era, sheet)
             print(f"{sheet['id']} : génération ({len(sheet['cells'])} images)…")
-            generate(spec, sheet, ref).save(raw)
+            generate(spec, sheet, refs).save(raw)
         if not raw.exists():
             print(f"{sheet['id']} : pas encore générée")
             continue

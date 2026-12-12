@@ -1,0 +1,62 @@
+{
+ "player.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "player.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ }
+}

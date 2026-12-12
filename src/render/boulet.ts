@@ -3,8 +3,12 @@
  * Contour clair + halo chaud pour se détacher nettement du décor de pierre.
  */
 import type { CharacterLook, Finish } from '../data/boulets';
+import { drawSprite, preloadArt, sprite } from './sprites';
 
-export type Mood = 'idle' | 'fast' | 'hit' | 'happy' | 'scared' | 'captive';
+preloadArt('boulets');
+
+/** `angry` : en feu au combo ×5 ; `furious` : au ×10. */
+export type Mood = 'idle' | 'fast' | 'hit' | 'happy' | 'scared' | 'captive' | 'angry' | 'furious';
 
 export interface BouletLook {
   vx?: number;
@@ -28,7 +32,57 @@ const FUR_BASE = '#6e3f1f';
 const FUR_LIGHT_BASE = '#9a6136';
 const FUR_DARK_BASE = '#3d2210';
 
+/**
+ * Image du boulet (générée, src/assets/art/boulets) pour cette humeur, s'il en a :
+ * seul le boulet du joueur sans casque ni apparence en a pour l'instant.
+ */
+function bouletArt(look: BouletLook): ReturnType<typeof sprite> {
+  if (look.character || look.knightColor) return null;
+  const t = look.t ?? 0;
+  const mood = look.mood ?? 'idle';
+  const id =
+    mood === 'idle'
+      ? `player.idle.${t % 3.2 < 0.14 ? 1 : 0}`
+      : mood === 'angry' || mood === 'furious'
+        ? `player.${mood}.${Math.floor(t * 9) % 2}`
+        : `player.${mood}`;
+  return sprite('boulets', id) ?? sprite('boulets', 'player.idle.0');
+}
+
+/** Taille d'origine du boulet dans son image (rayon de jeu 13). */
+const ART_R = 13;
+
+function drawBouletArt(ctx: CanvasRenderingContext2D, art: NonNullable<ReturnType<typeof sprite>>, x: number, y: number, r: number, look: BouletLook): void {
+  const vx = look.vx ?? 0;
+  const vy = look.vy ?? 0;
+  const speed = Math.hypot(vx, vy);
+  ctx.save();
+  if (look.halo) {
+    const g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.4);
+    g.addColorStop(0, 'rgba(255,200,120,0.35)');
+    g.addColorStop(1, 'rgba(255,200,120,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Écrasement / étirement le long de la vitesse, comme le dessin en code.
+  ctx.translate(x, y);
+  const dir = Math.atan2(vy, vx);
+  const stretch = Math.min(0.14, speed / 12000) + (look.squash ?? 0) * -0.25;
+  ctx.rotate(dir);
+  ctx.scale(1 + stretch, 1 - stretch * 0.8);
+  ctx.rotate(-dir);
+  // Penche un peu dans le sens où il file (mais garde la tête à l'endroit).
+  const tilt = Math.max(-0.35, Math.min(0.35, vx / 3000));
+  // L'image « fast » a les poils rabattus vers la gauche : elle file vers la droite.
+  drawSprite(ctx, art, 0, 0, { scale: r / ART_R, rot: tilt, flip: look.mood === 'fast' && vx < 0 });
+  ctx.restore();
+}
+
 export function drawBoulet(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, look: BouletLook = {}): void {
+  const art = bouletArt(look);
+  if (art) return drawBouletArt(ctx, art, x, y, r, look);
   const vx = look.vx ?? 0;
   const vy = look.vy ?? 0;
   const speed = Math.hypot(vx, vy);
