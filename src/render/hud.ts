@@ -515,7 +515,15 @@ function drawEjectButton(ctx: CanvasRenderingContext2D, n: { x: number; y: numbe
   ctx.lineWidth = 4;
   ctx.stroke();
   ctx.globalAlpha = dim;
-  outlined(ctx, 'ÉJECTER', n.x, n.y + 1, 12, CREAM);
+  // Texte centré dans le disque (sinon il hérite de l'alignement du dessin précédent),
+  // rétréci s'il déborde.
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let size = 12;
+  ctx.font = `${size}px ${FONT}`;
+  const w = ctx.measureText('ÉJECTER').width;
+  if (w > r * 1.6) size = Math.floor((size * r * 1.6) / w);
+  outlined(ctx, 'ÉJECTER', n.x, n.y + 1, size, CREAM);
   ctx.restore();
 }
 
