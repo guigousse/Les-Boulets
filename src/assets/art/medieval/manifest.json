@@ -1,0 +1,222 @@
+{
+ "archer.aim": {
+  "w": 46.6,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "archer.idle": {
+  "w": 46.6,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "archer.shoot": {
+  "w": 46.6,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "bell": {
+  "w": 35.1,
+  "h": 40.0,
+  "anchor": "center"
+ },
+ "bell.lit": {
+  "w": 35.1,
+  "h": 40.0,
+  "anchor": "center"
+ },
+ "bolt": {
+  "w": 20.0,
+  "h": 26.0,
+  "anchor": "center"
+ },
+ "brazier": {
+  "w": 33.5,
+  "h": 40.0,
+  "anchor": "feet"
+ },
+ "brazier.lit": {
+  "w": 33.5,
+  "h": 40.0,
+  "anchor": "feet"
+ },
+ "bumper": {
+  "w": 49.8,
+  "h": 50.0,
+  "anchor": "center"
+ },
+ "bumper.lit": {
+  "w": 49.8,
+  "h": 50.0,
+  "anchor": "center"
+ },
+ "cage": {
+  "w": 41.0,
+  "h": 58.0,
+  "anchor": "center"
+ },
+ "coin": {
+  "w": 20.8,
+  "h": 22.0,
+  "anchor": "center"
+ },
+ "crest": {
+  "w": 36.8,
+  "h": 38.0,
+  "anchor": "center"
+ },
+ "crest.lit": {
+  "w": 36.8,
+  "h": 38.0,
+  "anchor": "center"
+ },
+ "frost.overlay": {
+  "w": 70.0,
+  "h": 60.2,
+  "anchor": "center"
+ },
+ "guard.hurt": {
+  "w": 48.2,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "guard.walk.0": {
+  "w": 48.2,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "guard.walk.1": {
+  "w": 48.2,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "guard.walk.2": {
+  "w": 48.2,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "guard.walk.3": {
+  "w": 48.2,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "jailer.walk.0": {
+  "w": 53.7,
+  "h": 64.0,
+  "anchor": "feet"
+ },
+ "jailer.walk.1": {
+  "w": 53.7,
+  "h": 64.0,
+  "anchor": "feet"
+ },
+ "jailer.walk.2": {
+  "w": 53.7,
+  "h": 64.0,
+  "anchor": "feet"
+ },
+ "jailer.walk.3": {
+  "w": 53.7,
+  "h": 64.0,
+  "anchor": "feet"
+ },
+ "jar": {
+  "w": 31.6,
+  "h": 38.0,
+  "anchor": "center"
+ },
+ "knight.idle": {
+  "w": 56.1,
+  "h": 60.0,
+  "anchor": "feet"
+ },
+ "knight.strike": {
+  "w": 56.1,
+  "h": 60.0,
+  "anchor": "feet"
+ },
+ "knight.windup": {
+  "w": 56.1,
+  "h": 60.0,
+  "anchor": "feet"
+ },
+ "lever.left": {
+  "w": 34.0,
+  "h": 40.0,
+  "anchor": "center"
+ },
+ "lever.right": {
+  "w": 34.0,
+  "h": 40.0,
+  "anchor": "center"
+ },
+ "mageConfuse.cast": {
+  "w": 72.0,
+  "h": 70.6,
+  "anchor": "feet"
+ },
+ "mageConfuse.charge": {
+  "w": 72.0,
+  "h": 70.6,
+  "anchor": "feet"
+ },
+ "mageConfuse.float.0": {
+  "w": 72.0,
+  "h": 70.6,
+  "anchor": "feet"
+ },
+ "mageConfuse.float.1": {
+  "w": 72.0,
+  "h": 70.6,
+  "anchor": "feet"
+ },
+ "mageFrost.cast": {
+  "w": 68.9,
+  "h": 72.0,
+  "anchor": "feet"
+ },
+ "mageFrost.charge": {
+  "w": 68.9,
+  "h": 72.0,
+  "anchor": "feet"
+ },
+ "mageFrost.float.0": {
+  "w": 68.9,
+  "h": 72.0,
+  "anchor": "feet"
+ },
+ "mageFrost.float.1": {
+  "w": 68.9,
+  "h": 72.0,
+  "anchor": "feet"
+ },
+ "portal": {
+  "w": 83.6,
+  "h": 84.0,
+  "anchor": "center"
+ },
+ "portal.off": {
+  "w": 83.6,
+  "h": 84.0,
+  "anchor": "center"
+ },
+ "spellConfuse": {
+  "w": 29.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "spellFrost": {
+  "w": 29.0,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "stars": {
+  "w": 40.0,
+  "h": 30.1,
+  "anchor": "center"
+ },
+ "torch": {
+  "w": 34.9,
+  "h": 46.0,
+  "anchor": "feet"
+ }
+}

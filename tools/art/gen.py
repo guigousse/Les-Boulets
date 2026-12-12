@@ -117,29 +117,59 @@ def generate(spec: dict, sheet: dict, ref: Path | None) -> Image.Image:
 
 
 def clear_background(img: Image.Image) -> Image.Image:
-    """Fond magenta → transparent ; les bords mêlés de magenta perdent leur rose."""
-    a = np.asarray(img).astype(np.int32)
+    """Fond magenta → transparent, y compris les lueurs et bords mêlés de magenta.
+
+    Un pixel autour du dessin est vu comme un mélange « couleur du dessin + magenta » :
+    son excès de magenta (min(R, B) − V) donne sa transparence, et on lui retire le
+    magenta. Une lueur blanche sur le fond devient une lueur blanche à demi
+    transparente, au lieu d'un halo rose. Seuls les pixels reliés au fond sont
+    traités : un violet à l'intérieur d'un contour reste intact.
+    """
+    a = np.asarray(img).astype(np.float32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    d2 = (r - KEY[0]) ** 2 + (g - KEY[1]) ** 2 + (b - KEY[2]) ** 2
-    low = np.minimum(r, b)
-    hue = (low > 40) & (g < low * 0.35) & (np.abs(r - b) < np.maximum(r, b) * 0.25)
-    bg = (d2 < 110 * 110) | hue
+    excess = np.clip(np.minimum(r, b) - g, 0, 255)
+    # Teinte magenta : rouge ≈ bleu pour le fond franc ; pour le fond mêlé, le rouge peut
+    # dominer (lueur orange ou blanche sur magenta) mais pas le bleu (un violet est voulu).
+    top = np.maximum(np.maximum(r, b), 1)
+    hue = np.abs(r - b) < top * 0.16
+    warm = (b - r) < top * 0.16
+    # Le magenta rendu n'est jamais pur (de 243,2,240 à 255,66,255) : on mesure le fond
+    # de la planche (sa couleur médiane, et l'excès au-delà duquel c'est du fond franc).
+    bg = (excess > 150) & hue
+    key = np.median(a[..., :3][bg], axis=0) if bg.any() else KEY.astype(np.float32)
+    full = float(np.percentile(excess[bg], 3)) if bg.any() else 200.0
+    mixed = (excess > 24) & warm
+    # Zone mêlée de magenta reliée au fond franc : on part du fond et on s'étend
+    # de proche en proche dans les pixels mêlés (une lueur fait quelques dizaines de pixels).
+    zone = bg.copy()
+    for _ in range(400):
+        grown = zone.copy()
+        grown[1:, :] |= zone[:-1, :]
+        grown[:-1, :] |= zone[1:, :]
+        grown[:, 1:] |= zone[:, :-1]
+        grown[:, :-1] |= zone[:, 1:]
+        grown &= mixed
+        if np.array_equal(grown, zone):
+            break
+        zone = grown
+    # Un pixel de plus : le liseré sombre anti-aliasé qui touche la zone.
+    edge = zone.copy()
+    edge[1:, :] |= zone[:-1, :]
+    edge[:-1, :] |= zone[1:, :]
+    edge[:, 1:] |= zone[:, :-1]
+    edge[:, :-1] |= zone[:, 1:]
+    zone = edge & (excess > 0)
+
+    alpha = np.where(zone, np.clip(1 - excess / full, 0, 1), 1.0)
+    alpha[(alpha < 0.08) | bg] = 0  # fond franc, même plus sombre (lignes entre les cases)
     out = a.copy()
-    out[bg] = 0
-    # Liseré : les pixels voisins du fond perdent leur excès de rouge et de bleu.
-    edge = np.zeros_like(bg)
-    edge[1:, :] |= bg[:-1, :]
-    edge[:-1, :] |= bg[1:, :]
-    edge[:, 1:] |= bg[:, :-1]
-    edge[:, :-1] |= bg[:, 1:]
-    edge &= ~bg
-    spill = np.clip(np.minimum(out[..., 0], out[..., 2]) - out[..., 1], 0, None) * edge
-    out[..., 0] -= spill
-    out[..., 2] -= spill
-    # Bord adouci : un pixel de bord à demi magenta devient à demi transparent.
-    soft = edge & (d2 < 200 * 200)
-    out[..., 3] = np.where(soft, np.clip(np.sqrt(d2) / 200 * 255, 60, 255), out[..., 3])
-    return Image.fromarray(out.astype(np.uint8), "RGBA")
+    safe = np.maximum(alpha, 1e-3)
+    for ch, k in enumerate(key):
+        unmixed = (a[..., ch] - (1 - safe) * k) / safe
+        out[..., ch] = np.where(zone, np.clip(unmixed, 0, 255), a[..., ch])
+    out[..., 3] = alpha * a[..., 3]
+    out[out[..., 3] == 0] = 0
+    return Image.fromarray(out.round().astype(np.uint8), "RGBA")
 
 
 def cell_box(alpha: np.ndarray) -> tuple[int, int, int, int] | None:
