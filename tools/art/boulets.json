@@ -1,28 +1,411 @@
 {
-  "era": "boulets",
-  "theme": "a whimsical adventure through the ages",
-  "character": "Boulet, the hero, IS the pinball ball: a small, perfectly round, fluffy furball creature. Soft chestnut-brown fur in rounded tufts all around its round body, a lighter caramel belly-face area, a little three-strand tuft of hair sticking up on top of its head, big expressive eyes with warm hazel irises and white highlights, small rosy cheeks, a small mouth. NO arms, NO legs, NO hands, NO feet, NO tail: just a round fluffy ball with a face. Cheerful, jovial and cute by nature. Always the same size, round silhouette and colors in every cell, seen from the front, centered.",
-  "sheets": [
+ "era": "boulets",
+ "theme": "a whimsical adventure through the ages",
+ "character": "Boulet, the hero, IS the pinball ball: a small, perfectly round, fluffy furball creature. Soft chestnut-brown fur in rounded tufts all around its round body, a lighter caramel belly-face area, a little three-strand tuft of hair sticking up on top of its head, big expressive eyes with warm hazel irises and white highlights, small rosy cheeks, a small mouth. NO arms, NO legs, NO hands, NO feet, NO tail: just a round fluffy ball with a face. Cheerful, jovial and cute by nature. Always the same size, round silhouette and colors in every cell, seen from the front, centered.",
+ "sheets": [
+  {
+   "id": "player",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
     {
-      "id": "player",
-      "cols": 4,
-      "rows": 3,
-      "refs": [{ "style": "medieval-props" }],
-      "note": "Le boulet du joueur : jovial ; énervé au combo ×5, furieux au ×10 (2 images chacun, poils qui se hérissent).",
-      "cells": [
-        { "id": "player.idle.0", "size": 34, "desc": "Boulet, jovial and relaxed, warm happy smile, eyes open looking at the viewer" },
-        { "id": "player.idle.1", "size": 34, "desc": "Boulet, exactly the same as cell 1 but blinking: eyes closed as happy curved lines" },
-        { "id": "player.happy", "size": 34, "desc": "Boulet laughing with joy, big open smile showing a pink tongue, eyes squeezed into happy arcs, fur bouncy" },
-        { "id": "player.fast", "size": 34, "desc": "Boulet zooming at full speed, thrilled: wide sparkling eyes, big open grin, fur swept backward by the wind" },
-        { "id": "player.hit", "size": 34, "desc": "Boulet just bumped: comically squashed flatter and wider, eyes shut tight like > and <, mouth in a wobbly 'ouch' grimace, a few fur tufts flying" },
-        { "id": "player.scared", "size": 34, "desc": "Boulet frightened: tiny pupils in big white eyes, worried raised eyebrows, small open trembling mouth, fur flattened" },
-        { "id": "player.captive", "size": 34, "desc": "Boulet sad and hopeful, like a captive waiting to be freed: big shiny puppy eyes looking up, worried eyebrows, small sad pout" },
-        { "id": "player.dizzy", "size": 34, "desc": "Boulet dizzy: spiral swirl eyes, wavy silly mouth, fur messy, tiny stars are NOT drawn" },
-        { "id": "player.angry.0", "size": 34, "desc": "Boulet getting angry (combo x5): deeply furrowed eyebrows, determined glaring eyes, gritted teeth, cheeks reddish, fur starting to bristle into spikes" },
-        { "id": "player.angry.1", "size": 34, "desc": "exactly the same angry Boulet as cell 9, second animation frame: fur bristling a little more, teeth clenched harder" },
-        { "id": "player.furious.0", "size": 34, "desc": "Boulet absolutely furious (combo x10): whole face flushed red, fur standing straight up in sharp spikes all around, eyes burning with rage, mouth wide open roaring with teeth, small puffs of white steam from the sides" },
-        { "id": "player.furious.1", "size": 34, "desc": "exactly the same furious Boulet as cell 11, second animation frame: spikes trembling and slightly longer, bigger steam puffs, mouth roaring wider" }
-      ]
+     "style": "medieval-props"
     }
-  ]
+   ],
+   "note": "Le boulet du joueur : jovial ; énervé au combo ×5, furieux au ×10 (2 images chacun, poils qui se hérissent).",
+   "group": "player"
+  },
+  {
+   "id": "captive-aztec",
+   "group": "captive-aztec",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its fur is chestnut brown and it wears a feathered Aztec headdress: a golden headband with turquoise beads and a crown of teal, red, yellow and dark blue feathers. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "captive-egypt",
+   "group": "captive-egypt",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its fur is chestnut brown and it wears a striped blue and gold Egyptian nemes headdress falling on both sides of its round body. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "captive-medieval",
+   "group": "captive-medieval",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its fur is chestnut brown and it wears a forest-green medieval hood with a pointed tip, like a little woodsman. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "captive-steam",
+   "group": "captive-steam",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its fur is chestnut brown and it wears round brass steampunk goggles with leather strap pushed up on its forehead. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "captive-future",
+   "group": "captive-future",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its fur is chestnut brown and it wears a sleek futuristic white and cyan headset with a small glowing cyan antenna. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "kb1",
+   "group": "kb1",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but it is a knight: chestnut brown spiky fur, wearing an open-faced golden-yellow knight helmet with a red plume and a small rock emblem. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "kb2",
+   "group": "kb2",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but it is a knight: ginger orange spiky fur, a slightly wider body, wearing an open-faced sky-blue knight helmet with a red plume and a lightning bolt emblem. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "kb3",
+   "group": "kb3",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but it is a knight: chestnut brown soft fur, a slightly wider body, wearing an open-faced violet-purple knight helmet with a red plume and a horseshoe magnet emblem. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "kb4",
+   "group": "kb4",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but it is a knight: dark chocolate spiky fur, a slightly wider body, bigger eyes, wearing an open-faced copper-orange knight helmet with a red plume and a little brass steam vent on top. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "kb5",
+   "group": "kb5",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but it is a knight: soft greyish-beige fur, a slightly taller body, wearing an open-faced mint-turquoise futuristic knight helmet with a red plume and a glowing star emblem. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-k-brise-roc",
+   "group": "skin-k-brise-roc",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its whole body is made of polished green jade stone (fur tufts carved in jade, with shiny highlights), wearing an open-faced golden-yellow knight helmet with a red plume. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-k-tonnerre",
+   "group": "skin-k-tonnerre",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its whole body is made of shiny polished gold metal (fur tufts in gold with bright glints), a slightly wider body, wearing an open-faced sky-blue knight helmet with a red plume. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-k-aimant",
+   "group": "skin-k-aimant",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its shaggy fur is made of dark volcanic lava rock with glowing orange cracks between the tufts, a slightly wider body, wearing an open-faced violet-purple knight helmet with a red plume. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-k-vapeur",
+   "group": "skin-k-vapeur",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its curly fur is made of polished copper metal with warm reflections, a slightly wider body, bigger eyes, wearing an open-faced copper-orange knight helmet with a red plume. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-k-nova",
+   "group": "skin-k-nova",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its soft fur is holographic and iridescent (shimmering cyan, mint, pale blue and violet), a slightly taller body, wearing an open-faced mint-turquoise futuristic knight helmet with a red plume. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-jade",
+   "group": "skin-jade",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its soft fur is made of polished green jade stone with shiny highlights, bigger eyes, wearing a crown of golden feathers. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-ice",
+   "group": "skin-ice",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its whole body is made of translucent pale-blue ice crystal (fur tufts like frosty ice shards with white sparkles), bigger eyes, no hat. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-copper",
+   "group": "skin-copper",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its curly fur is made of polished copper metal, a slightly wider body, wearing a small black top hat. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-lava",
+   "group": "skin-lava",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its shaggy fur is made of dark volcanic lava rock with glowing orange cracks, tiny eyes, no hat. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-holo",
+   "group": "skin-holo",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its soft fur is holographic and iridescent (shimmering cyan, mint, pale blue and violet), a slightly taller body, bigger eyes, a small antenna with a glowing ball on top. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-gold",
+   "group": "skin-gold",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its whole body is made of shiny polished gold metal with bright glints, wearing an orange and gold sun crown with rays. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  },
+  {
+   "id": "skin-cosmic",
+   "group": "skin-cosmic",
+   "cols": 4,
+   "rows": 3,
+   "refs": [
+    {
+     "style": "medieval-props"
+    },
+    {
+     "design": "tools/art/raw/boulets-player.png"
+    }
+   ],
+   "character": "The same Boulet character as attached image 2 (same species: same perfectly round fluffy furball body, same face, eyes, mouth, little hair tuft, NO arms, NO legs, NO ears, NO shoulders or neck, same size and proportions), but its curly fur looks like a starry night sky (deep blue and indigo with tiny stars and soft nebula swirls), bigger eyes, wearing a golden sun crown with rays. Its look (fur color or material, and its hat or helmet if it has one) stays exactly the same in EVERY one of the 12 cells, without exception: the hat or helmet stays on even in the hit, dizzy, angry and furious cells, where only the face, the fur spikes and the redness change."
+  }
+ ],
+ "frames": [
+  {
+   "size": 34,
+   "desc": "the character, jovial and relaxed, warm happy smile, eyes open looking at the viewer",
+   "id": "idle.0"
+  },
+  {
+   "size": 34,
+   "desc": "the character, exactly the same as cell 1 but blinking: eyes closed as happy curved lines",
+   "id": "idle.1"
+  },
+  {
+   "size": 34,
+   "desc": "the character laughing with joy, big open smile showing a pink tongue, eyes squeezed into happy arcs, fur bouncy",
+   "id": "happy"
+  },
+  {
+   "size": 34,
+   "desc": "the character zooming at full speed, thrilled: wide sparkling eyes, big open grin, fur swept backward by the wind",
+   "id": "fast"
+  },
+  {
+   "size": 34,
+   "desc": "the character just bumped: comically squashed flatter and wider, eyes shut tight like > and <, mouth in a wobbly 'ouch' grimace, a few fur tufts flying",
+   "id": "hit"
+  },
+  {
+   "size": 34,
+   "desc": "the character frightened: tiny pupils in big white eyes, worried raised eyebrows, small open trembling mouth, fur flattened",
+   "id": "scared"
+  },
+  {
+   "size": 34,
+   "desc": "the character sad and hopeful, like a captive waiting to be freed: big shiny puppy eyes looking up, worried eyebrows, small sad pout",
+   "id": "captive"
+  },
+  {
+   "size": 34,
+   "desc": "the character dizzy: spiral swirl eyes, wavy silly mouth, fur messy, tiny stars are NOT drawn",
+   "id": "dizzy"
+  },
+  {
+   "size": 34,
+   "desc": "the character getting angry (combo x5): deeply furrowed eyebrows, determined glaring eyes, gritted teeth, cheeks reddish, fur starting to bristle into spikes",
+   "id": "angry.0"
+  },
+  {
+   "size": 34,
+   "desc": "exactly the same angry the character as cell 9, second animation frame: fur bristling a little more, teeth clenched harder",
+   "id": "angry.1"
+  },
+  {
+   "size": 34,
+   "desc": "the character absolutely furious (combo x10): whole face flushed red, fur standing straight up in sharp spikes all around, eyes burning with rage, mouth wide open roaring with teeth, small puffs of white steam from the sides",
+   "id": "furious.0"
+  },
+  {
+   "size": 34,
+   "desc": "exactly the same furious the character as cell 11, second animation frame: spikes trembling and slightly longer, bigger steam puffs, mouth roaring wider",
+   "id": "furious.1"
+  }
+ ]
 }

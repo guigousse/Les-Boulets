@@ -1,4 +1,604 @@
 {
+ "captive-aztec.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-aztec.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-egypt.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-future.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-medieval.angry.0": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.angry.1": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.captive": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.dizzy": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.fast": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.furious.0": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.furious.1": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.happy": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.hit": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.idle.0": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.idle.1": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-medieval.scared": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "captive-steam.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "captive-steam.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb1.angry.0": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.angry.1": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.captive": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.dizzy": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.fast": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.furious.0": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.furious.1": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.happy": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.hit": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.idle.0": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.idle.1": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb1.scared": {
+  "w": 34.0,
+  "h": 33.7,
+  "anchor": "center"
+ },
+ "kb2.angry.0": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.angry.1": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.captive": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.dizzy": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.fast": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.furious.0": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.furious.1": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.happy": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.hit": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.idle.0": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.idle.1": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb2.scared": {
+  "w": 34.0,
+  "h": 33.8,
+  "anchor": "center"
+ },
+ "kb3.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb3.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb4.angry.0": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.angry.1": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.captive": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.dizzy": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.fast": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.furious.0": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.furious.1": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.happy": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.hit": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.idle.0": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.idle.1": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb4.scared": {
+  "w": 34.0,
+  "h": 33.9,
+  "anchor": "center"
+ },
+ "kb5.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "kb5.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
  "player.angry.0": {
   "w": 34.0,
   "h": 33.6,
@@ -55,6 +655,726 @@
   "anchor": "center"
  },
  "player.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-copper.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-cosmic.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-gold.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-holo.angry.0": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.angry.1": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.captive": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.dizzy": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.fast": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.furious.0": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.furious.1": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.happy": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.hit": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.idle.0": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.idle.1": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-holo.scared": {
+  "w": 32.7,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-ice.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-ice.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-jade.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-aimant.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-brise-roc.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-nova.scared": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.angry.0": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.angry.1": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.captive": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.dizzy": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.fast": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.furious.0": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.furious.1": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.happy": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.hit": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.idle.0": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.idle.1": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-tonnerre.scared": {
+  "w": 32.5,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.angry.0": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.angry.1": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.captive": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.dizzy": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.fast": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.furious.0": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.furious.1": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.happy": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.hit": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.idle.0": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.idle.1": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-k-vapeur.scared": {
+  "w": 32.6,
+  "h": 34.0,
+  "anchor": "center"
+ },
+ "skin-lava.angry.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.angry.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.captive": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.dizzy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.fast": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.furious.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.furious.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.happy": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.hit": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.idle.0": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.idle.1": {
+  "w": 34.0,
+  "h": 33.6,
+  "anchor": "center"
+ },
+ "skin-lava.scared": {
   "w": 34.0,
   "h": 33.6,
   "anchor": "center"
