@@ -52,7 +52,7 @@ describe('tables : placement', () => {
         for (const e of room.elements) if (e.type === 'hint' && e.text.length > 24) bad.push(`salle ${room.id} : plaque trop longue (${e.text})`);
         const round = room.elements.flatMap((e) => {
           const r = radius(e);
-          return r !== null && 'x' in e && 'y' in e ? [{ e, r, x: e.x, y: e.y }] : [];
+          return r !== null && 'x' in e && 'y' in e && e.x !== undefined && e.y !== undefined ? [{ e, r, x: e.x, y: e.y }] : [];
         });
         for (const a of round) {
           // Un engrenage centré sur un bord est à moitié dehors : c'est voulu.

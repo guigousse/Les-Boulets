@@ -1549,6 +1549,10 @@ export class PipeMouth extends Entity {
 
 /** Abscisse d'une bouche de tuyau mural (côté gauche ; à droite : 400 - x). */
 export const WALL_PIPE_X = 27;
+/** Ordonnée locale d'une bouche au plafond. */
+export const CEILING_PIPE_Y = 27;
+/** Vitesse de sortie d'un tuyau mural. */
+export const WALL_PIPE_EXIT = 1150;
 /** Rayon de capture d'une bouche murale. */
 export const WALL_PIPE_SENSOR = 18;
 /** Demi-hauteur du jet d'un tuyau mural cracheur. */
@@ -1564,13 +1568,12 @@ export class WallPipe extends PipeMouth {
   state: CycleState = 'idle';
   /** Avancement dans l'état courant (0..1). */
   k = 0;
-  /** Sens vers le terrain (+1 depuis le mur gauche, -1 depuis le droit). */
+  /** Sens vers le terrain (+1 depuis le mur gauche, -1 depuis le droit, 0 au plafond). */
   readonly dirX: number;
-  /** Numéro de la paire (entrée et sortie jumelles) dans la salle : sa couleur de bague. */
-  pair = 0;
   constructor(
     room: number,
-    public side: 'left' | 'right',
+    public side: 'left' | 'right' | 'top',
+    x: number,
     y: number,
     id: string,
     public mode: 'open' | 'steam' | 'suck',
@@ -1581,8 +1584,8 @@ export class WallPipe extends PipeMouth {
     power: number,
     public reach: number,
   ) {
-    super(room, side === 'left' ? WALL_PIPE_X : 400 - WALL_PIPE_X, y, id, side === 'left' ? -14 : 194, power, to);
-    this.dirX = side === 'left' ? 1 : -1;
+    super(room, x, y, id, side === 'left' ? -14 : side === 'right' ? 194 : 90, power, to);
+    this.dirX = side === 'left' ? 1 : side === 'right' ? -1 : 0;
     // Une bouche murale avale tout ce qui longe ou frappe le mur à sa hauteur.
     this.sensor.r = WALL_PIPE_SENSOR;
     if (mode !== 'open') this.sensor.active = false;

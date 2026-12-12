@@ -178,15 +178,16 @@ export type ElementDef =
    */
   | { type: 'steamVent'; x: number; y: number; w: number; h: number; dir?: FlowDir; period?: number; on?: number; phase?: number; power?: number }
   /**
-   * Tuyau mural (côté `side`, à la hauteur `y`) :
-   *  - `open` : avec `to`, il avale le boulet, qui est aussitôt téléporté au
-   *    tuyau mural `to`, de l'autre côté de l'écran (sans `to` : simple sortie) ;
+   * Tuyau mural (côté `side`, à la hauteur `y` ; au plafond, `side: 'top'` à
+   * l'abscisse `x`, pointé vers le bas) :
+   *  - `open` : aller-retour avec le tuyau `to` : le boulet qui entre d'un côté
+   *    est aussitôt téléporté de l'autre (et inversement) ;
    *  - `steam` : il crache ponctuellement un jet de vapeur à l'horizontale ;
    *  - `suck` : il aspire ponctuellement l'air et attire le boulet (avec `to`,
    *    le boulet happé repart par ce tuyau).
    * Le cycle : `on` secondes actives toutes les `period` secondes.
    */
-  | { type: 'wallPipe'; id: string; side: 'left' | 'right'; y: number; mode: 'open' | 'steam' | 'suck'; to?: string; period?: number; on?: number; phase?: number; power?: number; reach?: number }
+  | { type: 'wallPipe'; id: string; side: 'left' | 'right' | 'top'; y?: number; x?: number; mode: 'open' | 'steam' | 'suck'; to?: string; period?: number; on?: number; phase?: number; power?: number; reach?: number }
   /**
    * Engrenage solide (rayon `r` en bout de dents, `teeth` dents) : il tourne à
    * `speed` tours/s (négatif : sens inverse). Ses creux sont assez larges pour

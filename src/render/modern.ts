@@ -167,8 +167,6 @@ export function drawSteamVent(g: G, v: SteamVent, t: number): void {
   else plume(g, ox, oy, v.dx, v.dy, 24, 8, t * 0.5, 0.35);
 }
 
-/** Couleur de bague partagée par deux tuyaux muraux jumeaux (une par paire dans la salle). */
-const PAIR_COLORS = ['#4fd0ff', '#ff6a8a', '#9cff6a', '#ffcf4a', '#c58aff'];
 
 /** Tuyau mural : il sort du mur, bride de laiton ; ouvert, cracheur ou aspirant. */
 export function drawWallPipe(g: G, p: WallPipe, t: number): void {
@@ -176,7 +174,9 @@ export function drawWallPipe(g: G, p: WallPipe, t: number): void {
   const warn = p.state === 'warn';
   g.save();
   g.translate(p.x, p.y);
-  g.scale(p.dirX, 1);
+  // Au plafond, le tuyau pointe vers le bas.
+  if (p.side === 'top') g.rotate(Math.PI / 2);
+  else g.scale(p.dirX, 1);
   // Effets d'air sous le tuyau.
   if (p.mode === 'steam') {
     if (warn) {
@@ -207,13 +207,6 @@ export function drawWallPipe(g: G, p: WallPipe, t: number): void {
   g.fillRect(-30, -15, 34, 30);
   g.fillStyle = gr;
   g.fillRect(-30, -13, 32, 26);
-  // Bague colorée : les deux tuyaux jumeaux ont la même.
-  if (p.mode === 'open') {
-    g.fillStyle = PAIR_COLORS[p.pair % PAIR_COLORS.length]!;
-    g.fillRect(-14, -13, 6, 26);
-    g.fillStyle = 'rgba(255,255,255,0.35)';
-    g.fillRect(-14, -13, 6, 5);
-  }
   // Bride de laiton.
   const fl = p.flash > 0 ? '#fff4d8' : warn ? '#f0aa5a' : '#c8963c';
   g.fillStyle = '#2a1a0e';
@@ -240,20 +233,6 @@ export function drawWallPipe(g: G, p: WallPipe, t: number): void {
       g.lineTo(11, y);
       g.stroke();
     }
-  }
-  if (p.mode === 'open') {
-    // Flèches : là où ça entre, là où ça sort.
-    const inlet = p.to !== null;
-    const k = (t * 1.6) % 1;
-    g.strokeStyle = `rgba(255,236,200,${0.7 * (1 - k)})`;
-    g.lineWidth = 2.5;
-    const ax = inlet ? 40 - k * 22 : 16 + k * 22;
-    const s = inlet ? -1 : 1;
-    g.beginPath();
-    g.moveTo(ax - 5 * s, -6);
-    g.lineTo(ax, 0);
-    g.lineTo(ax - 5 * s, 6);
-    g.stroke();
   }
   // Voyant : vapeur (orange) ou aspiration (bleu), qui clignote avant d'agir.
   if (p.mode !== 'open') {

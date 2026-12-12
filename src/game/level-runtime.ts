@@ -7,7 +7,7 @@ import { makeFlipper, PhysicsWorld, segment } from '../core/physics';
 import { TABLE_TUNING } from './difficulty';
 import type { TableTuning } from './difficulty';
 import type { Flipper } from '../core/physics';
-import { buildShell, ROOM_H } from '../data/geometry';
+import { buildShell, ROOM_H, ROOM_W } from '../data/geometry';
 import { coinPositions, GEAR_COINS, JAR_COINS } from '../data/coins';
 import type { RoomShell, ShellRole, Zone } from '../data/geometry';
 import type { ElementDef, FlowDir, HintIcon, LevelDef, RoomDef, SectionDef, Side } from '../data/types';
@@ -47,6 +47,8 @@ import { RedCoin, routeOf,
   SteamVent,
   PipeMouth,
   WallPipe,
+  WALL_PIPE_X,
+  CEILING_PIPE_Y,
   Automaton,
   Gear,
   Train,
@@ -250,16 +252,16 @@ export class LevelRuntime {
     );
   }
 
-  /** Numérote les paires de tuyaux muraux d'une salle (une couleur de bague par paire). */
+  /** Les tuyaux muraux ouverts vont par paires aller-retour : la sortie mène aussi à l'entrée. */
   private pairWallPipes(room: number): void {
-    const pipes = this.entities.filter((e): e is WallPipe => e instanceof WallPipe && e.room === room && e.mode === 'open');
-    let k = 0;
+    const pipes = this.entities.filter((e): e is WallPipe => e instanceof WallPipe && e.room === room);
     for (const p of pipes) {
       if (!p.to) continue;
-      p.pair = k;
-      const out = pipes.find((o) => o.id === p.to);
-      if (out) out.pair = k;
-      k++;
+      const back = pipes.find((o) => o.id === p.to);
+      if (back && back.mode === 'open' && !back.to) {
+        back.to = p.id;
+        back.sensor.active = true;
+      }
     }
   }
 
@@ -493,7 +495,9 @@ export class LevelRuntime {
       case 'wallPipe': {
         const power = el.power ?? (el.mode === 'open' ? 1150 : el.mode === 'steam' ? 2700 : 2000);
         const reach = el.reach ?? (el.mode === 'steam' ? 190 : 150);
-        const wp = new WallPipe(i, el.side, el.y + oy, el.id, el.mode, el.to ?? null, el.period ?? 3.4, el.on ?? 1.2, el.phase ?? 0, power, reach);
+        const px = el.side === 'left' ? WALL_PIPE_X : el.side === 'right' ? ROOM_W - WALL_PIPE_X : (el.x ?? ROOM_W / 2);
+        const py = (el.side === 'top' ? CEILING_PIPE_Y : (el.y ?? 300)) + oy;
+        const wp = new WallPipe(i, el.side, px, py, el.id, el.mode, el.to ?? null, el.period ?? 3.4, el.on ?? 1.2, el.phase ?? 0, power, reach);
         this.entities.push(wp);
         break;
       }
