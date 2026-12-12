@@ -4,12 +4,12 @@
  * effets passent par `FxSink` (particules, son), no-op en test.
  */
 import { DRAIN_Y, FLIPPER_Y, HOLE_X0, HOLE_X1, LANE_TOP, ROOM_H, ROOM_W, WALL_L, WALL_R } from '../data/geometry';
-import type { KnightPower, LevelDef } from '../data/types';
+import type { KnightPower, LevelDef, MageSpell } from '../data/types';
 import { atLevel, KNIGHT_STATS, knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { Ball, Contact } from '../core/physics';
 import type { FxKind, Hooks, RampRoute, SfxName } from './entities';
-import { BonusCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, WallPipe, WALL_PIPE_EXIT, Train, Gear, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
+import { Mage, BonusCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, WallPipe, WALL_PIPE_EXIT, Train, Gear, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -29,6 +29,9 @@ const SPAWN_DELAY = 0.9;
 /** Barrière de « balle sauvée » après chaque tir du canon (s). */
 export const BALL_SAVE_TIME = 4;
 export const HEAT_TIME = 6;
+/** Vitesse angulaire normale d'un flipper, et part qu'il en garde gelé par un mage. */
+export const FLIPPER_SPEED = 26;
+export const FROST_SLOW = 0.4;
 const NUDGE_RECHARGE = 4;
 const STUCK_TIME = 4;
 /** Garde-fou : au-delà de ce nombre de passages rapprochés, les miroirs se troublent un instant. */
@@ -197,6 +200,8 @@ export class GameSession {
   readonly boostsUsed = new Set<BoostId>();
   /** Temps restant des boosts à durée (s). */
   shieldTime = 0;
+  /** Sort de mage sur les flippers : gel (ralentis) ou confusion (inversés). */
+  curse: { spell: MageSpell; left: number; total: number; src: Mage } | null = null;
   magnetTime = 0;
   /** Bouclier du Soleil emporté : sauve le boulet une fois. */
   shieldCharge = 0;
@@ -452,6 +457,14 @@ export class GameSession {
       secretFound: (t) => this.onSecret(t),
       redCoin: (r) => this.onRedCoin(r),
       bossPhase: (b) => this.onBossPhase(b),
+      curse: (m) => {
+        // Le sort ne touche que les flippers de la salle où joue le boulet.
+        if (m.room !== this.currentRoom) return;
+        this.curse = { spell: m.spell, left: m.duration, total: m.duration, src: m };
+        this.popup(m.spell === 'frost' ? 'FLIPPERS GELÉS !' : 'FLIPPERS INVERSÉS !', 200, this.runtime.rooms[this.currentRoom]!.originY + 470, m.spell === 'frost' ? '#9fe6ff' : '#d79bff');
+        this.shake = Math.min(14, this.shake + 3);
+        this.sink.sfx('zap', 1);
+      },
     };
   }
 
@@ -738,8 +751,17 @@ export class GameSession {
     else if (this.perks.coinMagnet) this.pullCoins(dt, COIN_SENSE_RADIUS);
     this.rearmMirrors(dt);
 
+    if (this.curse) {
+      this.curse.left -= dt;
+      if (this.curse.left <= 0 || !this.curse.src.alive) this.curse = null;
+    }
+    const confused = this.curse?.spell === 'confuse';
+    const frozen = this.curse?.spell === 'frost';
     for (const f of w.flippers) {
-      const pressed = (f.side === 'left' ? input.left : input.right) && !this.awaitingLaunch;
+      // Gel : les flippers ne battent plus qu'au ralenti.
+      f.speed = frozen ? FLIPPER_SPEED * FROST_SLOW : FLIPPER_SPEED;
+      const side = confused ? (f.side === 'left' ? 'right' : 'left') : f.side;
+      const pressed = (side === 'left' ? input.left : input.right) && !this.awaitingLaunch;
       if (pressed && !f.pressed && rt.flipperRoom.get(f) === this.currentRoom) this.sink.sfx('flipper', 1);
       f.pressed = pressed;
     }
@@ -783,7 +805,7 @@ export class GameSession {
     if (this.piping) this.updatePipe(dt);
     if (this.riding) this.updateRide(dt);
     this.applyFields(dt);
-    for (const e of rt.entities) if (e.alive) e.update(dt, this.hooks);
+    for (const e of rt.entities) if (e.alive) e.step(dt, this.hooks);
     this.traceBeams();
 
     const { contacts, flippers, extra } = w.step(dt);
@@ -990,7 +1012,7 @@ export class GameSession {
     const along = b.vx * dx + b.vy * dy;
     // Il passe devant la bouche sans y entrer (ou en ressort) : rien.
     if (along < 80) return;
-    const locked = !!r.requires && !this.runtime.puzzles.get(r.requires)?.solved;
+    const locked = this.runtime.rampLocked(r);
     if (locked || along < r.minSpeed) {
       const back = along * 0.45 + 160;
       const mouth = r.style === 'rail' ? RAIL_MOUTH : RAMP_MOUTH;

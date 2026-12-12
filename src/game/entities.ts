@@ -4,7 +4,7 @@
  */
 import { circle, segment } from '../core/physics';
 import type { CircleCollider, Collider, Contact, SegmentCollider } from '../core/physics';
-import type { BossDef, FlowDir, TargetVariant } from '../data/types';
+import type { BossDef, FlowDir, MageSpell, TargetVariant } from '../data/types';
 import type { HitOptions } from './scoring';
 import { blockDistance, blockPolygon } from './blocks';
 import type { BlockGeom } from './blocks';
@@ -90,7 +90,7 @@ export interface Hooks {
   flipHourglass(id: string, time: number): void;
   /** Part de sable restante d'un sablier (0 = vide). */
   hourglass(id: string): number;
-  ballPos(): { x: number; y: number; r: number };
+  ballPos(): { x: number; y: number; r: number; frozen?: boolean };
   /** Vitesse du boulet. */
   ballVel(): { x: number; y: number };
   /** Multiplicateur de dégâts (Chevalier Brise-Roc). */
@@ -128,6 +128,8 @@ export interface Hooks {
   redCoin(r: RedCoin): void;
   /** Le boss passe à la phase suivante (colère). */
   bossPhase(b: BossEntity): void;
+  /** Un mage jette son sort sur les flippers. */
+  curse(m: Mage): void;
 }
 
 const TAU = Math.PI * 2;
@@ -150,6 +152,56 @@ export abstract class Entity {
     public x: number,
     public y: number,
   ) {}
+
+  /** Va-et-vient imposé par le niveau (`move`) : amplitude, cadence et décalage appliqué. */
+  mover: { dx: number; dy: number; period: number; phase: number; ox: number; oy: number; vx: number; vy: number } | null = null;
+
+  /** Déplace l'entité et ses colliders. */
+  shift(dx: number, dy: number): void {
+    if (!dx && !dy) return;
+    this.x += dx;
+    this.y += dy;
+    for (const c of this.colliders) {
+      if (c.kind === 'circle') {
+        c.x += dx;
+        c.y += dy;
+      } else {
+        c.ax += dx;
+        c.bx += dx;
+        c.ay += dy;
+        c.by += dy;
+      }
+    }
+  }
+
+  /**
+   * Mise à jour avec le va-et-vient : l'entité se met à jour à sa place
+   * d'origine (ses propres mouvements restent valables), puis elle est décalée.
+   */
+  step(dt: number, h: Hooks): void {
+    const m = this.mover;
+    if (!m) return this.update(dt, h);
+    this.shift(-m.ox, -m.oy);
+    for (const c of this.colliders)
+      if (c.kind === 'circle') {
+        c.vx -= m.vx;
+        c.vy -= m.vy;
+      }
+    this.update(dt, h);
+    const s = Math.sin((this.t / m.period + m.phase) * TAU);
+    const ox = s * m.dx;
+    const oy = s * m.dy;
+    m.vx = dt > 0 ? (ox - m.ox) / dt : 0;
+    m.vy = dt > 0 ? (oy - m.oy) / dt : 0;
+    m.ox = ox;
+    m.oy = oy;
+    this.shift(ox, oy);
+    for (const c of this.colliders)
+      if (c.kind === 'circle') {
+        c.vx += m.vx;
+        c.vy += m.vy;
+      }
+  }
 
   protected own<C extends Collider>(c: C): C {
     c.owner = this;
@@ -767,13 +819,37 @@ export class Door extends Entity {
     y2: number,
     /** Passage dérobé : il a l'air d'un pan de mur ordinaire. */
     public secret = false,
+    /** Ouverte au départ : l'énigme (ou le levier) la ferme. */
+    public startOpen = false,
   ) {
     super(room, (x1 + x2) / 2, (y1 + y2) / 2);
     this.seg = this.own(segment(x1, y1, x2, y2, { thickness: 6, restitution: 0.3 }));
+    if (startOpen) {
+      this.open = 1;
+      this.seg.active = false;
+    }
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
-    if (h.isSolved(this.puzzle) && this.open < 1) {
+    const want = h.isSolved(this.puzzle) !== this.startOpen;
+    if (!want) {
+      if (this.open <= 0) return;
+      // Elle se referme, mais jamais sur le boulet.
+      const b = h.ballPos();
+      const s = this.seg;
+      const lx = s.bx - s.ax;
+      const ly = s.by - s.ay;
+      const k = Math.max(0, Math.min(1, ((b.x - s.ax) * lx + (b.y - s.ay) * ly) / (lx * lx + ly * ly || 1)));
+      if (Math.hypot(b.x - s.ax - lx * k, b.y - s.ay - ly * k) < b.r + s.thickness + 4) return;
+      if (this.open >= 1) {
+        h.sfx('gate');
+        h.shake(2);
+      }
+      this.seg.active = true;
+      this.open = Math.max(0, this.open - dt * 2.5);
+      return;
+    }
+    if (this.open < 1) {
       if (this.open === 0) {
         h.sfx('gate');
         h.shake(3);
@@ -791,7 +867,7 @@ export class ExitGate extends Entity {
   readonly kind = 'exitGate';
   open = 0;
   readonly seg: SegmentCollider;
-  constructor(room: number, ax: number, ay: number, bx: number, by: number, public requires: string | undefined) {
+  constructor(room: number, ax: number, ay: number, bx: number, by: number, public requires: string | undefined, public startOpen = false) {
     super(room, (ax + bx) / 2, (ay + by) / 2);
     this.seg = this.own(segment(ax, ay, bx, by, { thickness: 5, restitution: 0.4 }));
   }
@@ -800,9 +876,18 @@ export class ExitGate extends Entity {
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
-    const shouldOpen = !this.requires || h.isSolved(this.requires);
+    const shouldOpen = !this.requires || h.isSolved(this.requires) !== this.startOpen;
+    if (!shouldOpen && this.open > 0) {
+      // Elle se referme (énigme ou levier qui l'inverse).
+      if (this.open >= 1) h.sfx('gate');
+      this.open = Math.max(0, this.open - dt * 2);
+      this.seg.oneWayNormal = null;
+      this.seg.kick = 0;
+      this.seg.restitution = 0.4;
+      return;
+    }
     if (shouldOpen && this.open < 1) {
-      if (this.open === 0 && this.requires) {
+      if (this.open === 0 && this.requires && this.t > 0.1) {
         h.sfx('gate');
         h.shake(4);
         h.popup('PASSAGE OUVERT !', this.x < 200 ? 110 : 290, this.y + 60, '#ffd45c');
@@ -820,14 +905,15 @@ export class Portal extends Entity {
   readonly kind = 'portal';
   active = false;
   readonly sensor: CircleCollider;
-  constructor(room: number, x: number, y: number, public requires: string | undefined) {
+  constructor(room: number, x: number, y: number, public requires: string | undefined, public startOpen = false) {
     super(room, x, y);
     this.sensor = this.own(circle(x, y, 30, { sensor: true }));
+    this.active = !requires || startOpen;
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
     const was = this.active;
-    this.active = !this.requires || h.isSolved(this.requires);
+    this.active = !this.requires || h.isSolved(this.requires) !== this.startOpen;
     if (this.active && !was && this.requires) {
       h.sfx('portal');
       h.popup('LE PORTAIL S’ÉVEILLE !', this.x, this.y + 70, '#ffd45c');
@@ -1234,6 +1320,76 @@ export class Crossbowman extends Enemy {
 }
 
 /** Bouton mural : un coup ouvre la herse latérale qui porte son id. */
+/** Préparation visible d'un sort de mage (s), puis vol du sortilège jusqu'aux flippers. */
+export const MAGE_CHARGE = 1.3;
+export const MAGE_BOLT = 0.45;
+
+/**
+ * Mage : il flotte de ±dx et, toutes les `period` secondes, prépare un sort
+ * (son bâton s'illumine) puis le lance sur les flippers : gel (ils ralentissent)
+ * ou confusion (gauche et droite inversées). Frappé pendant la préparation, il
+ * perd son sort ; renversé, le sort se dissipe.
+ */
+export class Mage extends Enemy {
+  readonly kind = 'mage';
+  protected readonly bounty = 2500;
+  private readonly x0: number;
+  dir = 1;
+  /** Temps dans le cycle du sort. */
+  clock: number;
+  /** Préparation (0..1) ; vol du sortilège (0..1, -1 : aucun). */
+  charge = 0;
+  bolt = -1;
+  constructor(room: number, x: number, y: number, id: string, public spell: MageSpell, public dx: number, public period: number, public duration: number, hp: number) {
+    super(room, x, y, id, hp, 18, 420);
+    this.x0 = x;
+    // Premier sort après un moment, pour laisser le temps d'entrer dans la salle.
+    this.clock = -1.5;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    if (this.dx) {
+      const nx = this.x0 + Math.sin((this.t / 6) * TAU) * this.dx;
+      this.body.vx = (nx - this.x) / Math.max(dt, 1e-6);
+      if (Math.abs(nx - this.x) > 1e-4) this.dir = nx > this.x ? 1 : -1;
+      this.x = this.body.x = nx;
+    }
+    if (this.bolt >= 0) {
+      this.bolt += dt / MAGE_BOLT;
+      if (this.bolt >= 1) {
+        this.bolt = -1;
+        h.curse(this);
+      }
+    }
+    // Il ne prépare son sort que si le boulet joue dans sa salle (pas dans le canon).
+    if (!h.near(this.room) || h.ballPos().frozen) {
+      this.charge = 0;
+      return;
+    }
+    this.clock += dt;
+    const start = this.period - MAGE_CHARGE;
+    if (this.clock >= start) {
+      if (this.charge === 0) h.sfx('zap', 0.4);
+      this.charge = Math.min(1, (this.clock - start) / MAGE_CHARGE);
+      if (Math.random() < dt * 18) h.fx(this.spell === 'frost' ? 'water' : 'warp', this.x + this.dir * 16, this.y - 30, 1);
+    }
+    if (this.clock >= this.period) {
+      this.clock = 0;
+      this.charge = 0;
+      this.bolt = 0;
+      h.sfx('warp', 0.6);
+    }
+  }
+  override onHit(c: Contact, h: Hooks): void {
+    if (this.charge > 0) {
+      this.charge = 0;
+      this.clock = Math.min(this.clock, 0);
+      h.popup('SORT ROMPU !', this.x, this.y - 54, '#ffffff');
+    }
+    super.onHit(c, h);
+  }
+}
+
 export class GateButton extends Entity {
   readonly kind = 'gateButton';
   pressed = false;
@@ -1572,9 +1728,11 @@ export class WallPipe extends PipeMouth {
   k = 0;
   /** Sens vers le terrain (+1 depuis le mur gauche, -1 depuis le droit, 0 au plafond). */
   readonly dirX: number;
+  /** Direction de la bouche (radians) : vers le terrain. */
+  readonly angle: number;
   constructor(
     room: number,
-    public side: 'left' | 'right' | 'top',
+    public side: 'left' | 'right' | 'top' | 'free',
     x: number,
     y: number,
     id: string,
@@ -1585,9 +1743,13 @@ export class WallPipe extends PipeMouth {
     public phase: number,
     power: number,
     public reach: number,
+    angleDeg = 0,
   ) {
-    super(room, x, y, id, side === 'left' ? -14 : side === 'right' ? 194 : 90, power, to);
-    this.dirX = side === 'left' ? 1 : side === 'right' ? -1 : 0;
+    super(room, x, y, id, side === 'left' ? -14 : side === 'right' ? 194 : side === 'top' ? 90 : angleDeg, power, to);
+    this.angle = side === 'left' ? 0 : side === 'right' ? Math.PI : side === 'top' ? Math.PI / 2 : (angleDeg * Math.PI) / 180;
+    this.dirX = side === 'left' ? 1 : side === 'right' ? -1 : side === 'top' ? 0 : Math.cos(this.angle);
+    // Sur le terrain, le corps du tuyau est solide (derrière la bouche).
+    if (side === 'free') this.own(circle(x - Math.cos(this.angle) * 16, y - Math.sin(this.angle) * 16, 14, { restitution: 0.45 }));
     // Une bouche murale avale tout ce qui longe ou frappe le mur à sa hauteur.
     this.sensor.r = WALL_PIPE_SENSOR;
     if (mode !== 'open') this.sensor.active = false;
@@ -1606,10 +1768,20 @@ export class WallPipe extends PipeMouth {
     const b = h.ballPos();
     const g = h.gravity();
     if (this.mode === 'steam') {
-      // Le jet part du mur vers le terrain, sur `reach` pixels.
-      const d = (b.x - this.x) * this.dirX;
-      if (d < -b.r || d > this.reach || Math.abs(b.y - this.y) > WALL_STEAM_HALF + b.r) return;
-      h.accelBall(this.dirX * this.power, -g * 0.85);
+      // Le jet part de la bouche, dans sa direction, sur `reach` pixels.
+      const ux = Math.cos(this.angle);
+      const uy = Math.sin(this.angle);
+      const rx = b.x - this.x;
+      const ry = b.y - this.y;
+      const d = rx * ux + ry * uy;
+      if (this.side !== 'free' && this.side !== 'top') {
+        if (d < -b.r || d > this.reach || Math.abs(b.y - this.y) > WALL_STEAM_HALF + b.r) return;
+        h.accelBall(this.dirX * this.power, -g * 0.85);
+      } else {
+        if (d < -b.r || d > this.reach || Math.abs(rx * uy - ry * ux) > WALL_STEAM_HALF + b.r) return;
+        // Le panache porte le boulet : la gravité est compensée, sauf s'il souffle vers le bas.
+        h.accelBall(ux * this.power, uy * this.power - (uy < 0.3 ? g * 0.85 : 0));
+      }
       if (Math.random() < dt * 20) h.fx('steam', b.x, b.y, 1);
       return;
     }
@@ -2324,7 +2496,7 @@ export class Block extends Entity {
   constructor(
     room: number,
     geom: BlockGeom,
-    readonly phase: { period: number; on: number; phase: number; by: string | null } | null,
+    readonly phase: { period: number; on: number; phase: number; by: string | null; startOpen?: boolean } | null,
   ) {
     super(room, geom.x, geom.y);
     this.geom = geom;
@@ -2338,7 +2510,19 @@ export class Block extends Entity {
         this.own(segment(p[i * 2]!, p[i * 2 + 1]!, p[j * 2]!, p[j * 2 + 1]!, opts));
       }
     } else this.own(circle(geom.x, geom.y, geom.w / 2, { restitution: 0.45 }));
-    if (phase && !phase.by) this.update(0, null);
+    if (phase) this.update(0, null);
+  }
+  override shift(dx: number, dy: number): void {
+    if (!dx && !dy) return;
+    super.shift(dx, dy);
+    this.geom.x += dx;
+    this.geom.y += dy;
+    const p = this.poly;
+    if (p)
+      for (let i = 0; i < p.length; i += 2) {
+        p[i] = p[i]! + dx;
+        p[i + 1] = p[i + 1]! + dy;
+      }
   }
   override update(dt: number, h: Hooks | null): void {
     if (h) super.update(dt, h);
@@ -2348,11 +2532,12 @@ export class Block extends Entity {
     if (ph.by) {
       this.state = 'on';
       want = !(h && (h.leverState(ph.by) || h.isSolved(ph.by)));
+      if (ph.startOpen) want = !want;
     } else {
       const c = cycleState(this.t, ph.period, ph.on, ph.phase);
       this.state = c.state;
       this.k = c.k;
-      want = c.state === 'on';
+      want = (c.state === 'on') !== !!ph.startOpen;
     }
     // Il ne se relève pas sous le boulet : il attend qu'il soit passé.
     if (want && !this.solid && h) {
@@ -2390,6 +2575,7 @@ export type AnyEntity =
   | KeyPickup
   | Roamer
   | Guard
+  | Mage
   | Swordsman
   | Crossbowman
   | Coin
@@ -2447,6 +2633,8 @@ export function routeOf(path: number[], out: number, power: number): RampRoute {
  * être fermée tant qu'une énigme n'est pas résolue.
  */
 export class Ramp extends Entity {
+  /** Ouverte au départ : l'énigme (ou le levier) la ferme. */
+  startOpen = false;
   readonly kind = 'ramp';
   readonly sensor: CircleCollider;
   /** Repos après un passage (ou un échec) : pas de reprise immédiate. */

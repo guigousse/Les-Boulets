@@ -174,9 +174,30 @@ export function drawWallPipe(g: G, p: WallPipe, t: number): void {
   const warn = p.state === 'warn';
   g.save();
   g.translate(p.x, p.y);
-  // Au plafond, le tuyau pointe vers le bas.
+  // Au plafond, le tuyau pointe vers le bas ; sur le terrain, vers son angle.
   if (p.side === 'top') g.rotate(Math.PI / 2);
-  else g.scale(p.dirX, 1);
+  else if (p.side === 'free') {
+    const left = Math.cos(p.angle) < -0.01;
+    g.rotate(p.angle);
+    // Bouche vers la gauche : on retourne le dessin pour garder le voyant en haut.
+    if (left) g.scale(1, -1);
+    // Pied rivé sur le plateau, derrière le tronçon.
+    g.fillStyle = 'rgba(0,0,0,0.3)';
+    g.beginPath();
+    g.arc(-28, 4, 15, 0, TAU);
+    g.fill();
+    g.fillStyle = '#2a1a0e';
+    g.beginPath();
+    g.arc(-30, 0, 15, 0, TAU);
+    g.fill();
+    g.fillStyle = '#8a5a26';
+    g.beginPath();
+    g.arc(-30, 0, 13, 0, TAU);
+    g.fill();
+    rivet(g, -30, -8, 1.6);
+    rivet(g, -30, 8, 1.6);
+    rivet(g, -38, 0, 1.6);
+  } else g.scale(p.dirX, 1);
   // Effets d'air sous le tuyau.
   if (p.mode === 'steam') {
     if (warn) {

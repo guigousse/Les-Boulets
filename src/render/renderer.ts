@@ -5,7 +5,7 @@
  */
 import { flipperTip } from '../core/physics';
 import type { Flipper } from '../core/physics';
-import { CEILING_Y, LANE_TOP, ROOM_H, ROOM_W } from '../data/geometry';
+import { CEILING_Y, FLIPPER_Y, LANE_TOP, ROOM_H, ROOM_W } from '../data/geometry';
 import type { Ambience, Theme } from '../data/types';
 import { BOSS_PHASES, SLAM_RANGE, SLAM_WINDUP,
   BossEntity,
@@ -52,6 +52,7 @@ import { BOSS_PHASES, SLAM_RANGE, SLAM_WINDUP,
   SteamVent,
   PipeMouth,
   WallPipe,
+  Mage,
   Automaton,
   Gear,
   Train,
@@ -96,6 +97,7 @@ import type { BossLook } from './bosses';
 import { Particles } from './particles';
 import * as M from './modern';
 import { drawBlock } from './blocks';
+import { drawCursedFlipper, drawMage, drawMageBolt } from './mages';
 import type { ModernEra } from './modern';
 
 const TAU = Math.PI * 2;
@@ -224,6 +226,8 @@ export class WorldRenderer {
     this.drawPuzzleTimers(ctx, rt);
     this.drawBeams(ctx, session);
     for (const f of rt.world.flippers) if (f.py > top && f.py < bottom) this.drawFlipper(ctx, f);
+    if (session.curse)
+      for (const f of rt.world.flippers) if (f.py > top && f.py < bottom) drawCursedFlipper(ctx, f, session.curse.spell, session.curse.left, this.time);
     // Rampes et rails : au-dessus du plateau, de ses éléments et du boulet qui
     // roule dessous. Le boulet ne passe devant que la rampe qu'il emprunte.
     // Juste à la sortie, le boulet tombe encore du bec : il reste devant.
@@ -747,6 +751,11 @@ export class WorldRenderer {
     if (e instanceof AntiGrav) return M.drawAntiGrav(ctx, e, t);
     if (e instanceof ForceField) return M.drawForceField(ctx, e, t);
     if (e instanceof Booster) return M.drawBooster(ctx, e, t);
+    if (e instanceof Mage) {
+      if (!e.alive) return;
+      this.drawEnemy(ctx, e, () => drawMage(ctx, e, t));
+      return drawMageBolt(ctx, e, 200, s.runtime.rooms[e.room]!.originY + FLIPPER_Y, t);
+    }
     if (this.era === 'future' && e instanceof Guard) return e.alive ? this.drawEnemy(ctx, e, () => M.drawDrone(ctx, e, t)) : undefined;
     if (this.era === 'steam' && e instanceof Guard) return e.alive ? this.drawEnemy(ctx, e, () => M.drawAutomaton(ctx, e, t)) : undefined;
     if (this.egypt && e instanceof Guard) return e.alive ? this.drawEnemy(ctx, e, () => this.drawMummy(ctx, e)) : undefined;
@@ -1198,7 +1207,7 @@ export class WorldRenderer {
   }
 
   private rampLocked(r: Ramp, rt: LevelRuntime): boolean {
-    return !!r.requires && !rt.puzzles.get(r.requires)?.solved;
+    return rt.rampLocked(r);
   }
 
   private glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {

@@ -8,7 +8,7 @@ import { CEILING_PIPE_Y, WALL_PIPE_X } from '../game/entities';
 import { ROOM_W } from '../data/geometry';
 import { blockDistance, blockH } from '../game/blocks';
 
-export type HandleKind = 'move' | 'point' | 'alt' | 'size' | 'p1' | 'p2' | 'trigger' | 'y2' | 'dx' | 'angle' | 'a' | 'bsize' | 'rot';
+export type HandleKind = 'move' | 'point' | 'alt' | 'size' | 'p1' | 'p2' | 'trigger' | 'y2' | 'dx' | 'angle' | 'a' | 'bsize' | 'rot' | 'mv';
 
 export interface Handle {
   kind: HandleKind;
@@ -47,10 +47,20 @@ function centroid(p: number[]): { x: number; y: number } {
 /** Position du tuyau mural (bouche) dans la salle. */
 export function wallPipePos(el: Extract<ElementDef, { type: 'wallPipe' }>): { x: number; y: number } {
   if (el.side === 'top') return { x: el.x ?? 200, y: CEILING_PIPE_Y };
+  if (el.side === 'free') return { x: el.x ?? 200, y: el.y ?? 300 };
   return { x: el.side === 'left' ? WALL_PIPE_X : ROOM_W - WALL_PIPE_X, y: el.y ?? 300 };
 }
 
 export function handlesFor(def: ElementDef): Handle[] {
+  const hs = baseHandles(def);
+  // Va-et-vient : une poignée violette au bout du trajet.
+  const m = def.move;
+  const c = hs[0];
+  if (c && m && (m.dx || m.dy)) hs.push({ kind: 'mv', x: c.x + (m.dx ?? 0), y: c.y + (m.dy ?? 0) });
+  return hs;
+}
+
+function baseHandles(def: ElementDef): Handle[] {
   const el = def as unknown as Rec;
   const hs: Handle[] = [];
   switch (def.type) {
@@ -62,8 +72,15 @@ export function handlesFor(def: ElementDef): Handle[] {
       pairs(p).forEach((q, i) => hs.push({ kind: 'point', i, ...q }));
       return hs;
     }
-    case 'wallPipe':
-      return [{ kind: 'move', ...wallPipePos(def) }];
+    case 'wallPipe': {
+      const p = wallPipePos(def);
+      const out: Handle[] = [{ kind: 'move', ...p }];
+      if (def.side === 'free') {
+        const a = rad(def.angle ?? 0);
+        out.push({ kind: 'angle', x: p.x + Math.cos(a) * ANGLE_LEN, y: p.y + Math.sin(a) * ANGLE_LEN });
+      }
+      return out;
+    }
     case 'sideGate':
       return [{ kind: 'move', x: def.side === 'left' ? 20 : 380, y: def.y }];
     case 'train':
@@ -166,6 +183,11 @@ export function dragHandle(orig: ElementDef, h: Handle, x: number, y: number): E
       el[k] = Math.round((Math.atan2(y - (el.y as number), x - (el.x as number)) * 180) / Math.PI / 5) * 5;
       break;
     }
+    case 'mv': {
+      const c = baseHandles(orig)[0]!;
+      el.move = { ...(el.move as Rec), dx: r1(x - c.x), dy: r1(y - c.y) };
+      break;
+    }
     case 'bsize': {
       // Coin du bloc, ramené dans son repère (il peut être tourné).
       const a = rad((el.angle as number) ?? 0);
@@ -204,16 +226,24 @@ function moveBy(el: Rec, orig: ElementDef, dx: number, dy: number, x: number, y:
       el.path = shift(orig.path, dx, dy);
       return;
     case 'wallPipe': {
-      // Près du plafond (entre les coins arrondis) : tuyau au plafond ; sinon
-      // il colle au mur le plus proche.
-      if (y < 70 && x > 70 && x < 330) {
+      // Près du plafond (entre les coins arrondis) : tuyau au plafond ; près
+      // d'un mur : il y colle ; ailleurs, il est posé sur le terrain.
+      const was = orig.side;
+      if (y < 60 && x > 70 && x < 330) {
         el.side = 'top';
         el.x = r1(x);
         delete el.y;
-      } else {
+        delete el.angle;
+      } else if (x < 55 || x > ROOM_W - 55) {
         el.side = x < 200 ? 'left' : 'right';
         el.y = r1(Math.max(60, Math.min(560, y)));
         delete el.x;
+        delete el.angle;
+      } else {
+        el.side = 'free';
+        el.x = r1(x);
+        el.y = r1(Math.max(40, Math.min(580, y)));
+        if (was !== 'free') el.angle = was === 'right' ? 180 : was === 'top' ? 90 : 0;
       }
       return;
     }

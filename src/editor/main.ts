@@ -327,6 +327,18 @@ function drawOverlay(): void {
       ctx.lineWidth = 2 * k;
       ctx.strokeStyle = 'rgba(244,195,74,0.9)';
       for (const h of hs) {
+        if (h.kind === 'mv') {
+          // Trajet complet du va-et-vient (±dx, ±dy), en pointillés.
+          ctx.save();
+          ctx.setLineDash([6 * k, 5 * k]);
+          ctx.strokeStyle = 'rgba(197,139,255,0.9)';
+          ctx.beginPath();
+          ctx.moveTo(2 * m.x - h.x, 2 * m.y - h.y + ry);
+          ctx.lineTo(h.x, h.y + ry);
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
         if (h.kind === 'angle' || h.kind === 'dx' || h.kind === 'a' || h.kind === 'trigger' || h.kind === 'rot') {
           ctx.beginPath();
           ctx.moveTo(m.x, m.y + ry);
@@ -336,7 +348,7 @@ function drawOverlay(): void {
       }
       for (const h of hs) {
         const rr = (h.kind === 'move' ? 9 : 7) * k;
-        ctx.fillStyle = h.kind === 'move' ? '#f4c34a' : h.kind === 'size' || h.kind === 'bsize' ? '#7ff0ff' : h.kind === 'rot' ? '#ff9ad5' : '#ffffff';
+        ctx.fillStyle = h.kind === 'move' ? '#f4c34a' : h.kind === 'size' || h.kind === 'bsize' ? '#7ff0ff' : h.kind === 'rot' ? '#ff9ad5' : h.kind === 'mv' ? '#c58bff' : '#ffffff';
         ctx.strokeStyle = '#3a1604';
         ctx.beginPath();
         if (h.kind === 'size' || h.kind === 'bsize') ctx.rect(h.x - rr, h.y + ry - rr, rr * 2, rr * 2);
@@ -633,11 +645,12 @@ function linkTap(flat: number, x: number, y: number, R: number): void {
   const room = owner.room;
   const o = linking.owner;
   const ownerEl = o === 'exit' ? null : room.elements[o];
-  // Un levier ne commande qu'un bloc à éclipse (directement, sans énigme).
+  // Un levier commande directement l'objet (sans énigme) : chaque coup l'inverse.
   if (e.type === 'lever') {
-    if (ownerEl?.type !== 'phaseBlock') return toast('Un levier commande un bloc à éclipse ou un aiguillage');
     checkpoint();
-    room.elements[o as number] = { ...ownerEl, by: ownerEl.by === e.id ? undefined : e.id };
+    const same = ownerLink(o, room) === e.id;
+    setOwnerLink(o, room, same ? undefined : e.id);
+    toast(same ? 'Levier délié' : `Commandé par le levier ${e.id}`);
     changed();
     return;
   }
@@ -657,7 +670,7 @@ function linkTap(flat: number, x: number, y: number, R: number): void {
 
 function setOwnerLink(owner: number | 'exit', room: RoomDef, id: string | undefined): void {
   if (owner === 'exit') {
-    if (room.exit) room.exit = { side: room.exit.side, ...(id ? { requires: id } : {}) };
+    if (room.exit) room.exit = { side: room.exit.side, ...(id ? { requires: id } : {}), ...(room.exit.startOpen ? { startOpen: true } : {}) };
     return;
   }
   const e = room.elements[owner];
@@ -748,6 +761,71 @@ function linkPanel(owner: number | 'exit'): HTMLElement {
       }),
     );
   box.append(row);
+  // État de départ : l'action inverse l'état, quel qu'il soit.
+  const start = el('label', 'ed-row');
+  const cb = el('input');
+  cb.type = 'checkbox';
+  cb.checked = owner === 'exit' ? !!room.exit?.startOpen : !!room.elements[owner]?.startOpen;
+  cb.addEventListener('change', () => {
+    checkpoint();
+    if (owner === 'exit') {
+      if (room.exit) room.exit = { ...room.exit, startOpen: cb.checked || undefined };
+    } else {
+      const next = { ...room.elements[owner]! };
+      if (cb.checked) next.startOpen = true;
+      else delete next.startOpen;
+      room.elements[owner] = next;
+    }
+    changed();
+  });
+  const isBlock = owner !== 'exit' && room.elements[owner]?.type === 'phaseBlock';
+  start.append(cb, document.createTextNode(isBlock ? ' Commence effacé (l’action le lève)' : ' Commence ouvert (l’action le ferme)'));
+  box.append(start);
+  return box;
+}
+
+/** Panneau « Mouvement » : va-et-vient en x et en y. */
+function movePanel(index: number): HTMLElement {
+  const room = curRoom();
+  const e = room.elements[index]!;
+  const m = e.move;
+  const box = el('div', 'ed-links');
+  box.append(el('div', 'ed-subhead', 'Mouvement (va-et-vient)'));
+  const on = el('label', 'ed-row');
+  const cb = el('input');
+  cb.type = 'checkbox';
+  cb.checked = !!m;
+  cb.addEventListener('change', () => {
+    const next = { ...e };
+    if (cb.checked) next.move = { dx: 60, dy: 0, period: 4 };
+    else delete next.move;
+    setSelected(next);
+  });
+  on.append(cb, document.createTextNode(' Se déplace'));
+  box.append(on);
+  if (m) {
+    const f = el('div', 'ed-fields');
+    for (const [k, label, def] of [
+      ['dx', 'Écart x', 0],
+      ['dy', 'Écart y', 0],
+      ['period', 'Durée (s)', 4],
+      ['phase', 'Décalage', 0],
+    ] as const) {
+      f.append(el('label', '', label));
+      const t = el('input');
+      t.type = 'number';
+      t.step = 'any';
+      t.inputMode = 'decimal';
+      t.value = String(m[k] ?? def);
+      t.addEventListener('change', () => {
+        const n = Number(t.value);
+        if (Number.isFinite(n)) setSelected({ ...e, move: { ...m, [k]: n } });
+      });
+      f.append(t);
+    }
+    box.append(f);
+    box.append(el('div', 'ed-note', 'Fais glisser la poignée violette pour régler le trajet. « Animer » (onglet Niveau) le montre en mouvement.'));
+  }
   return box;
 }
 
@@ -1015,7 +1093,7 @@ function renderInspector(body: HTMLElement): void {
       el(
         'p',
         'ed-note',
-        'Touche un élément pour le sélectionner, puis fais-le glisser. Poignées blanches : sommets ; bleue : taille ; rose : rotation. Un doigt dans le vide fait défiler le niveau, deux doigts zooment.',
+        'Touche un élément pour le sélectionner, puis fais-le glisser. Poignées blanches : sommets ; bleue : taille ; rose : rotation ; violette : trajet du déplacement. Un doigt dans le vide fait défiler le niveau, deux doigts zooment.',
       ),
     );
     return;
@@ -1024,6 +1102,7 @@ function renderInspector(body: HTMLElement): void {
   const e = cur0;
   body.append(el('div', 'ed-head', describe(e)));
   if (linkKey(e)) body.append(linkPanel(index));
+  if (e.type !== 'wall' && e.type !== 'coins' && e.type !== 'hint' && e.type !== 'ramp' && e.type !== 'train') body.append(movePanel(index));
   const tid = triggerId(e) ?? (e.type === 'lever' ? e.id : null);
   if (tid) {
     const ref = curRef();
@@ -1033,7 +1112,7 @@ function renderInspector(body: HTMLElement): void {
   const fields = el('div', 'ed-fields');
   const rec = e as unknown as Record<string, unknown>;
   for (const [key, val] of Object.entries(rec)) {
-    if (key === 'type') continue;
+    if (key === 'type' || key === 'move' || key === 'startOpen') continue;
     fields.append(el('label', '', key));
     let input: HTMLInputElement | HTMLSelectElement;
     const apply = (v: unknown) => setSelected({ ...rec, [key]: v } as unknown as ElementDef);

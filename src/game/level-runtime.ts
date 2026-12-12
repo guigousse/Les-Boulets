@@ -47,6 +47,7 @@ import { RedCoin, routeOf,
   SteamVent,
   PipeMouth,
   WallPipe,
+  Mage,
   WALL_PIPE_X,
   CEILING_PIPE_Y,
   Automaton,
@@ -273,7 +274,7 @@ export class LevelRuntime {
     for (const s of room.shell.segments) {
       if (s.role === 'sling') this.entities.push(new Sling(i, s.ax, s.ay + oy, s.bx, s.by + oy));
       else if (s.role === 'exitGate') {
-        gate = new ExitGate(i, s.ax, s.ay + oy, s.bx, s.by + oy, room.def.exit?.requires);
+        gate = new ExitGate(i, s.ax, s.ay + oy, s.bx, s.by + oy, room.def.exit?.requires, !!room.def.exit?.startOpen);
         this.entities.push(gate);
       } else this.addStatic(i, s.ax, s.ay + oy, s.bx, s.by + oy, s.role, s.role === 'dropGate');
     }
@@ -285,7 +286,14 @@ export class LevelRuntime {
     const toWorld = (z: Zone): Zone => ({ ...z, y0: z.y0 + oy, y1: z.y1 + oy });
     if (room.shell.exitUpdraft) this.updrafts.push({ zone: toWorld(room.shell.exitUpdraft), room: i, gate, lane: null });
     if (room.shell.laneUpdraft) this.updrafts.push({ zone: toWorld(room.shell.laneUpdraft), room: i, gate: null, lane: room.entry ?? null });
-    for (const el of room.def.elements) this.buildElement(room, el, freed);
+    for (const el of room.def.elements) {
+      const n = this.entities.length;
+      this.buildElement(room, el, freed);
+      const m = el.move;
+      if (m && (m.dx || m.dy))
+        for (let k = n; k < this.entities.length; k++)
+          this.entities[k]!.mover = { dx: m.dx ?? 0, dy: m.dy ?? 0, period: Math.max(0.3, m.period ?? 4), phase: m.phase ?? 0, ox: 0, oy: 0, vx: 0, vy: 0 };
+    }
     this.pairWallPipes(room.index);
   }
 
@@ -336,6 +344,7 @@ export class LevelRuntime {
             el.requires ?? null,
           ),
         );
+        (this.entities[this.entities.length - 1] as Ramp).startOpen = !!el.startOpen;
         break;
       }
       case 'totem':
@@ -379,10 +388,10 @@ export class LevelRuntime {
         this.entities.push(new CrackedWall(i, el.x1, el.y1 + oy, el.x2, el.y2 + oy, el.hp));
         break;
       case 'door':
-        this.entities.push(new Door(i, el.puzzle, el.x1, el.y1 + oy, el.x2, el.y2 + oy, !!el.secret));
+        this.entities.push(new Door(i, el.puzzle, el.x1, el.y1 + oy, el.x2, el.y2 + oy, !!el.secret, !!el.startOpen));
         break;
       case 'portal':
-        this.entities.push(new Portal(i, el.x, el.y + oy, el.requires));
+        this.entities.push(new Portal(i, el.x, el.y + oy, el.requires, !!el.startOpen));
         break;
       case 'current':
         this.currents.push({
@@ -446,6 +455,12 @@ export class LevelRuntime {
           this.entities.push(gd);
         }
         break;
+      case 'mage': {
+        const mg = new Mage(i, el.x, el.y + oy, el.id, el.spell, el.dx ?? 0, el.period ?? 7, el.duration ?? 5, el.hp ?? 6);
+        mg.respawn = el.respawn ?? 0;
+        this.entities.push(mg);
+        break;
+      }
       case 'gateButton':
         this.entities.push(new GateButton(i, el.x, el.y + oy, el.id));
         break;
@@ -498,7 +513,7 @@ export class LevelRuntime {
         const reach = el.reach ?? (el.mode === 'steam' ? 190 : 150);
         const px = el.side === 'left' ? WALL_PIPE_X : el.side === 'right' ? ROOM_W - WALL_PIPE_X : (el.x ?? ROOM_W / 2);
         const py = (el.side === 'top' ? CEILING_PIPE_Y : (el.y ?? 300)) + oy;
-        const wp = new WallPipe(i, el.side, px, py, el.id, el.mode, el.to ?? null, el.period ?? 3.4, el.on ?? 1.2, el.phase ?? 0, power, reach);
+        const wp = new WallPipe(i, el.side, px, py, el.id, el.mode, el.to ?? null, el.period ?? 3.4, el.on ?? 1.2, el.phase ?? 0, power, reach, el.angle ?? 0);
         this.entities.push(wp);
         break;
       }
@@ -553,6 +568,7 @@ export class LevelRuntime {
             on: el.on ?? 2.5,
             phase: el.phase ?? 0,
             by: el.by ?? null,
+            startOpen: !!el.startOpen,
           }),
         );
         break;
@@ -592,8 +608,14 @@ export class LevelRuntime {
     return this.rooms[roomIndexAt(y, this.rooms.length)]!;
   }
 
+  /** Rampe fermée (énigme ou levier pas encore actionné, ou actionné si elle commence ouverte). */
+  rampLocked(r: Ramp): boolean {
+    return !!r.requires && this.isSolved(r.requires) === r.startOpen;
+  }
+
+  /** Énigme résolue, ou levier basculé (un levier peut commander porte, portail, sortie…). */
   isSolved(id: string): boolean {
-    return this.puzzles.get(id)?.solved ?? false;
+    return this.puzzles.get(id)?.solved ?? this.levers.get(id) ?? false;
   }
 
   /** Point d'apparition de la bille pour une section (monde). */

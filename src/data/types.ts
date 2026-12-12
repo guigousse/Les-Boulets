@@ -49,7 +49,31 @@ export type Ambience =
 
 export type HintIcon = 'up' | 'target' | 'timer' | 'cage' | 'water' | 'climb' | 'sluice' | 'mirror' | 'switch' | 'sand' | 'vortex' | 'sun' | 'hourglass' | 'fire' | 'guard' | 'sword' | 'bow' | 'key' | 'steam' | 'pipe' | 'piston' | 'fan' | 'float' | 'laser' | 'sequence' | 'boost' | 'ramp' | 'secret';
 
-export type ElementDef =
+/**
+ * Déplacement d'un objet ou d'un ennemi : il va et vient de ±dx, ±dy autour
+ * de sa position, en `period` secondes (`phase` : décalage, en fraction de tour).
+ */
+export interface Move {
+  dx?: number;
+  dy?: number;
+  period?: number;
+  phase?: number;
+}
+
+/** Sort d'un mage : `frost` gèle les flippers (ralentis), `confuse` inverse gauche et droite. */
+export type MageSpell = 'frost' | 'confuse';
+
+export type ElementDef = ElementShape & {
+  /** Va-et-vient (voir `Move`). */
+  move?: Move;
+  /**
+   * Objet actionnable (porte, portail, rampe, bloc à éclipse) : il commence
+   * ouvert (ou effacé), et son énigme ou son levier le ferme.
+   */
+  startOpen?: boolean;
+};
+
+export type ElementShape =
   | { type: 'bumper'; x: number; y: number; r?: number }
   | { type: 'wall'; points: number[]; thickness?: number }
   /** Cible ; avec `dx`, elle va et vient de ±dx en `period` secondes. */
@@ -190,7 +214,8 @@ export type ElementDef =
    *    le boulet happé repart par ce tuyau).
    * Le cycle : `on` secondes actives toutes les `period` secondes.
    */
-  | { type: 'wallPipe'; id: string; side: 'left' | 'right' | 'top'; y?: number; x?: number; mode: 'open' | 'steam' | 'suck'; to?: string; period?: number; on?: number; phase?: number; power?: number; reach?: number }
+  /** Avec `side: 'free'`, le conduit est posé sur le terrain en (x, y), bouche tournée vers `angle` (degrés, 0 = droite, 90 = bas). */
+  | { type: 'wallPipe'; id: string; side: 'left' | 'right' | 'top' | 'free'; y?: number; x?: number; angle?: number; mode: 'open' | 'steam' | 'suck'; to?: string; period?: number; on?: number; phase?: number; power?: number; reach?: number }
   /**
    * Engrenage solide (rayon `r` en bout de dents, `teeth` dents) : il tourne à
    * `speed` tours/s (négatif : sens inverse). Ses creux sont assez larges pour
@@ -251,6 +276,12 @@ export type ElementDef =
    * l'énigme est résolue ; sinon il alterne : levé `on` s toutes les `period` s.
    */
   | { type: 'phaseBlock'; shape: BlockShape; x: number; y: number; w: number; h?: number; angle?: number; period?: number; on?: number; phase?: number; by?: string }
+  /**
+   * Mage (médiéval) : il prépare un sort (on le voit briller) puis le lance sur
+   * les flippers pendant `duration` s, toutes les `period` s. Le frapper
+   * interrompt la préparation ; renversé, il dissipe son sort.
+   */
+  | { type: 'mage'; id: string; spell: MageSpell; x: number; y: number; dx?: number; period?: number; duration?: number; hp?: number; respawn?: number }
   /** Plaque gravée d'indice (tutoriel) : pictogramme + quelques mots. */
   | { type: 'hint'; x: number; y: number; text: string; icon: HintIcon };
 
@@ -269,6 +300,8 @@ export interface CeilingExit {
   side: Side;
   /** Énigme à résoudre pour ouvrir la porte ; absente = passage déjà ouvert. */
   requires?: string;
+  /** La porte commence ouverte : l'énigme (ou le levier) la ferme. */
+  startOpen?: boolean;
 }
 
 /** Une sous-zone = un écran de jeu avec sa paire de flippers. */

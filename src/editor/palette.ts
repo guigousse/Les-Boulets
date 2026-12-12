@@ -292,6 +292,20 @@ export const PALETTE: PaletteItem[] = [
     make: (_e, x, y, id) => [{ type: 'roamer', id: id('geolier'), x: x - 60, y: y - 40, w: 120, h: 80, hp: 4 }],
   },
   {
+    key: 'mageFrost',
+    cat: 'enemy',
+    label: same('Mage de givre (gèle les flippers)'),
+    eras: ['medieval'],
+    make: (_e, x, y, id) => [{ type: 'mage', id: id('mage'), spell: 'frost', x, y, period: 7, duration: 5, hp: 4 }],
+  },
+  {
+    key: 'mageConfuse',
+    cat: 'enemy',
+    label: same('Mage de confusion (inverse les flippers)'),
+    eras: ['medieval'],
+    make: (_e, x, y, id) => [{ type: 'mage', id: id('mage'), spell: 'confuse', x, y, period: 8, duration: 4, hp: 4 }],
+  },
+  {
     key: 'automaton',
     cat: 'enemy',
     label: same('Automate souffleur'),
@@ -395,6 +409,27 @@ export const PALETTE: PaletteItem[] = [
     make: (_e, x, y, id) => [{ type: 'wallPipe', id: id('tuyau'), side: x < 200 ? 'left' : 'right', y, mode: 'suck', period: 5, on: 2 }],
   },
   {
+    key: 'freePipe',
+    cat: 'warp',
+    label: same('Conduits sur le terrain (paire)'),
+    eras: ['steam'],
+    make: (_e, x, y, id) => {
+      const a = id('tuyau');
+      const b = id('tuyau');
+      return [
+        { type: 'wallPipe', id: a, side: 'free', x: Math.max(80, x - 80), y, angle: 0, mode: 'open', to: b },
+        { type: 'wallPipe', id: b, side: 'free', x: Math.min(320, x + 80), y: y - 120, angle: 180, mode: 'open' },
+      ];
+    },
+  },
+  {
+    key: 'freeSteamPipe',
+    cat: 'zone',
+    label: same('Conduit cracheur sur le terrain'),
+    eras: ['steam'],
+    make: (_e, x, y, id) => [{ type: 'wallPipe', id: id('tuyau'), side: 'free', x, y, angle: -90, mode: 'steam', period: 4, on: 1.2 }],
+  },
+  {
     key: 'vortex',
     cat: 'warp',
     label: same('Tourbillon'),
@@ -480,7 +515,8 @@ export const ENUMS: Record<string, string[]> = {
   style: ['ramp', 'rail'],
   icon: ['up', 'target', 'timer', 'cage', 'water', 'climb', 'sluice', 'mirror', 'switch', 'sand', 'vortex', 'sun', 'hourglass', 'fire', 'guard', 'sword', 'bow', 'key', 'steam', 'pipe', 'piston', 'fan', 'float', 'laser', 'sequence', 'boost', 'ramp', 'secret'],
 };
-ENUMS.side = ['left', 'right', 'top'];
+ENUMS.side = ['left', 'right', 'top', 'free'];
+ENUMS.spell = ['frost', 'confuse'];
 ENUMS.shape = ['square', 'rect', 'circle', 'triangle'];
 
 /** Nom lisible d'un élément posé (liste des éléments). */

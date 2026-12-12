@@ -29,6 +29,7 @@ export function triggerId(el: ElementDef): string | null {
     case 'swordsman':
     case 'crossbow':
     case 'automaton':
+    case 'mage':
       return el.id;
     case 'roamer':
       return el.key ?? el.id;
