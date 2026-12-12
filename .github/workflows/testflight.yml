@@ -16,7 +16,7 @@ name: iOS → TestFlight
 on:
   workflow_dispatch:
   push:
-    branches: [claude/les-boulets-pinball-prototype-1dwfw9]
+    branches: [claude/les-boulets-pinball-prototype-1dwfw9, 'claude/**']
     paths: ['.github/testflight-request']
 
 concurrency:
