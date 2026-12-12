@@ -673,6 +673,9 @@ export class Screens {
       row('sound', 'Effets sonores', !p.data.muted, () => p.setPref('muted', !p.data.muted));
       row('vibrate', 'Vibrations', !p.data.hapticsOff, () => p.setPref('hapticsOff', !p.data.hapticsOff));
       card.append(list);
+      const tools = el('div', 'actions');
+      tools.append(button('Éditeur de niveaux', 'small', () => (location.href = './editor.html')));
+      card.append(tools);
       card.append(el('p', 'hint small credits', 'Les Boulets · conception, code, musique et sons générés en direct.'));
       const act = el('div', 'actions');
       act.append(button('Fermer', 'ghost', () => modal.remove()));
