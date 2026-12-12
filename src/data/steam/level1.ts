@@ -54,7 +54,7 @@ export function steam1(): LevelDef {
             exit: { side: 'left', requires: 'p-jauges' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'train', y: 140, y2: 325, bouletId: 'b2', hp: 5, period: 1.5, speed: 200 },
+              { type: 'train', y: 140, y2: 325, bouletId: 'b2', hp: 10, period: 1.5, speed: 100 },
               { type: 'target', id: 'g-1', x: 90, y: 230, variant: 'gauge' },
               { type: 'target', id: 'g-2', x: 310, y: 230, variant: 'gauge' },
               { type: 'bumper', x: 200, y: 230, r: 18 },
