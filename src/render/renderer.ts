@@ -564,6 +564,8 @@ export class WorldRenderer {
     for (const u of rt.updrafts) {
       if (u.room !== r.index) continue;
       const active = rt.updraftActive(u);
+      // Passage encore fermé : rien ne l'annonce.
+      if (!active) continue;
       const cx = u.zone.cx;
       const y0 = Math.max(u.zone.y0, r.originY + CEILING_Y);
       const y1 = Math.min(u.zone.y1, r.originY + (u.gate ? 260 : ROOM_H));

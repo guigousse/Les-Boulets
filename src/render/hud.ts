@@ -37,9 +37,19 @@ const TURQ = '#2fc4b2';
 /** Hauteur du bandeau supérieur, sous la marge de sécurité (px CSS). */
 export const BAR_H = 96;
 
+/**
+ * Haut du contenu du bandeau. La barre d'état est masquée : sur un iPhone à
+ * encoche ou Dynamic Island, la 1ʳᵉ ligne (chrono à gauche, combo à droite)
+ * monte dans les « oreilles » de part et d'autre de l'encoche ; le centre,
+ * sous l'encoche, reste libre.
+ */
+export function hudTop(insets: Insets): number {
+  return Math.max(6, insets.top - 44);
+}
+
 export function hudLayout(w: number, h: number, insets: Insets, launching = false, boosts: BoostId[] = []): HudLayout {
   return {
-    pause: { x: w - 28, y: insets.top + 6 + BAR_H + 34, r: 19 },
+    pause: { x: w - 28, y: hudTop(insets) + BAR_H + 34, r: 19 },
     nudge: { x: w / 2, y: h - insets.bottom - 40, r: 30 },
     launch: launching ? { x: w / 2, y: h - insets.bottom - 40, w: Math.min(170, w * 0.42), h: 60 } : null,
     aim: launching
@@ -120,7 +130,7 @@ export function drawHud(
   boosts: BoostView[] = [],
 ): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const top = insets.top + 6;
+  const top = hudTop(insets);
   const L = hudLayout(w, h, insets, s.awaitingLaunch, boosts.map((b) => b.id));
 
   const barH = top + BAR_H;
@@ -178,7 +188,9 @@ export function drawHud(
   const sw = ctx.measureText(score).width;
   if (sw > room) size = Math.max(14, Math.floor((size * room) / sw));
   const sMedal = scoreMedal(s.run.score, s.scoreGoal);
-  outlined(ctx, score, (leftEdge + rightEdge) / 2, (top + barH) / 2, size, MEDAL_COLOR[sMedal]);
+  // Juste sous l'encoche (le centre du haut lui appartient).
+  const scoreY = Math.max((top + barH) / 2, insets.top + 20);
+  outlined(ctx, score, (leftEdge + rightEdge) / 2, scoreY, size, MEDAL_COLOR[sMedal]);
 
   // Médaillon solaire en haut à droite : multiplicateur + timer de combo.
   // À ×5 il s'embrase (orange), à ×10 la flamme bleuit.

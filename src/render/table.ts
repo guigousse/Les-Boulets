@@ -2,7 +2,7 @@
  * Plateau peint (refonte) : une vraie table de flipper, calme sous la bille.
  * Dalle teintée par l'ambiance, motif central gravé et frise propres à l'ère
  * (calendrier solaire, disque ailé, blason, engrenage, orbites), inserts
- * lumineux sous les cibles et flèches vers la sortie. Statique (mis en cache).
+ * lumineux sous les cibles. Statique (mis en cache).
  */
 import { ROOM_H, ROOM_W } from '../data/geometry';
 import type { LevelRuntime, RuntimeRoom } from '../game/level-runtime';
@@ -69,13 +69,6 @@ export function paintTable(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palet
   g.moveTo(70, APRON_Y + 4);
   g.lineTo(330, APRON_Y + 4);
   g.stroke();
-
-  // 6. Flèches lumineuses vers la sortie du plafond.
-  const exit = room.def.exit?.side;
-  if (exit) {
-    const x = exit === 'left' ? 52 : 348;
-    for (let k = 0; k < 3; k++) chevron(g, x, 170 - k * 34, 11, withAlpha(pal.gold, 0.25 + k * 0.12));
-  }
 
   // 7. Inserts sous les éléments de la salle.
   const oy = room.originY;
@@ -355,18 +348,6 @@ function fret(g: G, x: number, y0: number, y1: number, dir: number): void {
   g.stroke();
 }
 
-function chevron(g: G, x: number, y: number, s: number, color: string): void {
-  g.fillStyle = color;
-  g.beginPath();
-  g.moveTo(x, y - s);
-  g.lineTo(x + s, y + s * 0.4);
-  g.lineTo(x + s * 0.55, y + s * 0.4);
-  g.lineTo(x, y - s * 0.25);
-  g.lineTo(x - s * 0.55, y + s * 0.4);
-  g.lineTo(x - s, y + s * 0.4);
-  g.closePath();
-  g.fill();
-}
 
 /** Insert de plateau : une lentille enchâssée qui éclaire l'élément posé dessus. */
 function insert(g: G, x: number, y: number, r: number, color: string): void {
