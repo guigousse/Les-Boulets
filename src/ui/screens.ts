@@ -804,7 +804,7 @@ export class Screens {
   }
 
   // ————————————————————————————————————— En jeu
-  pause(onResume: () => void, onRestart: () => void, onQuit: () => void): void {
+  pause(onResume: () => void, onRestart: () => void, onQuit: () => void, quitLabel = 'Sélection des niveaux'): void {
     this.clear();
     const modal = this.modal('dim');
     const card = modal.querySelector('.card')!;
@@ -812,7 +812,19 @@ export class Screens {
     const act = el('div', 'actions column');
     act.append(button('Reprendre', 'primary', onResume));
     act.append(button('Recommencer le niveau', '', onRestart));
-    act.append(button('Sélection des niveaux', 'ghost', onQuit));
+    act.append(button(quitLabel, 'ghost', onQuit));
+    card.append(act);
+  }
+
+  /** Fin d'un test lancé depuis l'éditeur : rejouer ou retourner éditer. */
+  testEnd(title: string, detail: string, onReplay: () => void, onEditor: () => void): void {
+    this.clear();
+    const modal = this.modal('dim');
+    const card = modal.querySelector('.card')!;
+    card.innerHTML = `<h2>${title}</h2><p class="hint">${detail}</p>`;
+    const act = el('div', 'actions column');
+    act.append(button('Rejouer la salle', 'primary', onReplay));
+    act.append(button('Retour à l’éditeur', '', onEditor));
     card.append(act);
   }
 

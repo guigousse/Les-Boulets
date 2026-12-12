@@ -6,7 +6,7 @@
 import '@fontsource/lilita-one/400.css';
 import '../ui/style.css';
 import './editor.css';
-import type { Ambience, ElementDef, LevelDef, PuzzleDef, RoomDef } from '../data/types';
+import type { ElementDef, PuzzleDef } from '../data/types';
 import { WORLDS } from '../data/worlds';
 import { ROOM_H, ROOM_W } from '../data/geometry';
 import { GameSession } from '../game/session';
@@ -18,8 +18,8 @@ import { bodyDistance, dragHandle, handlesFor } from './handles';
 import type { Handle } from './handles';
 import { exportDraft, elementLine, importText } from './export';
 import type { Draft } from './export';
+import { DRAFT_KEY, editLevel } from './test-level';
 
-const STORE = 'boulets-editor-draft';
 const EDITED = 1;
 const IDLE: InputState = { left: false, right: false, nudge: false };
 
@@ -67,7 +67,7 @@ function emptyDraft(era: Era = 'steam'): Draft {
 
 function loadStored(): Draft {
   try {
-    const s = localStorage.getItem(STORE);
+    const s = localStorage.getItem(DRAFT_KEY);
     if (s) return JSON.parse(s) as Draft;
   } catch {
     /* brouillon illisible : on repart de zéro */
@@ -81,14 +81,18 @@ let undo: string[] = [];
 let redo: string[] = [];
 let placing: PaletteItem | null = null;
 let tab: 'add' | 'item' | 'list' | 'room' = 'add';
-let snap = 5;
-let showGrid = true;
+/** Pas de la grille aimantée (0 = grille coupée, placement au pixel). */
+const GRID_STEPS = [0, 5, 10, 20, 25, 50];
+const GRID_KEY = 'boulets-editor-grid';
+let grid = Number(localStorage.getItem(GRID_KEY) ?? 10);
+if (!GRID_STEPS.includes(grid)) grid = 10;
+const snapStep = () => grid || 1;
 let showAllEras = false;
 let preview = false;
 
 function save(): void {
   try {
-    localStorage.setItem(STORE, JSON.stringify(draft));
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
   } catch {
     /* stockage plein ou indisponible */
   }
@@ -155,25 +159,11 @@ function themeOf(era: Era) {
   return (WORLDS.find((w) => w.id === era) ?? WORLDS[0]!).theme;
 }
 
-function levelOf(d: Draft): LevelDef {
-  const rooms: RoomDef[] = [
-    { id: '__dessous', label: '', exit: d.entry ? { side: d.entry } : undefined, elements: [] },
-    d.room,
-  ];
-  if (d.room.exit) rooms.push({ id: '__dessus', label: '', elements: [] });
-  return {
-    id: `${d.era}-editeur`,
-    name: 'Éditeur',
-    parTime: 120,
-    sections: [{ id: 'editeur', name: 'Éditeur', kind: 'puzzle', ambience: d.ambience as Ambience, rooms, puzzles: d.puzzles }],
-  };
-}
-
 function rebuild(): void {
   dirty = false;
   lastBuild = performance.now();
   try {
-    session = new GameSession(levelOf(draft));
+    session = new GameSession(editLevel(draft));
     session.currentRoom = EDITED;
     buildError = '';
   } catch (err) {
@@ -211,26 +201,37 @@ function drawOverlay(): void {
   const k = 1 / cam.scale;
   cam.apply(ctx, dpr);
   ctx.translate(0, session.runtime.rooms[EDITED]!.originY);
-  if (showGrid) {
+  if (grid) {
+    // Une ligne par pas (au moins tous les 10 px), plus marquée tous les 50 et 100.
+    const step = Math.max(10, grid);
     ctx.lineWidth = k;
-    for (let x = 0; x <= ROOM_W; x += 20) {
-      ctx.strokeStyle = x % 100 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.07)';
+    const line = (x0: number, y0: number, x1: number, y1: number, v: number) => {
+      ctx.strokeStyle = v % 100 === 0 ? 'rgba(255,255,255,0.3)' : v % 50 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, ROOM_H);
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
       ctx.stroke();
-    }
-    for (let y = 0; y <= ROOM_H; y += 20) {
-      ctx.strokeStyle = y % 100 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.07)';
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(ROOM_W, y);
-      ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    };
+    for (let x = 0; x <= ROOM_W; x += step) line(x, 0, x, ROOM_H, x);
+    for (let y = 0; y <= ROOM_H; y += step) line(0, y, ROOM_W, y, y);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
     ctx.font = `${10 * k}px system-ui`;
     for (let y = 100; y < ROOM_H; y += 100) ctx.fillText(String(y), 2 * k, y - 2 * k);
     for (let x = 100; x < ROOM_W; x += 100) ctx.fillText(String(x), x + 2 * k, 10 * k);
+  }
+  // Pendant un geste : repères de la position aimantée.
+  if (drag?.moved) {
+    const h = handlesFor(draft.room.elements[drag.index]!).find((q) => q.kind === drag!.handle.kind && q.i === drag!.handle.i);
+    if (h) {
+      ctx.strokeStyle = 'rgba(127,240,255,0.7)';
+      ctx.lineWidth = k;
+      ctx.beginPath();
+      ctx.moveTo(h.x, 0);
+      ctx.lineTo(h.x, ROOM_H);
+      ctx.moveTo(0, h.y);
+      ctx.lineTo(ROOM_W, h.y);
+      ctx.stroke();
+    }
   }
   draft.room.elements.forEach((e, i) => {
     const hs = handlesFor(e);
@@ -296,7 +297,7 @@ interface Drag {
 }
 let drag: Drag | null = null;
 let lastSheet = 0;
-const snapv = (v: number) => Math.round(v / snap) * snap;
+const snapv = (v: number) => Math.round(v / snapStep()) * snapStep();
 
 function hitRadius(): number {
   return 22 / renderer.camera.scale;
@@ -419,8 +420,31 @@ function renderTop(): void {
   u.disabled = !undo.length;
   const r = btn('↷', 'btn small', doRedo);
   r.disabled = !redo.length;
-  top.append(u, r, btn('Copier', 'btn small primary', copyExport));
+  top.append(u, r, btn('▶ Tester', 'btn small', testRoom), btn('Copier', 'btn small primary', copyExport));
+  gridBtn.textContent = grid ? `▦ ${grid}` : '▦ off';
+  gridBtn.classList.toggle('off', !grid);
 }
+
+/** Joue la salle dans le vrai jeu (le brouillon est déjà sauvegardé). */
+function testRoom(): void {
+  save();
+  location.href = './index.html?test';
+}
+
+function setGrid(g: number): void {
+  grid = g;
+  try {
+    localStorage.setItem(GRID_KEY, String(g));
+  } catch {
+    /* préférence non gardée */
+  }
+  renderTop();
+  toast(g ? `Grille aimantée : ${g} px` : 'Grille coupée : placement au pixel');
+}
+
+/** Bouton flottant de la grille : un toucher passe au pas suivant. */
+const gridBtn = btn('', 'ed-grid', () => setGrid(GRID_STEPS[(GRID_STEPS.indexOf(grid) + 1) % GRID_STEPS.length]!));
+stage.append(gridBtn);
 
 async function copyExport(): Promise<void> {
   const text = exportDraft(draft);
@@ -777,23 +801,13 @@ function renderRoom(body: HTMLElement): void {
   });
   row('Identifiant', id);
   row(
-    'Aimant',
+    'Grille aimantée',
     select<string>(
-      [
-        ['1', '1 px'],
-        ['5', '5 px'],
-        ['10', '10 px'],
-        ['20', '20 px'],
-      ],
-      String(snap),
-      (v) => (snap = Number(v)),
+      GRID_STEPS.map((g) => [String(g), g ? `${g} px` : 'Coupée']),
+      String(grid),
+      (v) => setGrid(Number(v)),
     ),
   );
-  const grid = el('input');
-  grid.type = 'checkbox';
-  grid.checked = showGrid;
-  grid.addEventListener('change', () => (showGrid = grid.checked));
-  row('Grille', grid);
   const anim = el('input');
   anim.type = 'checkbox';
   anim.checked = preview;

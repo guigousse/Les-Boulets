@@ -129,6 +129,8 @@ export interface SessionOptions {
   collected?: Iterable<string>;
   /** Score de l'or (étoile « score ») : le HUD colore le score selon le palier atteint. */
   scoreGoal?: number;
+  /** Section de départ (le mode test de l'éditeur démarre dans la salle éditée). */
+  startSection?: number;
 }
 
 export interface FxSink {
@@ -310,9 +312,10 @@ export class GameSession {
     this.knightColor = knight?.color ?? null;
     this.hooks = this.makeHooks();
     this.coinTotal = levelCoinTotal(def);
-    this.build(0, new Set());
-    this.checkpoint = { section: 0, run: this.run.snapshot() };
-    this.banner(def.sections[0]?.name ?? def.name, `Section 1 / ${def.sections.length}`, 'section');
+    const first = opts.startSection ?? 0;
+    this.build(first, new Set());
+    this.checkpoint = { section: first, run: this.run.snapshot() };
+    this.banner(def.sections[first]?.name ?? def.name, `Section ${first + 1} / ${def.sections.length}`, 'section');
     // Chaque partie commence par un tir de canon (on vise, puis TIRER).
     this.loadCannon();
   }

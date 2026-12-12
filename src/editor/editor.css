@@ -56,3 +56,6 @@ body.editor textarea { width: 100%; min-height: 90px; font: 12px ui-monospace, M
 .ed-modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 12px; }
 .ed-modal .card { width: min(560px, 100%); max-height: 90dvh; overflow-y: auto; }
 .ed-modal textarea { min-height: 45dvh; }
+
+.ed-grid { position: absolute; right: 8px; top: 8px; font: 15px var(--display); color: #3a1604; background: var(--gold); border: 2px solid #3a1604; border-radius: 10px; padding: 6px 10px; }
+.ed-grid.off { background: #2a1e14; color: var(--ink); border-color: var(--btn-border); }

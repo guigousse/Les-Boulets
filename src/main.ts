@@ -23,6 +23,8 @@ import type { BoostOffer } from './ui/screens';
 import type { CoinReport } from './game/progress';
 import { WorldRenderer } from './render/renderer';
 import { Screens } from './ui/screens';
+import { DRAFT_KEY, TEST_SECTION, testLevel } from './editor/test-level';
+import type { Draft } from './editor/export';
 import { haptics } from './platform/haptics';
 
 type Mode = 'menu' | 'playing' | 'paused' | 'over' | 'celebrate';
@@ -43,6 +45,9 @@ const storage: KVStorage = (() => {
 })();
 
 const dev = new URLSearchParams(location.search).has('dev');
+/** Mode test de l'éditeur : on joue la salle du brouillon, sans toucher à la sauvegarde. */
+const testMode = new URLSearchParams(location.search).has('test');
+const toEditor = (): void => void (location.href = './editor.html');
 const progress = new Progress(storage);
 // Primes des exploits déjà accomplis (sauvegardes d'avant les primes).
 progress.claimRewards();
@@ -116,7 +121,7 @@ function fireBoost(id: BoostId): boolean {
 
 /** Verse au porte-monnaie les pièces ramassées depuis le dernier versement. */
 function bankPartial(): void {
-  if (!session || bankedDone) return;
+  if (!session || bankedDone || testMode) return;
   if (current) progress.addSecrets(current.level.id, [...session.secrets]);
   progress.addCoins(session.run.coins - banked);
   banked = session.run.coins;
@@ -124,7 +129,7 @@ function bankPartial(): void {
 
 /** Fin de partie (quelle qu'elle soit) : pièces encaissées, record et bonus. */
 function bankFinal(): CoinReport | null {
-  if (!session || bankedDone || !current) return null;
+  if (!session || bankedDone || !current || testMode) return null;
   bankedDone = true;
   return progress.bankCoins(current.level.id, session.run.coins, session.coinTotal, banked);
 }
@@ -157,6 +162,7 @@ const menuActions = {
 
 /** Menu : l'écran des ères, ou directement l'ère qu'on vient de jouer. */
 function showMenu(): void {
+  if (testMode) return toEditor();
   bankFinal();
   mode = 'menu';
   session = null;
@@ -178,19 +184,25 @@ function start(level: LevelEntry, world: WorldDef): void {
   renderer.reset();
   music.play(world.id as MusicId, { boss: !!level.isBoss });
   music.duck(false);
-  session = new GameSession(level.load(), sink, {
-    knightId: progress.data.activeKnight,
-    knightLevel: progress.knightLevel(progress.data.activeKnight),
-    perks: progress.perks(),
-    skin: progress.activeSkin()?.look ?? null,
-    boosts: progress.loadout(),
-    onBoostSpent: (id) => progress.useBoost(id),
-    collected: progress.freedBoulets(level.id),
-    scoreGoal: level.scoreGoal,
-  });
+  session = new GameSession(
+    level.load(),
+    sink,
+    testMode
+      ? { knightId: progress.data.activeKnight, knightLevel: progress.knightLevel(progress.data.activeKnight), startSection: TEST_SECTION }
+      : {
+          knightId: progress.data.activeKnight,
+          knightLevel: progress.knightLevel(progress.data.activeKnight),
+          perks: progress.perks(),
+          skin: progress.activeSkin()?.look ?? null,
+          boosts: progress.loadout(),
+          onBoostSpent: (id) => progress.useBoost(id),
+          collected: progress.freedBoulets(level.id),
+          scoreGoal: level.scoreGoal,
+        },
+  );
   banked = 0;
   bankedDone = false;
-  if (level.introduces && !progress.record(level.id)?.completed) session.banner('NOUVEAU !', level.introduces, 'checkpoint');
+  if (!testMode && level.introduces && !progress.record(level.id)?.completed) session.banner('NOUVEAU !', level.introduces, 'checkpoint');
   if (dev) (window as unknown as { __boulets: unknown }).__boulets = { session };
   screens.clear();
   mode = 'playing';
@@ -205,11 +217,7 @@ function pause(): void {
   mode = 'paused';
   input.clear();
   music.duck(true);
-  screens.pause(
-    resume,
-    restart,
-    showMenu,
-  );
+  screens.pause(resume, restart, showMenu, testMode ? 'Retour à l’éditeur' : undefined);
 }
 
 function restart(): void {
@@ -240,7 +248,7 @@ function gameOver(): void {
   };
   // Boulet de renfort : depuis le stock, ou acheté sur place si le porte-monnaie suffit.
   const renfort = (): BoostOffer | null => {
-    if (!session?.canUseBoost('extraBall')) return null;
+    if (testMode || !session?.canUseBoost('extraBall')) return null;
     const n = progress.boostCount('extraBall');
     if (n > 0) return { count: n, use: () => fireBoost('extraBall') && back() };
     const price = progress.price('extraBall');
@@ -270,6 +278,14 @@ function nextLevel(level: LevelEntry, world: WorldDef): (() => void) | null {
 
 function celebrate(): void {
   if (!session || !current || !session.completion) return;
+  if (testMode) {
+    mode = 'celebrate';
+    input.enabled = false;
+    synth.fanfare();
+    const r = session.result();
+    screens.testEnd('Salle réussie !', `${Math.round(r.time)} s · ${session.run.score} points`, restart, toEditor);
+    return;
+  }
   mode = 'celebrate';
   input.enabled = false;
   const result = session.result();
@@ -346,10 +362,26 @@ document.addEventListener('visibilitychange', () => {
   else if (document.hidden) bankPartial();
 });
 
+/** Lance le test de la salle de l'éditeur ; faux si le brouillon est absent ou illisible. */
+function startTest(): boolean {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
+    if (!draft) return false;
+    const world = WORLDS.find((w) => w.id === draft.era) ?? WORLDS[0]!;
+    const def = testLevel(draft);
+    start({ id: def.id, number: 0, name: def.name, load: () => testLevel(draft) }, world);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Accès direct : ?level=aztec-1
 const direct = new URLSearchParams(location.search).get('level');
 const found = direct ? findLevel(direct) : undefined;
-if (found?.level.load && (dev || progress.isUnlocked(found.level.id))) start(found.level, found.world);
+if (testMode) {
+  if (!startTest()) toEditor();
+} else if (found?.level.load && (dev || progress.isUnlocked(found.level.id))) start(found.level, found.world);
 else showMenu();
 requestAnimationFrame(frame);
 
