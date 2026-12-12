@@ -64,3 +64,18 @@ body.editor textarea { width: 100%; min-height: 90px; font: 12px ui-monospace, M
 .ed-report b { color: var(--gold); }
 .ed-report.warn { border-color: #ff8a6a; background: rgba(194,59,38,.18); }
 .ed-report .ok { color: #8fe08a; }
+
+#ed-pick { display: none; align-items: center; gap: 10px; padding: 6px 10px; background: #2a1e14; border-top: 2px solid var(--btn-border); max-width: 100vw; box-sizing: border-box; }
+#ed-pick.on { display: flex; }
+#ed-pick .name { flex: 1; min-width: 0; font: 16px var(--display); color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ed-pick .btn { flex: none; }
+.ed-cat .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.ed-tile { aspect-ratio: 1; padding: 0; border: 2px solid var(--btn-border); border-radius: 10px; background: #120c08; overflow: hidden; }
+.ed-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ed-tile.other { opacity: .5; }
+.ed-tile.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.ed-nav { position: absolute; right: 8px; top: 52px; display: flex; flex-direction: column; gap: 6px; }
+.ed-nav button { width: 40px; height: 40px; font: 18px var(--display); color: var(--ink); background: rgba(28,20,13,.85); border: 2px solid var(--btn-border); border-radius: 10px; padding: 0; }
+.ed-subhead { font: 14px var(--display); color: var(--title); margin: 10px 0 4px; }
+.ed-links { border: 1px solid rgba(127,240,255,.5); border-radius: 10px; padding: 6px 10px; margin: 6px 0 10px; }
+.ed-chip { font: 13px system-ui, sans-serif; color: #062a30; background: #7ff0ff; border: 0; border-radius: 14px; padding: 5px 10px; }

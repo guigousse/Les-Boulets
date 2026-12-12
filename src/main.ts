@@ -23,8 +23,7 @@ import type { BoostOffer } from './ui/screens';
 import type { CoinReport } from './game/progress';
 import { WorldRenderer } from './render/renderer';
 import { Screens } from './ui/screens';
-import { DRAFT_KEY, TEST_SECTION, testLevel } from './editor/test-level';
-import type { Draft } from './editor/export';
+import { DRAFT_KEY, TEST_START_KEY, migrate, playable } from './editor/model';
 import { haptics } from './platform/haptics';
 
 type Mode = 'menu' | 'playing' | 'paused' | 'over' | 'celebrate';
@@ -47,6 +46,8 @@ const storage: KVStorage = (() => {
 const dev = new URLSearchParams(location.search).has('dev');
 /** Mode test de l'éditeur : on joue la salle du brouillon, sans toucher à la sauvegarde. */
 const testMode = new URLSearchParams(location.search).has('test');
+/** Section de départ du test (celle de la salle éditée). */
+let testStart = 0;
 const toEditor = (): void => void (location.href = './editor.html');
 const progress = new Progress(storage);
 // Primes des exploits déjà accomplis (sauvegardes d'avant les primes).
@@ -188,7 +189,7 @@ function start(level: LevelEntry, world: WorldDef): void {
     level.load(),
     sink,
     testMode
-      ? { knightId: progress.data.activeKnight, knightLevel: progress.knightLevel(progress.data.activeKnight), startSection: TEST_SECTION }
+      ? { knightId: progress.data.activeKnight, knightLevel: progress.knightLevel(progress.data.activeKnight), startSection: testStart }
       : {
           knightId: progress.data.activeKnight,
           knightLevel: progress.knightLevel(progress.data.activeKnight),
@@ -365,11 +366,13 @@ document.addEventListener('visibilitychange', () => {
 /** Lance le test de la salle de l'éditeur ; faux si le brouillon est absent ou illisible. */
 function startTest(): boolean {
   try {
-    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
+    const draft = migrate(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'));
     if (!draft) return false;
     const world = WORLDS.find((w) => w.id === draft.era) ?? WORLDS[0]!;
-    const def = testLevel(draft);
-    start({ id: def.id, number: 0, name: def.name, load: () => testLevel(draft) }, world);
+    const n = draft.level.sections.length;
+    testStart = Math.max(0, Math.min(n - 1, Number(localStorage.getItem(TEST_START_KEY) ?? 0) || 0));
+    const def = playable(draft, 'test');
+    start({ id: def.id, number: 0, name: def.name, load: () => playable(draft, 'test') }, world);
     return true;
   } catch {
     return false;

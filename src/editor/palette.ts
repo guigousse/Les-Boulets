@@ -86,6 +86,14 @@ const WARP_NAME: Record<Era, string> = {
   future: 'Portails jumeaux',
 };
 
+const PHASE_NAME: Record<Era, string> = {
+  aztec: 'Bloc de jade à éclipse',
+  egypt: 'Dalle de pierre à éclipse',
+  medieval: 'Bloc de pierre à éclipse',
+  steam: 'Bloc de fonte escamotable',
+  future: 'Bloc holographique',
+};
+
 export const PALETTE: PaletteItem[] = [
   // ——— Blocs statiques
   {
@@ -123,6 +131,16 @@ export const PALETTE: PaletteItem[] = [
     label: same('Passage dérobé'),
     eras: ALL,
     make: (_e, x, y) => [{ type: 'door', puzzle: 'secret', x1: x - 40, y1: y, x2: x + 40, y2: y, secret: true }],
+  },
+  { key: 'square', cat: 'static', label: same('Bloc carré'), eras: ALL, make: (_e, x, y) => [{ type: 'block', shape: 'square', x, y, w: 50 }] },
+  { key: 'rect', cat: 'static', label: same('Bloc rectangle'), eras: ALL, make: (_e, x, y) => [{ type: 'block', shape: 'rect', x, y, w: 90, h: 30 }] },
+  { key: 'circleBlock', cat: 'static', label: same('Bloc rond'), eras: ALL, make: (_e, x, y) => [{ type: 'block', shape: 'circle', x, y, w: 50 }] },
+  {
+    key: 'triangle',
+    cat: 'static',
+    label: same('Triangle rectangle'),
+    eras: ALL,
+    make: (_e, x, y) => [{ type: 'block', shape: 'triangle', x, y, w: 60, h: 60 }],
   },
   {
     key: 'sideGate',
@@ -206,6 +224,27 @@ export const PALETTE: PaletteItem[] = [
     label: same('Rampe'),
     eras: ['steam'],
     make: (_e, x, y) => [{ type: 'ramp', x, y, angle: -90, path: [x, y - 120, x + 80, y - 200] }],
+  },
+
+  {
+    key: 'phaseBlock',
+    cat: 'dynamic',
+    label: (e) => PHASE_NAME[e],
+    eras: ALL,
+    make: (_e, x, y) => [{ type: 'phaseBlock', shape: 'square', x, y, w: 50, period: 4, on: 2.5 }],
+  },
+  {
+    key: 'phaseBlockLever',
+    cat: 'dynamic',
+    label: (e) => `${PHASE_NAME[e]} + levier`,
+    eras: ALL,
+    make: (_e, x, y, id) => {
+      const l = id('levier');
+      return [
+        { type: 'phaseBlock', shape: 'square', x, y, w: 50, by: l },
+        { type: 'lever', id: l, x: x < 200 ? x + 90 : x - 90, y: y + 70 },
+      ];
+    },
   },
 
   // ——— Ennemis
@@ -442,6 +481,7 @@ export const ENUMS: Record<string, string[]> = {
   icon: ['up', 'target', 'timer', 'cage', 'water', 'climb', 'sluice', 'mirror', 'switch', 'sand', 'vortex', 'sun', 'hourglass', 'fire', 'guard', 'sword', 'bow', 'key', 'steam', 'pipe', 'piston', 'fan', 'float', 'laser', 'sequence', 'boost', 'ramp', 'secret'],
 };
 ENUMS.side = ['left', 'right', 'top'];
+ENUMS.shape = ['square', 'rect', 'circle', 'triangle'];
 
 /** Nom lisible d'un élément posé (liste des éléments). */
 export function describe(el: ElementDef): string {

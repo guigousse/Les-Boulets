@@ -7,7 +7,7 @@ import type { ElementDef, RoomDef } from './types';
 
 /** Objets au plus par salle (hors murs, parois, portes, portail, plaques et pièces). */
 export const MAX_ITEMS = 12;
-const FIXTURES = new Set(['wall', 'crackedWall', 'door', 'portal', 'hint', 'coins', 'jar', 'boss']);
+const FIXTURES = new Set(['wall', 'block', 'crackedWall', 'door', 'portal', 'hint', 'coins', 'jar', 'boss']);
 
 /** Objets qui comptent dans la limite. Une simple bouche de sortie de tuyau mural est un trou dans le mur, pas un objet. */
 export const countedItems = (els: ElementDef[]) => els.filter((e) => !FIXTURES.has(e.type) && !(e.type === 'wallPipe' && e.mode === 'open' && !e.to));

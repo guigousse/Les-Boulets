@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ElementDef, LevelDef } from '../data/types';
 import { LevelRuntime } from '../game/level-runtime';
-import { exportDraft, importText } from './export';
+import { exportLevel, exportRoom, flatRooms, importText, newLevel } from './model';
 import { dragHandle, handlesFor } from './handles';
 import { ERAS, PALETTE } from './palette';
 
@@ -51,12 +51,23 @@ describe('éditeur de niveaux', () => {
       ] as ElementDef[],
     };
     const puzzles = [{ id: 'p1', kind: 'all' as const, targets: ['a'] }];
-    const text = exportDraft({ era: 'steam', ambience: 'pipes', entry: 'right', room, puzzles });
+    const d = newLevel('steam');
+    d.level.sections[0]!.rooms[0] = room;
+    d.level.sections[0]!.puzzles = puzzles;
+    const text = exportRoom(d, flatRooms(d.level)[0]!);
     const back = importText(text);
     expect(back.room?.id).toBe('3');
     expect(back.room?.label).toBe("L'atelier");
     expect(back.room?.exit).toEqual(room.exit);
     expect(back.elements).toEqual(room.elements);
     expect(back.puzzles).toEqual(puzzles);
+  });
+
+  it('le niveau complet se relit à l\'identique', () => {
+    const d = newLevel('egypt');
+    d.level.sections[0]!.rooms[0]!.elements.push({ type: 'block', shape: 'triangle', x: 100, y: 200, w: 60, angle: 90 });
+    d.level.sections[0]!.puzzles = [{ id: 'p', kind: 'timed', targets: ['a', 'b'], window: 12 }];
+    const back = importText(exportLevel(d));
+    expect(back.level?.sections).toEqual(d.level.sections);
   });
 });

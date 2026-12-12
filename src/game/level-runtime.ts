@@ -57,6 +57,7 @@ import { RedCoin, routeOf,
   Fan,
   AntiGrav,
   ForceField,
+  Block,
   Booster,
   ColossusBoss,
   WardenBoss,
@@ -541,6 +542,19 @@ export class LevelRuntime {
         break;
       case 'forceField':
         this.entities.push(new ForceField(i, el.x1, el.y1 + oy, el.x2, el.y2 + oy, el.period ?? 3, el.on ?? 1.8, el.phase ?? 0));
+        break;
+      case 'block':
+        this.entities.push(new Block(i, { shape: el.shape, x: el.x, y: el.y + oy, w: el.w, h: el.h, angle: el.angle }, null));
+        break;
+      case 'phaseBlock':
+        this.entities.push(
+          new Block(i, { shape: el.shape, x: el.x, y: el.y + oy, w: el.w, h: el.h, angle: el.angle }, {
+            period: el.period ?? 4,
+            on: el.on ?? 2.5,
+            phase: el.phase ?? 0,
+            by: el.by ?? null,
+          }),
+        );
         break;
       case 'booster':
         this.entities.push(new Booster(i, el.x, el.y + oy, el.angle, el.power ?? 1500));

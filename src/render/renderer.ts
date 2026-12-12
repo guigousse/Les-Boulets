@@ -62,6 +62,7 @@ import { BOSS_PHASES, SLAM_RANGE, SLAM_WINDUP,
   Fan,
   AntiGrav,
   ForceField,
+  Block,
   Booster,
   Enemy,
   SWORD_REACH,
@@ -94,6 +95,7 @@ import * as A from './aztec';
 import type { BossLook } from './bosses';
 import { Particles } from './particles';
 import * as M from './modern';
+import { drawBlock } from './blocks';
 import type { ModernEra } from './modern';
 
 const TAU = Math.PI * 2;
@@ -730,6 +732,7 @@ export class WorldRenderer {
     }
     if (e instanceof Ramp) return drawRampMouth(ctx, e, this.kind, t, this.rampLocked(e, s.runtime));
     if (e instanceof Target && e.variant === 'secret') return drawSecret(ctx, e, pal, t);
+    if (e instanceof Block) return drawBlock(ctx, e, pal, this.era ?? (this.egypt ? 'egypt' : this.castle ? 'medieval' : 'aztec'), t);
     if (e instanceof SteamVent) return M.drawSteamVent(ctx, e, t);
     if (e instanceof WallPipe) return M.drawWallPipe(ctx, e, t);
     if (e instanceof Gear) {

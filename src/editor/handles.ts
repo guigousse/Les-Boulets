@@ -6,8 +6,9 @@
 import type { ElementDef } from '../data/types';
 import { CEILING_PIPE_Y, WALL_PIPE_X } from '../game/entities';
 import { ROOM_W } from '../data/geometry';
+import { blockDistance, blockH } from '../game/blocks';
 
-export type HandleKind = 'move' | 'point' | 'alt' | 'size' | 'p1' | 'p2' | 'trigger' | 'y2' | 'dx' | 'angle' | 'a';
+export type HandleKind = 'move' | 'point' | 'alt' | 'size' | 'p1' | 'p2' | 'trigger' | 'y2' | 'dx' | 'angle' | 'a' | 'bsize' | 'rot';
 
 export interface Handle {
   kind: HandleKind;
@@ -70,6 +71,21 @@ export function handlesFor(def: ElementDef): Handle[] {
         { kind: 'move', x: 200, y: def.y },
         { kind: 'y2', x: 200, y: def.y2 },
       ];
+    case 'block':
+    case 'phaseBlock': {
+      // Centre, coin (taille) et poignée de rotation au-dessus.
+      const a = rad(def.angle ?? 0);
+      const hw = def.w / 2;
+      const hh = blockH(def) / 2;
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      const out: Handle[] = [
+        { kind: 'move', x: def.x, y: def.y },
+        { kind: 'bsize', x: def.x + hw * c - hh * sn, y: def.y + hw * sn + hh * c },
+      ];
+      if (def.shape !== 'circle') out.push({ kind: 'rot', x: def.x + (hh + 22) * sn, y: def.y - (hh + 22) * c });
+      return out;
+    }
     default:
       break;
   }
@@ -148,6 +164,26 @@ export function dragHandle(orig: ElementDef, h: Handle, x: number, y: number): E
     case 'angle': {
       const k = angleKey(el)!;
       el[k] = Math.round((Math.atan2(y - (el.y as number), x - (el.x as number)) * 180) / Math.PI / 5) * 5;
+      break;
+    }
+    case 'bsize': {
+      // Coin du bloc, ramené dans son repère (il peut être tourné).
+      const a = rad((el.angle as number) ?? 0);
+      const dx2 = x - (el.x as number);
+      const dy2 = y - (el.y as number);
+      const lx = dx2 * Math.cos(a) + dy2 * Math.sin(a);
+      const ly = -dx2 * Math.sin(a) + dy2 * Math.cos(a);
+      if (el.shape === 'square' || el.shape === 'circle') {
+        el.w = Math.max(10, r1(Math.max(Math.abs(lx), Math.abs(ly)) * 2));
+      } else {
+        el.w = Math.max(10, r1(Math.abs(lx) * 2));
+        el.h = Math.max(10, r1(Math.abs(ly) * 2));
+      }
+      break;
+    }
+    case 'rot': {
+      const deg = (Math.atan2(y - (el.y as number), x - (el.x as number)) * 180) / Math.PI + 90;
+      el.angle = ((Math.round(deg / 5) * 5) % 360 + 360) % 360;
       break;
     }
     case 'a': {
@@ -233,6 +269,7 @@ export function bodyDistance(def: ElementDef, x: number, y: number): number {
     return d;
   }
   if (def.type === 'train') return Math.min(Math.abs(y - def.y), Math.abs(y - def.y2));
+  if (def.type === 'block' || def.type === 'phaseBlock') return Math.max(0, blockDistance(def, x, y));
   if (def.type === 'gear') return Math.max(0, Math.hypot(x - def.x, y - def.y) - (def.r ?? 70));
   if (num(el.x1)) return segDist(x, y, el.x1 as number, el.y1 as number, el.x2 as number, el.y2 as number);
   if (num(el.w) && num(el.h) && num(el.x) && num(el.y)) {

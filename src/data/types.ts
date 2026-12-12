@@ -11,6 +11,9 @@ export type TargetVariant = 'glyph' | 'eclipse' | 'flame' | 'switch' | 'lever' |
 
 export type FlowDir = 'up' | 'down' | 'left' | 'right';
 
+/** Forme d'un bloc de construction (centré en x, y ; `angle` en degrés). */
+export type BlockShape = 'square' | 'rect' | 'circle' | 'triangle';
+
 /** Ambiance lumineuse d'une section (palette du décor). */
 export type Ambience =
   | 'dawn'
@@ -235,6 +238,19 @@ export type ElementDef =
   | { type: 'forceField'; x1: number; y1: number; x2: number; y2: number; period?: number; on?: number; phase?: number }
   /** Anneau d'accélération : le boulet qui le traverse file dans la direction `angle` (degrés). */
   | { type: 'booster'; x: number; y: number; angle: number; power?: number }
+  /**
+   * Bloc de construction plein, centré en (x, y) : carré (`w`), rectangle
+   * (`w` × `h`), cercle (diamètre `w`) ou triangle rectangle (angle droit en
+   * bas à gauche), tourné de `angle` degrés. Son aspect suit l'ère.
+   */
+  | { type: 'block'; shape: BlockShape; x: number; y: number; w: number; h?: number; angle?: number }
+  /**
+   * Bloc à éclipse : même géométrie qu'un bloc. Levé, il arrête le boulet ;
+   * enfoncé, il se grise et passe dans le fond pour le laisser filer. Avec
+   * `by` (levier ou énigme), il s'enfonce quand le levier bascule ou que
+   * l'énigme est résolue ; sinon il alterne : levé `on` s toutes les `period` s.
+   */
+  | { type: 'phaseBlock'; shape: BlockShape; x: number; y: number; w: number; h?: number; angle?: number; period?: number; on?: number; phase?: number; by?: string }
   /** Plaque gravée d'indice (tutoriel) : pictogramme + quelques mots. */
   | { type: 'hint'; x: number; y: number; text: string; icon: HintIcon };
 

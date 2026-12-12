@@ -6,6 +6,8 @@ import { circle, segment } from '../core/physics';
 import type { CircleCollider, Collider, Contact, SegmentCollider } from '../core/physics';
 import type { BossDef, FlowDir, TargetVariant } from '../data/types';
 import type { HitOptions } from './scoring';
+import { blockDistance, blockPolygon } from './blocks';
+import type { BlockGeom } from './blocks';
 
 export type FxKind = 'coin' | 'spark' | 'stone' | 'leaf' | 'gold' | 'jam' | 'free' | 'shock' | 'flame' | 'water' | 'warp' | 'feather' | 'sand' | 'ember' | 'steam' | 'neon';
 
@@ -2303,7 +2305,73 @@ export class WardenBoss extends BossEntity {
   }
 }
 
+/**
+ * Bloc de construction (carré, rectangle, cercle, triangle rectangle), plein
+ * ou à éclipse : levé, il arrête le boulet ; enfoncé, il passe dans le fond.
+ */
+export class Block extends Entity {
+  readonly kind = 'block';
+  /** Contour (monde), ou `null` pour un cercle. */
+  readonly poly: number[] | null;
+  readonly geom: BlockGeom;
+  /** Levé (solide) ? */
+  solid = true;
+  /** Hauteur visuelle : 1 levé, 0 enfoncé (glisse vers l'état). */
+  up = 1;
+  /** Cycle des blocs à éclipse sans levier : état et avancement. */
+  state: CycleState = 'on';
+  k = 0;
+  constructor(
+    room: number,
+    geom: BlockGeom,
+    readonly phase: { period: number; on: number; phase: number; by: string | null } | null,
+  ) {
+    super(room, geom.x, geom.y);
+    this.geom = geom;
+    this.poly = blockPolygon(geom);
+    const opts = { restitution: 0.45, thickness: 3 };
+    if (this.poly) {
+      const p = this.poly;
+      const n = p.length / 2;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        this.own(segment(p[i * 2]!, p[i * 2 + 1]!, p[j * 2]!, p[j * 2 + 1]!, opts));
+      }
+    } else this.own(circle(geom.x, geom.y, geom.w / 2, { restitution: 0.45 }));
+    if (phase && !phase.by) this.update(0, null);
+  }
+  override update(dt: number, h: Hooks | null): void {
+    if (h) super.update(dt, h);
+    const ph = this.phase;
+    if (!ph) return;
+    let want: boolean;
+    if (ph.by) {
+      this.state = 'on';
+      want = !(h && (h.leverState(ph.by) || h.isSolved(ph.by)));
+    } else {
+      const c = cycleState(this.t, ph.period, ph.on, ph.phase);
+      this.state = c.state;
+      this.k = c.k;
+      want = c.state === 'on';
+    }
+    // Il ne se relève pas sous le boulet : il attend qu'il soit passé.
+    if (want && !this.solid && h) {
+      const b = h.ballPos();
+      if (blockDistance(this.geom, b.x, b.y) < b.r + 4) want = false;
+      else if (h.near(this.room)) h.sfx('piston', 0.25);
+    }
+    this.solid = want;
+    for (const c of this.colliders) c.active = want;
+    this.up += ((want ? 1 : 0) - this.up) * Math.min(1, dt * 10);
+    if (!h) this.up = want ? 1 : 0;
+  }
+  override onHit(c: Contact, h: Hooks): void {
+    if (c.impact > 260) h.sfx('wall', Math.min(1, c.impact / 1200));
+  }
+}
+
 export type AnyEntity =
+  | Block
   | Ramp
   | RedCoin
   | SteamVent
