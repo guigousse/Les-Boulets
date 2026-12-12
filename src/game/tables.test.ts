@@ -32,6 +32,8 @@ function radius(e: ElementDef): number | null {
       return 16;
     case 'portal':
       return 26;
+    case 'gear':
+      return e.r ?? 70;
     default:
       return null;
   }

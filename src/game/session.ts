@@ -9,7 +9,7 @@ import { atLevel, KNIGHT_STATS, knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { Ball, Contact } from '../core/physics';
 import type { FxKind, Hooks, RampRoute, SfxName } from './entities';
-import { BonusCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, WallPipe, Train, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
+import { BonusCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, WallPipe, Train, Gear, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -78,8 +78,8 @@ const LOOP_SAMPLE = 0.25;
 const CURRENT_RELEASE = 30;
 /** Vitesse du boulet dans un tube pneumatique (px/s). */
 export const PIPE_SPEED = 1300;
-/** Dans un tuyau mural, le boulet va moins vite : on suit le gonflement du tube. */
-export const WALL_PIPE_SPEED = 620;
+/** Vitesse d'éjection d'un creux d'engrenage. */
+export const GEAR_EJECT = 950;
 /** Points d'un passage de rampe (× le nombre de rampes enchaînées). */
 export const RAMP_POINTS = 500;
 /** Délai pour enchaîner deux rampes. */
@@ -211,6 +211,8 @@ export class GameSession {
    * appuie sur ÉJECTER ; il part alors dans la direction de la flèche (`aim`).
    */
   spinning: { v: Vortex; t: number; a0: number; aim: number } | null = null;
+  /** Le boulet coincé dans un creux d'engrenage (ÉJECTER pour en sortir). */
+  geared: { g: Gear; slot: number; t: number } | null = null;
   /** Boulet en route dans un tube pneumatique : ligne brisée (monde), distance parcourue. */
   piping: { from: PipeMouth; to: PipeMouth; pts: number[]; len: number; d: number } | null = null;
   /** Le boulet roule sur une rampe ou un rail (au-dessus du plateau). */
@@ -442,6 +444,7 @@ export class GameSession {
       near: (room) => room === this.currentRoom,
       ballVel: () => ({ x: this.ball.vx, y: this.ball.vy }),
       enterPipe: (p) => this.enterPipe(p),
+      catchGear: (g) => this.catchGear(g),
       rampShot: (r) => this.rampShot(r),
       secretFound: (t) => this.onSecret(t),
       redCoin: (r) => this.onRedCoin(r),
@@ -751,6 +754,7 @@ export class GameSession {
       if (pressed) this.launch();
     } else if (pressed) {
       if (this.spinning) this.ejectVortex();
+      else if (this.geared) this.ejectGear();
       else this.tryNudge();
     }
 
@@ -770,6 +774,7 @@ export class GameSession {
       if (this.heat === 0) this.sink.sfx('splash', 0.3);
     }
     if (this.spinning) this.updateVortex(dt);
+    if (this.geared) this.updateGear(dt);
     if (this.piping) this.updatePipe(dt);
     if (this.riding) this.updateRide(dt);
     this.applyFields(dt);
@@ -867,6 +872,7 @@ export class GameSession {
     const v = s.v;
     const b = this.ball;
     this.spinning = null;
+    this.geared = null;
     b.frozen = false;
     b.x = v.x;
     b.y = v.y;
@@ -878,6 +884,63 @@ export class GameSession {
     this.shake = Math.min(14, this.shake + 4);
     this.sink.sfx('nudge', 0.8);
     this.sink.fx('sand', b.x, b.y, 18);
+    return true;
+  }
+
+  // ————————————————————————————————————— Engrenages
+  /** Le boulet descend au fond d'un creux : il s'y coince et tourne avec l'engrenage. */
+  private catchGear(g: Gear): void {
+    const b = this.ball;
+    if (this.geared || this.spinning || this.piping || b.frozen) return;
+    const a = Math.atan2(b.y - g.y, b.x - g.x) - g.angle;
+    const step = (Math.PI * 2) / g.teeth;
+    const slot = (((Math.round(a / step - 0.5) % g.teeth) + g.teeth) % g.teeth);
+    this.geared = { g, slot, t: 0 };
+    b.frozen = true;
+    b.vx = b.vy = 0;
+    g.flash = 0.3;
+    this.sink.sfx('clank', 1);
+    this.sink.fx('spark', b.x, b.y, 10);
+    this.shake = Math.min(14, this.shake + 3);
+    this.hooks.popup('ÉJECTER !', g.x, g.y - g.r - 18, '#ffd23a');
+  }
+
+  private updateGear(dt: number): void {
+    const s = this.geared!;
+    const g = s.g;
+    const b = this.ball;
+    s.t += dt;
+    const a = g.slotAngle(s.slot);
+    b.x = g.x + Math.cos(a) * g.slotR;
+    b.y = g.y + Math.sin(a) * g.slotR;
+    b.spin += g.omega * dt;
+    this.stuckTimer = 0;
+  }
+
+  /** ÉJECTER : le boulet jaillit de son creux, vers l'extérieur de l'engrenage. */
+  ejectGear(): boolean {
+    const s = this.geared;
+    if (!s) return false;
+    const g = s.g;
+    const b = this.ball;
+    this.geared = null;
+    const a = g.slotAngle(s.slot);
+    const out = g.r + b.r + 2;
+    b.frozen = false;
+    b.x = g.x + Math.cos(a) * out;
+    b.y = g.y + Math.sin(a) * out;
+    // Vers l'extérieur, plus l'élan de la rotation ; jamais droit vers le trou.
+    const vx = Math.cos(a) * GEAR_EJECT - Math.sin(a) * g.omega * out;
+    let vy = Math.sin(a) * GEAR_EJECT + Math.cos(a) * g.omega * out;
+    if (vy > 0) vy = -Math.abs(vy) * 0.6 - 300;
+    b.vx = vx;
+    b.vy = vy;
+    g.rest = 0.8;
+    g.flash = 0.3;
+    this.stuckTimer = 0;
+    this.shake = Math.min(14, this.shake + 4);
+    this.sink.sfx('nudge', 0.8);
+    this.sink.fx('steam', b.x, b.y, 14);
     return true;
   }
 
@@ -1113,7 +1176,8 @@ export class GameSession {
   private updatePipe(dt: number): void {
     const p = this.piping!;
     const b = this.ball;
-    p.d = Math.min(p.len, p.d + (p.from instanceof WallPipe ? WALL_PIPE_SPEED : PIPE_SPEED) * dt);
+    // Tuyau mural : le boulet est aussitôt téléporté à l'autre bout.
+    p.d = p.from instanceof WallPipe ? p.len : Math.min(p.len, p.d + PIPE_SPEED * dt);
     let left = p.d;
     for (let k = 2; k < p.pts.length; k += 2) {
       const ax = p.pts[k - 2]!;
@@ -1561,7 +1625,7 @@ export class GameSession {
   private checkLoop(dt: number): void {
     const b = this.ball;
     const room = this.runtime.rooms[this.currentRoom]!;
-    if (b.frozen || this.spinning || this.piping || this.riding || b.y - room.originY > 520) {
+    if (b.frozen || this.spinning || this.geared || this.piping || this.riding || b.y - room.originY > 520) {
       this.loopTrail = [];
       this.loopClock = 0;
       return;
@@ -1629,6 +1693,7 @@ export class GameSession {
   /** Un nouveau boulet arrive par le canon, en bas au centre de la salle de base. */
   private loadCannon(): void {
     this.spinning = null;
+    this.geared = null;
     this.piping = null;
     this.riding = null;
     this.laneExits = [];
@@ -1718,6 +1783,7 @@ export class GameSession {
   respawn(): void {
     this.cannon = null;
     this.spinning = null;
+    this.geared = null;
     this.piping = null;
     this.riding = null;
     this.laneExits = [];
@@ -1753,7 +1819,7 @@ export class GameSession {
         return this.status === 'dead';
       case 'cannon':
         return (
-          this.cannonReady && this.status === 'playing' && !this.ball.frozen && !this.cannon && !this.spinning && !this.piping && !this.riding && this.spawnTimer <= 0
+          this.cannonReady && this.status === 'playing' && !this.ball.frozen && !this.cannon && !this.spinning && !this.geared && !this.piping && !this.riding && this.spawnTimer <= 0
         );
       default:
         return false;
@@ -1785,6 +1851,7 @@ export class GameSession {
           const here = this.runtime.roomAt(b.y);
           const base = this.runtime.rooms[this.runtime.sections[this.currentSection]!.baseRoom]!;
           this.spinning = null;
+    this.geared = null;
           this.placeCannon(this.cannonClear(CANNON.x, here.originY + CANNON.y - CANNON_LEN) ? here : base);
         }
         break;

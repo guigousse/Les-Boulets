@@ -99,32 +99,67 @@ describe('automate souffleur', () => {
 });
 
 describe('engrenage', () => {
-  test('ses pièces tournent avec lui', () => {
-    const s = room([{ type: 'gear', x: 200, y: 250, r: 46, speed: 0.5, coins: 4 }]);
+  test('solide : ses pièces tournent dans les creux', () => {
+    const s = room([{ type: 'gear', x: 200, y: 250, r: 70, speed: 0.5, coins: 3 }]);
     const g = s.runtime.entities.find((e): e is Gear => e instanceof Gear)!;
+    expect(g.hub.active && g.teethC.every((c) => c.active)).toBe(true);
     const coins = s.runtime.entities.filter((e): e is Coin => e instanceof Coin);
-    expect(coins).toHaveLength(4);
+    expect(coins).toHaveLength(3);
+    s.ball.y = 600;
     s.update(STEP, idle);
     const before = coins.map((c) => [c.x, c.y]);
-    for (let i = 0; i < 30; i++) s.update(STEP, idle);
+    for (let i = 0; i < 30; i++) {
+      s.ball.x = 200;
+      s.ball.y = 600;
+      s.update(STEP, idle);
+    }
     coins.forEach((c, k) => {
-      expect(Math.hypot(c.x - g.x, c.y - g.y)).toBeCloseTo(g.holeR, 0);
+      expect(Math.hypot(c.x - g.x, c.y - g.y)).toBeCloseTo(g.slotR, 0);
       expect(Math.hypot(c.x - before[k]![0]!, c.y - before[k]![1]!)).toBeGreaterThan(5);
     });
+  });
+
+  test('le boulet logé dans un creux s’y coince et tourne ; ÉJECTER le libère', () => {
+    const s = room([{ type: 'gear', x: 200, y: 250, r: 70, speed: 0.3, coins: 0 }]);
+    const g = s.runtime.entities.find((e): e is Gear => e instanceof Gear)!;
+    const a = g.slotAngle(0);
+    s.ball.x = g.x + Math.cos(a) * g.slotR;
+    s.ball.y = g.y + Math.sin(a) * g.slotR;
+    s.ball.vx = s.ball.vy = 0;
+    s.update(STEP, idle);
+    expect(s.geared).not.toBeNull();
+    const p0 = [s.ball.x, s.ball.y];
+    for (let i = 0; i < 120; i++) s.update(STEP, idle);
+    expect(s.geared).not.toBeNull();
+    expect(Math.hypot(s.ball.x - p0[0]!, s.ball.y - p0[1]!)).toBeGreaterThan(20);
+    expect(Math.hypot(s.ball.x - g.x, s.ball.y - g.y)).toBeCloseTo(g.slotR, 0);
+    s.update(STEP, { left: false, right: false, nudge: true });
+    expect(s.geared).toBeNull();
+    expect(s.ball.frozen).toBe(false);
+    expect(Math.hypot(s.ball.vx, s.ball.vy)).toBeGreaterThan(500);
+    expect(s.ball.vy).toBeLessThan(0);
+    // Pas repris aussitôt.
+    for (let i = 0; i < 20; i++) s.update(STEP, { left: false, right: false, nudge: false });
+    expect(s.geared).toBeNull();
   });
 });
 
 describe('train', () => {
-  test('il passe régulièrement ; casser le wagon (10 coups) libère le boulet', () => {
-    const s = room([{ type: 'train', x: 290, y: 60, h: 360, bouletId: 'bt', hp: 10, period: 2, speed: 200 }]);
+  test('aller à droite sur la voie du haut, retour à gauche sur celle du bas ; casser le wagon libère le boulet', () => {
+    const s = room([{ type: 'train', y: 150, y2: 310, bouletId: 'bt', hp: 10, period: 1, speed: 400 }]);
     const tr = s.runtime.entities.find((e): e is Train => e instanceof Train)!;
-    // Il sort du tunnel.
-    let seen = false;
-    for (let i = 0; i < 4 / STEP && !seen; i++) {
+    const seen: { track: number; dir: number; y: number }[] = [];
+    for (let i = 0; i < 8 / STEP; i++) {
+      s.ball.x = 200;
+      s.ball.y = 600;
       s.update(STEP, idle);
-      seen = tr.cars.some((c) => c.visible && c.seg.active);
+      const c = tr.cars[0]!;
+      if (c.visible && (!seen.length || seen[seen.length - 1]!.track !== tr.track)) seen.push({ track: tr.track, dir: tr.dir, y: c.cy });
     }
-    expect(seen).toBe(true);
+    expect(seen.slice(0, 2)).toEqual([
+      { track: 0, dir: 1, y: 150 },
+      { track: 1, dir: -1, y: 310 },
+    ]);
     const cargo = tr.cars.find((c) => c.cargo)!;
     const hooks = (s as unknown as { hooks: never }).hooks;
     for (let k = 0; k < 10; k++) {

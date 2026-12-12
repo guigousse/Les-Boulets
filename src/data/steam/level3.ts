@@ -85,7 +85,7 @@ export function steam3(): LevelDef {
             exit: { side: 'right' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'gear', x: 200, y: 250, r: 50, speed: -0.3, coins: 4 },
+              { type: 'gear', x: 200, y: 250, r: 70, speed: -0.18, coins: 3 },
               { type: 'wallPipe', id: 'b-jet', side: 'left', y: 380, mode: 'steam', period: 3.2, on: 1.1 },
               { type: 'bumper', x: 310, y: 330, r: 20 },
               { type: 'hint', x: 200, y: 440, text: 'Monte à droite', icon: 'climb' },

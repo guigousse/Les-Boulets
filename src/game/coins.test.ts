@@ -43,7 +43,10 @@ function bot(s: GameSession, seconds: number, rand: () => number): void {
     // sortie prévu par le niveau (parfois ailleurs vers le haut).
     const sp = s.spinning;
     const off = sp ? Math.abs(Math.atan2(Math.sin(sp.aim - sp.v.out), Math.cos(sp.aim - sp.v.out))) : 9;
-    const eject = !!sp && sp.t > 0.6 && i % 2 === 0 && (off < 0.15 || (Math.sin(sp.aim) < -0.6 && rand() < 0.1));
+    const gr = s.geared;
+    const eject =
+      (!!sp && sp.t > 0.6 && i % 2 === 0 && (off < 0.15 || (Math.sin(sp.aim) < -0.6 && rand() < 0.1))) ||
+      (!!gr && gr.t > 0.4 && i % 2 === 0 && Math.sin(gr.g.slotAngle(gr.slot)) < -0.3);
     s.update(STEP, { left, right, nudge: launch || eject || (!s.awaitingLaunch && !s.spinning && rand() < 0.002) });
   }
 }

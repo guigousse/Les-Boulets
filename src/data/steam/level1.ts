@@ -4,7 +4,8 @@ import type { LevelDef } from '../types';
  * Ère 4 — Niveau 1 : « La Gare Fumante ». Nouveauté : les tuyaux muraux. Le
  * boulet entre d'un côté et ressort de l'autre ; certains crachent de la vapeur.
  *   1  Le Quai          un tuyau traverse la salle jusqu'à la cage
- *   2  La Salle des Pas Perdus   le train : casser le wagon du boulet
+ *   2  La Salle des Pas Perdus   le train fait l'aller en haut, le retour en bas :
+ *                                casser le wagon du boulet (10 coups)
  *   3  La Locomotive    3 jauges en 15 s, un tuyau cracheur
  */
 export function steam1(): LevelDef {
@@ -51,13 +52,13 @@ export function steam1(): LevelDef {
             exit: { side: 'left', requires: 'p-jauges' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'train', x: 290, y: 60, h: 360, bouletId: 'b2', hp: 10, period: 5, speed: 140 },
-              { type: 'target', id: 'g-1', x: 90, y: 150, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 150, y: 260, variant: 'gauge' },
-              { type: 'bumper', x: 90, y: 340, r: 18 },
-              { type: 'coins', path: [180, 420, 180, 330], n: 3 },
-              { type: 'coins', path: [60, 260, 60, 200], n: 2 },
-              { type: 'hint', x: 160, y: 440, text: 'Casse le wagon du boulet', icon: 'steam' },
+              { type: 'train', y: 150, y2: 310, bouletId: 'b2', hp: 10, period: 2.5, speed: 140 },
+              { type: 'target', id: 'g-1', x: 90, y: 230, variant: 'gauge' },
+              { type: 'target', id: 'g-2', x: 310, y: 230, variant: 'gauge' },
+              { type: 'bumper', x: 200, y: 390, r: 18 },
+              { type: 'coins', path: [150, 230, 250, 230], n: 3 },
+              { type: 'coins', path: [70, 420, 70, 370], n: 2 },
+              { type: 'hint', x: 200, y: 440, text: 'Casse le wagon du boulet', icon: 'steam' },
             ],
           },
         ],

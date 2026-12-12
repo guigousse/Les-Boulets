@@ -480,42 +480,28 @@ export class LevelRuntime {
         const power = el.power ?? (el.mode === 'open' ? 1150 : el.mode === 'steam' ? 2700 : 2000);
         const reach = el.reach ?? (el.mode === 'steam' ? 190 : 150);
         const wp = new WallPipe(i, el.side, el.y + oy, el.id, el.mode, el.to ?? null, el.period ?? 3.4, el.on ?? 1.2, el.phase ?? 0, power, reach);
-        const via = el.via ?? [];
-        for (let k = 0; k + 1 < via.length; k += 2) wp.via.push(via[k]!, via[k + 1]! + oy);
         this.entities.push(wp);
         break;
       }
       case 'gear': {
         const k0 = room.def.elements.indexOf(el);
-        const n = el.coins ?? GEAR_COINS;
-        const holes = Math.max(n, 4);
-        const coins: { coin: Coin; a: number }[] = [];
+        const teeth = el.teeth ?? 7;
+        const n = Math.min(el.coins ?? GEAR_COINS, teeth);
+        const coins: { coin: Coin; slot: number }[] = [];
         for (let k = 0; k < n; k++) {
           const id = `${room.def.id}/${k0}/${k}`;
           if (this.taken.has(id)) continue;
           const coin = new Coin(i, el.x, el.y + oy, id);
-          coins.push({ coin, a: (k / holes) * Math.PI * 2 });
+          // Une pièce dans un creux sur deux (ou plus s'il en faut).
+          coins.push({ coin, slot: Math.floor((k * teeth) / n) });
           this.entities.push(coin);
         }
-        // L'engrenage passe sous ses pièces.
-        this.entities.splice(this.entities.length - coins.length, 0, new Gear(i, el.x, el.y + oy, el.r ?? 46, el.speed ?? 0.25, coins, holes));
+        this.entities.splice(this.entities.length - coins.length, 0, new Gear(i, el.x, el.y + oy, el.r ?? 70, teeth, el.speed ?? 0.15, coins));
         break;
       }
       case 'train': {
         this.bouletIds.push(el.bouletId);
-        const free = freed.has(el.bouletId);
-        const down = (el.dir ?? 'down') === 'down';
-        const tr = new Train(
-          i,
-          el.x,
-          (down ? el.y : el.y + el.h) + oy,
-          (down ? el.y + el.h : el.y) + oy,
-          free ? null : el.bouletId,
-          el.hp ?? 10,
-          el.period ?? 7,
-          el.speed ?? 130,
-          down ? 1 : -1,
-        );
+        const tr = new Train(i, el.y + oy, el.y2 + oy, freed.has(el.bouletId) ? null : el.bouletId, el.hp ?? 10, el.period ?? 2.5, el.speed ?? 130);
         tr.life = this.lives.has(el.bouletId);
         this.entities.push(tr);
         break;

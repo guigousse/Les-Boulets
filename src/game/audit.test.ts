@@ -40,7 +40,7 @@ test.runIf(process.env.AUDIT)('audit', () => {
         if (hold.l > 0) left = --hold.l < 14;
         if (hold.r > 0) right = --hold.r < 14;
         const launch = s.awaitingLaunch && s.cannon!.t > 0.5 && i % 2 === 0;
-        const eject = !!s.spinning && s.spinning.t > 0.6 && Math.sin(s.spinning.aim) < -0.6 && i % 2 === 0 && rand() < 0.3;
+        const eject = ((!!s.spinning && s.spinning.t > 0.6 && Math.sin(s.spinning.aim) < -0.6) || (!!s.geared && s.geared.t > 0.4 && Math.sin(s.geared.g.slotAngle(s.geared.slot)) < -0.3)) && i % 2 === 0 && rand() < 0.3;
         s.update(STEP, { left, right, nudge: launch || eject || (!s.awaitingLaunch && !s.spinning && rand() < 0.002) });
       }
       spy.mockRestore();

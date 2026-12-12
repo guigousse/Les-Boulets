@@ -23,7 +23,7 @@ import type {
   Gear,
   Totem,
 } from '../game/entities';
-import { BLAST_HALF, BLAST_LEN, BLAST_WINDUP, BLOW_CHARGE, BLOW_HALF, BLOW_RANGE, BLOW_TIME, ColossusBoss, WALL_STEAM_HALF, FAN_HALF, LASER_LEN, PIPE_RADIUS, PISTON_HEAD, WardenBoss } from '../game/entities';
+import { BLAST_HALF, BLAST_LEN, BLAST_WINDUP, BLOW_CHARGE, BLOW_HALF, BLOW_RANGE, BLOW_TIME, ColossusBoss, GEAR_TOOTH, WALL_STEAM_HALF, FAN_HALF, LASER_LEN, PIPE_RADIUS, PISTON_HEAD, WardenBoss } from '../game/entities';
 import type { Palette } from './ambience';
 
 const TAU = Math.PI * 2;
@@ -292,115 +292,81 @@ export function drawWallPipe(g: G, p: WallPipe, t: number): void {
   g.restore();
 }
 
-/**
- * Tube d'un tuyau mural, sous la table. Quand le boulet y file, le tube gonfle
- * à l'endroit où il passe.
- */
-export function drawWallTube(g: G, from: WallPipe, to: WallPipe, bulge: { x: number; y: number } | null): void {
-  const pts = [from.x - from.dirX * 4, from.y, ...from.via, to.x - to.dirX * 4, to.y];
-  const path = () => {
-    g.beginPath();
-    for (let i = 0; i + 1 < pts.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, pts[i]!, pts[i + 1]!);
-  };
-  g.save();
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  g.globalAlpha = 0.55;
-  g.strokeStyle = '#2a1a0e';
-  g.lineWidth = 18;
-  path();
-  g.stroke();
-  g.strokeStyle = '#8a5428';
-  g.lineWidth = 13;
-  path();
-  g.stroke();
-  g.strokeStyle = 'rgba(255,210,150,0.5)';
-  g.lineWidth = 3;
-  g.translate(-2, -2);
-  path();
-  g.stroke();
-  g.restore();
-  // Bague colorée au milieu : le même repère que les deux bouches.
-  const c = pairColor(from.to ?? from.id);
-  const mx = (pts[0]! + pts[pts.length - 2]!) / 2;
-  const my = (pts[1]! + pts[pts.length - 1]!) / 2;
-  if (!from.via.length) {
-    g.save();
-    g.globalAlpha = 0.6;
-    g.fillStyle = c;
-    g.beginPath();
-    g.arc(mx, my, 5, 0, TAU);
-    g.fill();
-    g.restore();
-  }
-  if (!bulge) return;
-  // Le renflement : le tube se dilate autour du boulet caché.
-  g.save();
-  const gr = g.createRadialGradient(bulge.x - 4, bulge.y - 5, 2, bulge.x, bulge.y, 18);
-  gr.addColorStop(0, '#ffd8a0');
-  gr.addColorStop(0.55, '#b06a2c');
-  gr.addColorStop(1, '#4a2a10');
-  g.fillStyle = '#2a1a0e';
-  g.beginPath();
-  g.arc(bulge.x, bulge.y, 19, 0, TAU);
-  g.fill();
-  g.fillStyle = gr;
-  g.beginPath();
-  g.arc(bulge.x, bulge.y, 17, 0, TAU);
-  g.fill();
-  glow(g, bulge.x, bulge.y, 30, 'rgba(255,190,110,0.35)');
-  g.restore();
-}
-
-/** Engrenage au sol : dents, moyeu et trous où tournent les pièces. */
-export function drawGear(g: G, e: Gear, t: number): void {
+/** Engrenage solide : dents larges, creux profonds où le boulet peut se coincer. */
+export function drawGear(g: G, e: Gear, t: number, caught: boolean): void {
   const r = e.r;
-  const teeth = Math.max(10, Math.round(r / 4.2));
+  const hub = e.hubR;
+  const n = e.teeth;
+  const step = TAU / n;
   g.save();
   g.translate(e.x, e.y);
+  // Ombre portée.
   g.fillStyle = 'rgba(0,0,0,0.3)';
   g.beginPath();
-  g.arc(3, 4, r + 4, 0, TAU);
+  g.arc(4, 5, hub + 4, 0, TAU);
   g.fill();
   g.rotate(e.angle);
-  // Couronne dentée.
-  g.beginPath();
-  for (let i = 0; i < teeth; i++) {
-    const a0 = (i / teeth) * TAU;
-    const a1 = a0 + (TAU / teeth) * 0.5;
-    g.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
-    g.lineTo(Math.cos(a0 + 0.04) * (r + 6), Math.sin(a0 + 0.04) * (r + 6));
-    g.lineTo(Math.cos(a1 - 0.04) * (r + 6), Math.sin(a1 - 0.04) * (r + 6));
-    g.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
-  }
-  g.closePath();
-  const gr = g.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r + 6);
-  gr.addColorStop(0, '#e8b064');
-  gr.addColorStop(0.7, '#a8662a');
+  // Dents : trapèzes aux coins arrondis, du moyeu jusqu'au bout.
+  const gr = g.createRadialGradient(-r * 0.3, -r * 0.3, 4, 0, 0, r);
+  gr.addColorStop(0, e.flash > 0 ? '#fff0c8' : '#f0bc70');
+  gr.addColorStop(0.6, '#b0702e');
   gr.addColorStop(1, '#5a3412');
   g.fillStyle = gr;
-  g.fill();
   g.strokeStyle = '#2a1a0e';
   g.lineWidth = 2;
-  g.stroke();
-  // Jante intérieure.
-  g.strokeStyle = 'rgba(42,26,14,0.6)';
-  g.lineWidth = 3;
-  g.beginPath();
-  g.arc(0, 0, r * 0.84, 0, TAU);
-  g.stroke();
-  // Trous (les pièces y sont logées).
-  for (let i = 0; i < e.holes; i++) {
-    const a = (i / e.holes) * TAU;
-    g.fillStyle = '#1a100a';
+  for (let i = 0; i < n; i++) {
+    g.save();
+    g.rotate(i * step);
+    const wb = GEAR_TOOTH + 5;
+    const wt = GEAR_TOOTH;
     g.beginPath();
-    g.arc(Math.cos(a) * e.holeR, Math.sin(a) * e.holeR, 11, 0, TAU);
+    g.moveTo(hub - 6, -wb);
+    g.lineTo(r - 4, -wt);
+    g.quadraticCurveTo(r, -wt, r, -wt + 4);
+    g.lineTo(r, wt - 4);
+    g.quadraticCurveTo(r, wt, r - 4, wt);
+    g.lineTo(hub - 6, wb);
+    g.closePath();
     g.fill();
-    g.strokeStyle = '#d8a050';
-    g.lineWidth = 1.5;
     g.stroke();
+    // Arête claire.
+    g.strokeStyle = 'rgba(255,230,180,0.35)';
+    g.beginPath();
+    g.moveTo(r - 2, -wt + 4);
+    g.lineTo(r - 2, wt - 4);
+    g.stroke();
+    g.strokeStyle = '#2a1a0e';
+    g.restore();
   }
   // Moyeu.
+  g.beginPath();
+  g.arc(0, 0, hub, 0, TAU);
+  g.fill();
+  g.stroke();
+  g.strokeStyle = 'rgba(42,26,14,0.5)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(0, 0, hub - 8, 0, TAU);
+  g.stroke();
+  // Fond des creux : un liseré sombre pour qu'on les lise bien.
+  g.strokeStyle = 'rgba(30,16,6,0.55)';
+  g.lineWidth = 3;
+  for (let i = 0; i < n; i++) {
+    const a = (i + 0.5) * step;
+    g.beginPath();
+    g.arc(0, 0, hub - 2, a - step * 0.22, a + step * 0.22);
+    g.stroke();
+  }
+  // Rayons et axe.
+  g.strokeStyle = '#6a4018';
+  g.lineWidth = 4;
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * TAU;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * 8, Math.sin(a) * 8);
+    g.lineTo(Math.cos(a) * (hub - 7), Math.sin(a) * (hub - 7));
+    g.stroke();
+  }
   g.fillStyle = '#3a2614';
   g.beginPath();
   g.arc(0, 0, 9, 0, TAU);
@@ -411,17 +377,24 @@ export function drawGear(g: G, e: Gear, t: number): void {
   g.fill();
   rivet(g, 0, 0, 2);
   g.restore();
-  // Flèche de sens de rotation, discrète.
-  const k = (t * 0.8) % 1;
+  // Sens de rotation.
+  const s = Math.sign(e.speed) || 1;
   g.save();
   g.translate(e.x, e.y);
-  g.strokeStyle = `rgba(255,230,180,${0.25 + 0.15 * Math.sin(t * 3)})`;
+  g.strokeStyle = `rgba(255,230,180,${0.22 + 0.12 * Math.sin(t * 3)})`;
   g.lineWidth = 2;
-  const s = Math.sign(e.speed) || 1;
-  const a0 = e.angle * 0.2 + k * 0.2;
+  const a0 = -Math.PI / 2 - s * 0.5;
   g.beginPath();
-  g.arc(0, 0, r + 12, a0, a0 + s * 0.8, s < 0);
+  g.arc(0, 0, r + 9, a0, a0 + s * 1, s < 0);
   g.stroke();
+  const ae = a0 + s * 1;
+  const ex = Math.cos(ae) * (r + 9);
+  const ey = Math.sin(ae) * (r + 9);
+  g.beginPath();
+  g.moveTo(ex, ey);
+  g.lineTo(ex - Math.cos(ae + s * 1.2) * 7, ey - Math.sin(ae + s * 1.2) * 7);
+  g.stroke();
+  if (caught) glow(g, 0, 0, r + 16, `rgba(255,200,80,${0.25 + 0.15 * Math.sin(t * 10)})`);
   g.restore();
 }
 

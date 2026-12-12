@@ -51,7 +51,7 @@ export function steam2(): LevelDef {
             exit: { side: 'left' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'gear', x: 210, y: 250, r: 46, speed: 0.25, coins: 4 },
+              { type: 'gear', x: 210, y: 250, r: 70, speed: 0.15, coins: 3 },
               { type: 'wallPipe', id: 'k-jet-l', side: 'left', y: 390, mode: 'steam', period: 3.4, on: 1.1 },
               { type: 'wallPipe', id: 'k-jet-r', side: 'right', y: 170, mode: 'steam', period: 3.4, on: 1.1, phase: 1.7 },
               { type: 'cage', bouletId: 'b2', x: 90, y: 150, hp: 2 },

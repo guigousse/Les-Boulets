@@ -116,6 +116,8 @@ export interface Hooks {
   near(room: number): boolean;
   /** Le boulet plonge dans un tube pneumatique. */
   enterPipe(p: PipeMouth): void;
+  /** Le boulet se coince dans un creux d'engrenage. */
+  catchGear(g: Gear): void;
   /** Le boulet arrive dans la bouche d'une rampe (ou d'un rail). */
   rampShot(r: Ramp): void;
   /** Un bouton secret est découvert. */
@@ -1615,48 +1617,82 @@ export class WallPipe extends PipeMouth {
   }
 }
 
+/** Engrenage : rayon des dents (cercles) et profondeur des creux. */
+export const GEAR_TOOTH = 11;
+export const GEAR_DEPTH = 29;
+
 /**
- * Engrenage au sol : il tourne, entraîne le boulet qui roule dessus, et fait
- * tourner les pièces logées dans ses trous.
+ * Engrenage solide : ses dents tournent et repoussent le boulet ; ses creux
+ * l'accueillent. Le boulet qui s'y loge reste coincé et tourne avec lui
+ * jusqu'à ce que le joueur appuie sur ÉJECTER. Des pièces dorment dans les creux.
  */
 export class Gear extends Entity {
   readonly kind = 'gear';
   angle = 0;
+  /** Repos après une éjection : il ne reprend pas aussitôt le boulet. */
+  rest = 0;
+  readonly hub: CircleCollider;
+  readonly teethC: CircleCollider[] = [];
   constructor(
     room: number,
     x: number,
     y: number,
+    /** Rayon en bout de dents. */
     public r: number,
+    public teeth: number,
     /** Tours par seconde (négatif : sens inverse). */
     public speed: number,
-    /** Pièces logées dans les trous, et l'angle de chaque trou. */
-    public coins: { coin: Coin; a: number }[],
-    /** Nombre de trous. */
-    public holes: number,
+    /** Pièces logées dans les creux (indice du creux). */
+    public coins: { coin: Coin; slot: number }[],
   ) {
     super(room, x, y);
+    this.hub = this.own(circle(x, y, this.hubR, { restitution: 0.3, kick: 0 }));
+    for (let i = 0; i < teeth; i++) this.teethC.push(this.own(circle(x, y, GEAR_TOOTH, { restitution: 0.5, kick: 0 })));
+    this.place(0);
   }
-  /** Rayon où sont percés les trous. */
-  get holeR(): number {
-    return this.r * 0.58;
+  /** Rayon du moyeu (fond des creux). */
+  get hubR(): number {
+    return this.r - GEAR_DEPTH;
+  }
+  /** Distance au centre d'un boulet logé dans un creux. */
+  get slotR(): number {
+    return this.hubR + 13;
+  }
+  /** Angle (monde) du creux `i`, entre deux dents. */
+  slotAngle(i: number): number {
+    return this.angle + ((i + 0.5) / this.teeth) * Math.PI * 2;
+  }
+  /** Vitesse angulaire (rad/s). */
+  get omega(): number {
+    return this.speed * Math.PI * 2;
+  }
+  private place(dt: number): void {
+    const w = this.omega;
+    const rr = this.r - GEAR_TOOTH;
+    this.teethC.forEach((c, i) => {
+      const a = this.angle + (i / this.teeth) * Math.PI * 2;
+      const nx = this.x + Math.cos(a) * rr;
+      const ny = this.y + Math.sin(a) * rr;
+      c.vx = dt > 0 ? -Math.sin(a) * rr * w : 0;
+      c.vy = dt > 0 ? Math.cos(a) * rr * w : 0;
+      c.x = nx;
+      c.y = ny;
+    });
+    for (const c of this.coins) {
+      if (!c.coin.alive) continue;
+      const a = this.slotAngle(c.slot);
+      c.coin.moveTo(this.x + Math.cos(a) * this.slotR, this.y + Math.sin(a) * this.slotR);
+    }
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
-    const w = this.speed * Math.PI * 2;
-    this.angle += w * dt;
-    for (const c of this.coins) {
-      if (!c.coin.alive) continue;
-      const a = this.angle + c.a;
-      c.coin.moveTo(this.x + Math.cos(a) * this.holeR, this.y + Math.sin(a) * this.holeR);
-    }
-    // Le boulet qui roule dessus est entraîné dans le sens de rotation.
+    this.rest = Math.max(0, this.rest - dt);
+    this.angle += this.omega * dt;
+    this.place(dt);
+    if (this.rest > 0) return;
+    // Le boulet descendu au fond d'un creux s'y coince.
     const b = h.ballPos();
-    const dx = b.x - this.x;
-    const dy = b.y - this.y;
-    const d = Math.hypot(dx, dy);
-    if (d > this.r || d < 4) return;
-    const f = Math.sign(this.speed) * Math.min(900, Math.abs(w) * d * 3.2);
-    h.accelBall((-dy / d) * f, (dx / d) * f);
+    if (Math.hypot(b.x - this.x, b.y - this.y) < this.slotR + 4) h.catchGear(this);
   }
 }
 
@@ -1665,31 +1701,37 @@ export const TRAIN_CAR = 58;
 export const TRAIN_GAP = 10;
 export const TRAIN_HALF = 17;
 export const TRAIN_CARS = 4;
+/** Bords du plateau que le train traverse. */
+const TRACK_L = 20;
+const TRACK_R = 380;
 
 export interface TrainCar {
   /** Distance du nez de la voiture à celui de la locomotive. */
   off: number;
   seg: SegmentCollider;
-  /** Locomotive (0), wagon ordinaire, ou wagon du boulet. */
   loco: boolean;
   cargo: boolean;
   hp: number;
   alive: boolean;
   flash: number;
   /** Centre de la voiture (monde), visible ou non. */
+  cx: number;
   cy: number;
   visible: boolean;
 }
 
 /**
- * Train vu de dessus : il sort d'un tunnel, traverse la salle sur sa voie et
- * s'engouffre dans l'autre. Un wagon emporte un boulet : il faut le détruire.
+ * Train vu de dessus : il entre par la gauche sur la voie du haut, sort à
+ * droite, réapparaît à droite sur la voie du bas et repart vers la gauche.
+ * Un wagon emporte un boulet : il faut le détruire.
  */
 export class Train extends Entity {
   readonly kind = 'train';
   readonly cars: TrainCar[] = [];
-  /** Avance du nez de la locomotive depuis l'entrée (px). */
+  /** Avance du nez de la locomotive depuis l'entrée (px) ; < 0 : à l'arrêt hors de l'écran. */
   head = -1;
+  /** Voie courante : 0 en haut (vers la droite), 1 en bas (vers la gauche). */
+  track: 0 | 1 = 1;
   private clock: number;
   readonly maxHp: number;
   /** Boulet déjà sauvé : le wagon renferme une vie bonus. */
@@ -1697,44 +1739,50 @@ export class Train extends Entity {
   private cool = 0;
   constructor(
     room: number,
-    x: number,
-    /** Tunnels : entrée et sortie (monde, selon `dir`). */
-    public y0: number,
-    public y1: number,
+    /** Voies du haut et du bas (monde). */
+    public yTop: number,
+    public yBottom: number,
     public bouletId: string | null,
     hp: number,
+    /** Attente hors de l'écran entre deux passages. */
     public period: number,
     public speed: number,
-    public dir: 1 | -1,
   ) {
-    super(room, x, (y0 + y1) / 2);
+    super(room, (TRACK_L + TRACK_R) / 2, (yTop + yBottom) / 2);
     this.maxHp = hp;
     for (let i = 0; i < TRAIN_CARS; i++) {
       const cargo = i === 2 && bouletId !== null;
       this.cars.push({
         off: i * (TRAIN_CAR + TRAIN_GAP),
-        seg: this.own(segment(x, 0, x, 0, { thickness: TRAIN_HALF, restitution: 0.45, kick: 0 })),
+        seg: this.own(segment(0, yTop, 0, yTop, { thickness: TRAIN_HALF, restitution: 0.45, kick: 0 })),
         loco: i === 0,
         cargo,
         hp: cargo ? hp : 0,
         alive: true,
         flash: 0,
-        cy: 0,
+        cx: -999,
+        cy: yTop,
         visible: false,
       });
     }
     this.clock = period - 1.5;
     this.place();
   }
-  /** Longueur totale du convoi. */
   get length(): number {
     return TRAIN_CARS * TRAIN_CAR + (TRAIN_CARS - 1) * TRAIN_GAP;
   }
-  /** Temps d'une traversée. */
-  get crossing(): number {
-    return (this.y1 - this.y0 + this.length) / this.speed;
+  /** Sens de marche sur la voie courante. */
+  get dir(): 1 | -1 {
+    return this.track === 0 ? 1 : -1;
   }
-  /** Le train va-t-il sortir du tunnel ? (signal avant son arrivée) */
+  get trackY(): number {
+    return this.track === 0 ? this.yTop : this.yBottom;
+  }
+  /** La voie où le train va surgir (pendant le signal). */
+  get nextTrack(): 0 | 1 {
+    return this.head < 0 ? (this.track === 0 ? 1 : 0) : this.track;
+  }
+  /** Le train va surgir : le signal clignote. */
   get warning(): boolean {
     return this.head < 0 && this.clock > this.period - 1.5;
   }
@@ -1747,35 +1795,36 @@ export class Train extends Entity {
       if (this.clock >= this.period) {
         this.clock = 0;
         this.head = 0;
+        this.track = this.track === 0 ? 1 : 0;
         if (h.near(this.room)) h.sfx('steam', 0.6);
       }
     } else {
       this.head += this.speed * dt;
-      if (Math.random() < dt * 8) {
-        const l = this.cars[0]!;
-        if (l.visible) h.fx('steam', this.x, l.cy - this.dir * 10, 1);
-      }
-      if (this.head > this.y1 - this.y0 + this.length) this.head = -1;
+      const l = this.cars[0]!;
+      if (l.visible && Math.random() < dt * 8) h.fx('steam', l.cx - this.dir * 14, l.cy, 1);
+      if (this.head > TRACK_R - TRACK_L + this.length) this.head = -1;
     }
     this.place();
   }
-  /** Place les voitures sur la voie ; seules les parties hors des tunnels sont solides. */
+  /** Place les voitures ; seules les parties sur le plateau sont solides. */
   private place(): void {
-    const span = this.y1 - this.y0;
+    const y = this.trackY;
     for (const c of this.cars) {
-      // Position (le long de la voie) du nez et de la queue de la voiture.
       const nose = this.head - c.off;
-      const tail = nose - TRAIN_CAR;
-      const a = Math.max(0, tail + TRAIN_HALF);
-      const b = Math.min(span, nose - TRAIN_HALF);
-      c.visible = this.head >= 0 && nose > 0 && tail < span;
-      c.cy = this.y0 + this.dir * (nose - TRAIN_CAR / 2);
+      // Étendue de la voiture en x (monde).
+      const lo = this.dir > 0 ? TRACK_L + nose - TRAIN_CAR : TRACK_R - nose;
+      const hi = lo + TRAIN_CAR;
+      c.cx = (lo + hi) / 2;
+      c.cy = y;
+      c.visible = this.head >= 0 && hi > TRACK_L && lo < TRACK_R;
+      const a = Math.max(lo + TRAIN_HALF, TRACK_L + 2);
+      const b = Math.min(hi - TRAIN_HALF, TRACK_R - 2);
       const on = c.alive && c.visible && b > a;
       c.seg.active = on;
       if (!on) continue;
-      c.seg.ax = c.seg.bx = this.x;
-      c.seg.ay = this.y0 + this.dir * a;
-      c.seg.by = this.y0 + this.dir * b;
+      c.seg.ax = a;
+      c.seg.bx = b;
+      c.seg.ay = c.seg.by = y;
     }
   }
   override onHit(ct: Contact, h: Hooks): void {
@@ -1789,22 +1838,22 @@ export class Train extends Entity {
     if (this.cool > 0) return;
     this.cool = 0.15;
     c.hp = Math.max(0, c.hp - h.damage());
-    h.fx('spark', this.x, c.cy, 8);
+    h.fx('spark', c.cx, c.cy, 8);
     if (c.hp > 0) {
       h.sfx('crack');
-      h.score(200, this.x, c.cy - 30);
-      h.popup(`${c.hp}`, this.x, c.cy - 40, '#fff2b0');
+      h.score(200, c.cx, c.cy - 30);
+      h.popup(`${c.hp}`, c.cx, c.cy - 34, '#fff2b0');
       h.shake(2);
       return;
     }
     c.alive = false;
     c.seg.active = false;
     h.sfx('free');
-    h.fx('free', this.x, c.cy, 30);
-    h.fx('stone', this.x, c.cy, 16);
+    h.fx('free', c.cx, c.cy, 30);
+    h.fx('stone', c.cx, c.cy, 16);
     h.shake(7);
     h.hitstop(0.09);
-    if (this.bouletId) h.freeBoulet(this.bouletId, this.x, c.cy, undefined, this.life);
+    if (this.bouletId) h.freeBoulet(this.bouletId, c.cx, c.cy, undefined, this.life);
   }
 }
 

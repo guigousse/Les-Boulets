@@ -179,28 +179,28 @@ export type ElementDef =
   | { type: 'steamVent'; x: number; y: number; w: number; h: number; dir?: FlowDir; period?: number; on?: number; phase?: number; power?: number }
   /**
    * Tuyau mural (côté `side`, à la hauteur `y`) :
-   *  - `open` : avec `to`, il avale le boulet, qui ressort par le tuyau mural
-   *    `to` de l'autre côté de l'écran (sans `to`, c'est une simple sortie) ;
+   *  - `open` : avec `to`, il avale le boulet, qui est aussitôt téléporté au
+   *    tuyau mural `to`, de l'autre côté de l'écran (sans `to` : simple sortie) ;
    *  - `steam` : il crache ponctuellement un jet de vapeur à l'horizontale ;
    *  - `suck` : il aspire ponctuellement l'air et attire le boulet (avec `to`,
    *    le boulet happé repart par ce tuyau).
-   * Le cycle : `on` secondes actives toutes les `period` secondes. Le tube
-   * (coudes `via`, coordonnées locales) passe sous la table : le boulet y
-   * disparaît, et le tube gonfle sur son passage.
+   * Le cycle : `on` secondes actives toutes les `period` secondes.
    */
-  | { type: 'wallPipe'; id: string; side: 'left' | 'right'; y: number; mode: 'open' | 'steam' | 'suck'; to?: string; via?: number[]; period?: number; on?: number; phase?: number; power?: number; reach?: number }
+  | { type: 'wallPipe'; id: string; side: 'left' | 'right'; y: number; mode: 'open' | 'steam' | 'suck'; to?: string; period?: number; on?: number; phase?: number; power?: number; reach?: number }
   /**
-   * Engrenage (au sol) : il tourne à `speed` tours/s (négatif : sens inverse) et
-   * entraîne le boulet qui roule dessus ; `coins` pièces logées dans ses trous
-   * tournent avec lui.
+   * Engrenage solide (rayon `r` en bout de dents, `teeth` dents) : il tourne à
+   * `speed` tours/s (négatif : sens inverse). Ses creux sont assez larges pour
+   * le boulet : coincé dedans, il tourne avec lui jusqu'à ce que le joueur
+   * appuie sur ÉJECTER. `coins` pièces sont logées dans les creux.
    */
-  | { type: 'gear'; x: number; y: number; r?: number; speed?: number; coins?: number }
+  | { type: 'gear'; x: number; y: number; r?: number; teeth?: number; speed?: number; coins?: number }
   /**
-   * Train vu de dessus : il passe régulièrement sur la voie verticale en `x`,
-   * d'un tunnel (en `y`) à l'autre (en `y + h`). Un wagon transporte le boulet
-   * `bouletId` : il faut le détruire (`hp` coups, 10 par défaut) pour le libérer.
+   * Train vu de dessus : il entre par la gauche sur la voie du haut (`y`), sort
+   * de l'écran à droite, réapparaît à droite sur la voie du bas (`y2`) et
+   * repart vers la gauche. Un wagon transporte le boulet `bouletId` : il faut
+   * le détruire (`hp` coups, 10 par défaut) pour le libérer.
    */
-  | { type: 'train'; x: number; y: number; h: number; bouletId: string; hp?: number; period?: number; speed?: number; dir?: 'up' | 'down' }
+  | { type: 'train'; y: number; y2: number; bouletId: string; hp?: number; period?: number; speed?: number }
   /**
    * Automate souffleur : il patrouille (±dx), gonfle son soufflet, puis souffle
    * un cône d'air qui pousse le boulet vers le trou. `hp` points de vie ;

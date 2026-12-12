@@ -262,7 +262,7 @@ export function drawHud(
   L.boosts.forEach((p, i) => drawBoostButton(ctx, p, boosts[i]!, time));
   // Secousse : disque de pierre cerclé d'or.
   const n = L.nudge;
-  if (!L.launch && s.spinning) drawEjectButton(ctx, n, time);
+  if (!L.launch && (s.spinning || s.geared)) drawEjectButton(ctx, n, time);
   else if (!L.launch) {
   const ready = s.nudgeCharge >= 1;
   const ng = ctx.createRadialGradient(n.x - 8, n.y - 10, 4, n.x, n.y, n.r);
