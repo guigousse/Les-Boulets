@@ -212,6 +212,11 @@ html, body {
 @keyframes hop { from { transform: scale(0) translateY(30px); } to { transform: scale(1); } }
 @keyframes jump { 50% { transform: translateY(-10px); } }
 .count { margin: 0 0 10px; font-weight: 800; }
+.freed-tally { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 6px 0 10px; animation: hop .5s cubic-bezier(.3,1.8,.5,1) both; }
+.freed-tally img { width: 72px; height: 72px; filter: drop-shadow(0 0 6px rgba(255,214,120,.5)); }
+.freed-tally.fresh img { animation: jump 1.2s ease-in-out .8s infinite; }
+.freed-tally b { font: 40px var(--display); color: #ffd45c; text-shadow: 0 3px 0 #1a0d05; font-variant-numeric: tabular-nums; }
+.freed-tally b span { font-size: 26px; color: #f4e6c8; }
 .tally { width: 100%; border-collapse: collapse; background: rgba(0,0,0,.35); border-radius: 14px; overflow: hidden; }
 .tally td { padding: 8px 12px; text-align: left; font-size: 14px; }
 .tally td:last-child { text-align: right; font-weight: 900; font-variant-numeric: tabular-nums; font-size: 17px; }

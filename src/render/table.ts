@@ -288,7 +288,6 @@ function frieze(g: G, kind: Kind, x: number, y0: number, y1: number, dir: number
     return;
   }
   // Futur : tirets lumineux.
-  g.setLineDash([14, 10]);
   g.beginPath();
   g.moveTo(x + dir * 2, y0);
   g.lineTo(x + dir * 2, y1);

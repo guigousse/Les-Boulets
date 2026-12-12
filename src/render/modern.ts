@@ -147,15 +147,6 @@ export function drawSteamVent(g: G, v: SteamVent, t: number): void {
     gx = v.dx > 0 ? v.x0 : v.x1 - gw;
     gy = v.y - gh / 2;
   }
-  // Zone d'effet en pointillés quand elle va souffler.
-  if (v.state !== 'idle') {
-    g.save();
-    g.strokeStyle = v.state === 'warn' ? `rgba(255,200,120,${0.3 + Math.sin(t * 24) * 0.2})` : 'rgba(255,240,220,0.22)';
-    g.lineWidth = 2;
-    g.setLineDash([6, 8]);
-    g.strokeRect(v.x0, v.y0, w, h);
-    g.restore();
-  }
   // Grille de laiton.
   g.fillStyle = '#2a1c12';
   g.fillRect(gx - 3, gy - 3, gw + 6, gh + 6);
@@ -176,13 +167,8 @@ export function drawSteamVent(g: G, v: SteamVent, t: number): void {
   else plume(g, ox, oy, v.dx, v.dy, 24, 8, t * 0.5, 0.35);
 }
 
-/** Couleur de bague partagée par deux tuyaux muraux jumeaux. */
+/** Couleur de bague partagée par deux tuyaux muraux jumeaux (une par paire dans la salle). */
 const PAIR_COLORS = ['#4fd0ff', '#ff6a8a', '#9cff6a', '#ffcf4a', '#c58aff'];
-function pairColor(key: string): string {
-  let h = 0;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-  return PAIR_COLORS[Math.abs(h) % PAIR_COLORS.length]!;
-}
 
 /** Tuyau mural : il sort du mur, bride de laiton ; ouvert, cracheur ou aspirant. */
 export function drawWallPipe(g: G, p: WallPipe, t: number): void {
@@ -194,12 +180,6 @@ export function drawWallPipe(g: G, p: WallPipe, t: number): void {
   // Effets d'air sous le tuyau.
   if (p.mode === 'steam') {
     if (warn) {
-      g.save();
-      g.strokeStyle = `rgba(255,200,120,${0.3 + Math.sin(t * 24) * 0.2})`;
-      g.lineWidth = 2;
-      g.setLineDash([6, 8]);
-      g.strokeRect(8, -WALL_STEAM_HALF, p.reach - 8, WALL_STEAM_HALF * 2);
-      g.restore();
       plume(g, 10, 0, 1, 0, 40, 10, t * 2, 0.8);
     } else if (on) plume(g, 10, 0, 1, 0, p.reach, WALL_STEAM_HALF, t, 1 - p.k * 0.3);
     else plume(g, 10, 0, 1, 0.2, 18, 6, t * 0.5, 0.25);
@@ -229,7 +209,7 @@ export function drawWallPipe(g: G, p: WallPipe, t: number): void {
   g.fillRect(-30, -13, 32, 26);
   // Bague colorée : les deux tuyaux jumeaux ont la même.
   if (p.mode === 'open') {
-    g.fillStyle = pairColor(p.to ?? p.id);
+    g.fillStyle = PAIR_COLORS[p.pair % PAIR_COLORS.length]!;
     g.fillRect(-14, -13, 6, 26);
     g.fillStyle = 'rgba(255,255,255,0.35)';
     g.fillRect(-14, -13, 6, 5);
@@ -660,7 +640,6 @@ export function drawFan(g: G, f: Fan, t: number): void {
     const nxt = f.angles[(f.index + 1) % f.angles.length]!;
     g.strokeStyle = 'rgba(255,220,140,0.4)';
     g.lineWidth = 2;
-    g.setLineDash([3, 4]);
     g.beginPath();
     g.moveTo(f.x + Math.cos(nxt) * 22, f.y + Math.sin(nxt) * 22);
     g.lineTo(f.x + Math.cos(nxt) * 36, f.y + Math.sin(nxt) * 36);
@@ -817,17 +796,15 @@ export function drawBoilerTotem(g: G, tt: Totem, t: number, neon: boolean): void
 }
 
 /** Le Colosse à Vapeur : automate-chaudière à deux cheminées. */
-/** Jet de vapeur du Colosse (préparation pointillée, puis panache). */
+/** Jet de vapeur du Colosse (préparation en voile rouge, puis panache). */
 export function drawColossusFx(g: G, b: BossEntity, t: number): void {
   const c = b instanceof ColossusBoss ? b : null;
   if (c && c.blastT > 0) {
     const wind = c.blastT < BLAST_WINDUP;
     if (wind) {
       g.save();
-      g.strokeStyle = `rgba(255,120,60,${0.35 + Math.sin(t * 30) * 0.2})`;
-      g.lineWidth = 2;
-      g.setLineDash([6, 6]);
-      g.strokeRect(b.x - BLAST_HALF, b.y + 40, BLAST_HALF * 2, BLAST_LEN);
+      g.fillStyle = `rgba(255,120,60,${0.1 + Math.sin(t * 30) * 0.06})`;
+      g.fillRect(b.x - BLAST_HALF, b.y + 40, BLAST_HALF * 2, BLAST_LEN);
       g.restore();
     } else plume(g, b.x, b.y + 40, 0, 1, BLAST_LEN, BLAST_HALF, t * 1.5, 1);
   }
@@ -871,9 +848,9 @@ export function drawAntiGrav(g: G, a: AntiGrav, t: number): void {
   g.fill();
   g.strokeStyle = '#b48aff';
   g.lineWidth = 2;
-  g.setLineDash(on ? [] : [8, 8]);
+  g.globalAlpha = alpha * (on ? 1 : 0.6);
   g.stroke();
-  g.setLineDash([]);
+  g.globalAlpha = alpha;
   // Bulles qui montent.
   if (on) {
     g.fillStyle = 'rgba(220,200,255,0.6)';
@@ -919,7 +896,6 @@ export function drawForceField(g: G, f: ForceField, t: number): void {
     g.save();
     g.strokeStyle = `rgba(95,232,255,${0.25 + Math.sin(t * 25) * 0.15})`;
     g.lineWidth = 2;
-    g.setLineDash([4, 7]);
     g.beginPath();
     g.moveTo(f.x1, f.y1);
     g.lineTo(f.x2, f.y2);
@@ -927,7 +903,7 @@ export function drawForceField(g: G, f: ForceField, t: number): void {
     g.restore();
     return;
   }
-  // Barrière : un trait qui ondule (pointillé tant qu'elle attend le boulet).
+  // Barrière : un trait qui ondule (pâle tant qu'elle attend le boulet).
   if (!f.solid) {
     neonLine(g, [f.x1, f.y1, f.x2, f.y2], '#5fe8ff', 1.5, 0.4);
     return;

@@ -140,7 +140,6 @@ function wallsAndHints(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palette, 
     if (s.role === 'dropGate') {
       g.strokeStyle = 'rgba(160,255,240,0.5)';
       g.lineWidth = 3;
-      g.setLineDash([5, 6]);
       g.beginPath();
       g.moveTo(s.ax, ay);
       g.lineTo(s.bx, by);

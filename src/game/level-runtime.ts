@@ -250,6 +250,19 @@ export class LevelRuntime {
     );
   }
 
+  /** Numérote les paires de tuyaux muraux d'une salle (une couleur de bague par paire). */
+  private pairWallPipes(room: number): void {
+    const pipes = this.entities.filter((e): e is WallPipe => e instanceof WallPipe && e.room === room && e.mode === 'open');
+    let k = 0;
+    for (const p of pipes) {
+      if (!p.to) continue;
+      p.pair = k;
+      const out = pipes.find((o) => o.id === p.to);
+      if (out) out.pair = k;
+      k++;
+    }
+  }
+
   private buildRoom(room: RuntimeRoom, freed: ReadonlySet<string>): void {
     const oy = room.originY;
     const i = room.index;
@@ -270,6 +283,7 @@ export class LevelRuntime {
     if (room.shell.exitUpdraft) this.updrafts.push({ zone: toWorld(room.shell.exitUpdraft), room: i, gate, lane: null });
     if (room.shell.laneUpdraft) this.updrafts.push({ zone: toWorld(room.shell.laneUpdraft), room: i, gate: null, lane: room.entry ?? null });
     for (const el of room.def.elements) this.buildElement(room, el, freed);
+    this.pairWallPipes(room.index);
   }
 
   private buildElement(room: RuntimeRoom, el: ElementDef, freed: ReadonlySet<string>): void {

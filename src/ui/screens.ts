@@ -845,7 +845,7 @@ export class Screens {
 
   /**
    * Célébration de fin de niveau, sur une seule page qui se déroule seule :
-   * 1. le score, 2. les boulets délivrés, 3. les pièces récoltées (primes une
+   * 1. le score, 2. les boulets libérés, 3. les pièces récoltées (primes une
    * à une, puis pluie de pièces vers la bourse), 4. niveau suivant,
    * recommencer et menu.
    */
@@ -949,18 +949,17 @@ export class Screens {
       requestAnimationFrame(() => sec.scrollIntoView({ block: 'end', behavior: 'smooth' }));
       return sec;
     };
-    const portraits = (size: number, animate: boolean) =>
-      `<div class="boulets-row${animate ? '' : ' small'}">${opts.bouletIds
-        .map((id, i) => {
-          const c = characterFor(opts.levelId, id);
-          const ok = opts.freedIds.has(id);
-          const isNew = f.newBouletIds.includes(id);
-          return `<figure class="${ok ? 'got' : 'miss'}${isNew ? ' fresh' : ''}"${animate ? ` style="animation-delay:${0.3 + i * 0.25}s"` : ''}>
-            ${isNew && animate ? '<span class="tag-new">NOUVEAU</span>' : ''}
-            <img src="${bouletPortrait(size, c.look, { silhouette: !ok, mood: ok ? 'happy' : 'captive' })}" alt="">
-            ${animate ? `<figcaption>${ok ? c.name : '???'}</figcaption>` : ''}</figure>`;
-        })
-        .join('')}</div>`;
+    // Un seul boulet (les captifs d'une ère se ressemblent tous) et le compte.
+    const freedTally = () => {
+      const id = opts.bouletIds.find((x) => opts.freedIds.has(x)) ?? opts.bouletIds[0] ?? '';
+      const c = characterFor(opts.levelId, id);
+      const ok = freedCount > 0;
+      const fresh = f.newBouletIds.length > 0;
+      return `<div class="freed-tally${fresh ? ' fresh' : ''}">
+        <img src="${bouletPortrait(72, c.look, { silhouette: !ok, mood: ok ? 'happy' : 'captive' })}" alt="">
+        <b>${freedCount}<span> / ${opts.totalBoulets}</span></b>
+      </div>`;
+    };
 
     // 1. Le score.
     const showScore = () => {
@@ -990,9 +989,9 @@ export class Screens {
     // 2. Les boulets délivrés.
     const showBoulets = () => {
       stage(
-        `<h2 class="step-title">BOULETS DÉLIVRÉS</h2>
-        ${portraits(56, true)}
-        <p class="count">${freedCount} / ${opts.totalBoulets} boulets libérés ${f.newBoulets ? '<span class="rec">RECORD</span>' : ''}</p>
+        `<h2 class="step-title">BOULETS LIBÉRÉS</h2>
+        ${freedTally()}
+        ${f.newBoulets ? '<p class="count"><span class="rec">RECORD</span></p>' : ''}
         ${f.newBouletIds.length ? `<p class="hint">${f.newBouletIds.length > 1 ? `${f.newBouletIds.length} nouveaux boulets rejoignent` : 'Un nouveau boulet rejoint'} votre collection !</p>` : ''}
         ${opts.knights
           .map((id) => {
@@ -1003,7 +1002,7 @@ export class Screens {
           })
           .join('')}`,
       );
-      later(1300 + opts.bouletIds.length * 250, showCoins);
+      later(1500, showCoins);
     };
 
     // 3. Les pièces récoltées : primes une à une, puis pluie de pièces vers la bourse.

@@ -17,7 +17,8 @@ const playable = allLevels()
 /** Objets au plus par salle (hors murs, parois, portes, portail, plaques et pièces). */
 export const MAX_ITEMS = 7;
 const FIXTURES = new Set(['wall', 'crackedWall', 'door', 'portal', 'hint', 'coins', 'jar', 'boss']);
-const items = (els: ElementDef[]) => els.filter((e) => !FIXTURES.has(e.type));
+// Une simple bouche de sortie de tuyau mural est un trou dans le mur, pas un objet.
+const items = (els: ElementDef[]) => els.filter((e) => !FIXTURES.has(e.type) && !(e.type === 'wallPipe' && e.mode === 'open' && !e.to));
 
 /** Rayon occupé par un objet rond (approximatif, pour l'espacement). */
 function radius(e: ElementDef): number | null {

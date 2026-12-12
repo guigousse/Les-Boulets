@@ -5,7 +5,7 @@ import type { LevelDef } from '../types';
  * crachent, et un premier engrenage chargé de pièces.
  *   1  Le Collecteur   un tuyau aspire le boulet jusque dans la niche de la jauge
  *   2  La Colonne      un engrenage monte-charge : éjecter au bon moment
- *   3  Le Réservoir    un tuyau mène à la jauge cachée
+ *   3  Le Réservoir    plein de tuyaux ; un seul mène au portail muré
  */
 export function steam2(): LevelDef {
   return {
@@ -68,24 +68,30 @@ export function steam2(): LevelDef {
         kind: 'puzzle',
         ambience: 'boiler',
         checkpoint: true,
-        puzzles: [{ id: 'p-jauges', kind: 'all', targets: ['g-1', 'g-2'] }],
         rooms: [
           {
             id: '3',
             label: '3',
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'portal', x: 200, y: 70, requires: 'p-jauges' },
-              { type: 'wallPipe', id: 'r-in', side: 'left', y: 300, mode: 'open', to: 'r-out' },
-              { type: 'wallPipe', id: 'r-out', side: 'right', y: 120, mode: 'open' },
-              { type: 'wall', points: [270, 60, 270, 200] },
-              { type: 'target', id: 'g-1', x: 315, y: 125, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 110, y: 170, variant: 'gauge' },
-              { type: 'cage', bouletId: 'b3', x: 260, y: 300, hp: 2 },
-              { type: 'jar', x: 160, y: 340, coins: 8 },
-              { type: 'coins', path: [320, 420, 320, 360], n: 3 },
-              { type: 'coins', path: [60, 360, 60, 300], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: 'Une jauge est cachée', icon: 'steam' },
+              // Le portail est ouvert, mais muré dans le coin : un seul tuyau y mène.
+              // Chaque paire de tuyaux porte sa couleur : suivre la bonne.
+              { type: 'portal', x: 305, y: 125 },
+              { type: 'wall', points: [250, 20, 250, 175, 380, 175] },
+              { type: 'wallPipe', id: 'a-in', side: 'left', y: 180, mode: 'open', to: 'a-out' },
+              { type: 'wallPipe', id: 'a-out', side: 'right', y: 125, mode: 'open' },
+              { type: 'wallPipe', id: 'b-in', side: 'right', y: 305, mode: 'open', to: 'b-out' },
+              { type: 'wallPipe', id: 'b-out', side: 'left', y: 390, mode: 'open' },
+              { type: 'wallPipe', id: 'c-in', side: 'left', y: 320, mode: 'open', to: 'c-out' },
+              { type: 'wallPipe', id: 'c-out', side: 'right', y: 235, mode: 'open' },
+              { type: 'wallPipe', id: 'd-in', side: 'right', y: 380, mode: 'open', to: 'd-out' },
+              { type: 'wallPipe', id: 'd-out', side: 'left', y: 250, mode: 'open' },
+              { type: 'cage', bouletId: 'b3', x: 190, y: 250, hp: 2 },
+              { type: 'bumper', x: 200, y: 370, r: 18 },
+              { type: 'jar', x: 110, y: 110, coins: 8 },
+              { type: 'coins', path: [150, 170, 210, 120], n: 3 },
+              { type: 'coins', path: [270, 330, 270, 250], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Suis la bonne couleur', icon: 'steam' },
             ],
           },
         ],

@@ -1566,6 +1566,8 @@ export class WallPipe extends PipeMouth {
   k = 0;
   /** Sens vers le terrain (+1 depuis le mur gauche, -1 depuis le droit). */
   readonly dirX: number;
+  /** Numéro de la paire (entrée et sortie jumelles) dans la salle : sa couleur de bague. */
+  pair = 0;
   constructor(
     room: number,
     public side: 'left' | 'right',

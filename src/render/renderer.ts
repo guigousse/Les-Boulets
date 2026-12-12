@@ -249,13 +249,11 @@ export class WorldRenderer {
     }
     if (ridden) this.drawBall(ctx, session);
     else if (decks.length && !session.ball.frozen) {
-      // Sous une rampe, on devine encore le boulet : un fin contour pointillé.
+      // Sous une rampe, on devine encore le boulet : un fin contour.
       const b = session.ball;
       ctx.save();
       ctx.strokeStyle = 'rgba(255,244,214,0.85)';
       ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-      ctx.lineDashOffset = -this.time * 20;
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.r + 1, 0, TAU);
       ctx.stroke();
@@ -558,8 +556,6 @@ export class WorldRenderer {
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(c.x0 + 1, c.y0 + 1, w - 2, h - 2, 13);
-    ctx.setLineDash([6, 5]);
-    ctx.lineDashOffset = -this.time * 30;
     ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -689,8 +685,6 @@ export class WorldRenderer {
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = `rgba(255,236,170,${0.55 + k * 0.4})`;
       ctx.lineWidth = 2;
-      ctx.setLineDash([6, 5]);
-      ctx.lineDashOffset = -this.time * 14;
       ctx.beginPath();
       ctx.arc(0, 0, r + 6 + k * 2, 0, TAU);
       ctx.stroke();
@@ -738,7 +732,6 @@ export class WorldRenderer {
     if (e instanceof WallPipe) return M.drawWallPipe(ctx, e, t);
     if (e instanceof Gear) {
       M.drawGear(ctx, e, t, s.geared?.g === e);
-      if (s.geared?.g === e) this.drawGearAim(ctx, s);
       return;
     }
     if (e instanceof Train) return this.drawTrain(ctx, e, s);
@@ -877,7 +870,6 @@ export class WorldRenderer {
 
   /** Miroir d'obsidienne : disque noir poli, cerclé d'or, tourbillon violet. */
   private drawMirror(ctx: CanvasRenderingContext2D, m: Mirror, s: GameSession): void {
-    const twin = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === m.to);
     const f = m.flash > 0 ? m.flash / 0.4 : 0;
     const r = 20;
     // Troublé (garde-fou anti-boucle) : le miroir pâlit.
@@ -947,19 +939,6 @@ export class WorldRenderer {
       ctx.stroke();
     }
     ctx.restore();
-    // Fil discret vers le jumeau s'il est dans la même salle.
-    if (twin && twin.room === m.room && m.id < twin.id) {
-      ctx.save();
-      ctx.setLineDash([3, 9]);
-      ctx.lineDashOffset = -this.time * 20;
-      ctx.strokeStyle = 'rgba(200,160,255,0.35)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(m.x, m.y);
-      ctx.lineTo(twin.x, twin.y);
-      ctx.stroke();
-      ctx.restore();
-    }
   }
 
   /** Aiguillage : planche de bois cerclée d'or, pivot en jade, plume au bout. */
@@ -1484,7 +1463,6 @@ export class WorldRenderer {
           ctx.fill();
           ctx.strokeStyle = `rgba(255,170,90,${0.3 + pulse * 0.5})`;
           ctx.lineWidth = 2;
-          ctx.setLineDash([3, 4]);
           ctx.beginPath();
           ctx.arc(0, -4, t.r + 8, 0, TAU);
           ctx.stroke();
@@ -1724,8 +1702,6 @@ export class WorldRenderer {
       ctx.stroke();
     }
     if (e.trigger.alive && !down) {
-      ctx.setLineDash([4, 7]);
-      ctx.lineDashOffset = -this.time * 20;
       ctx.strokeStyle = 'rgba(169,196,220,0.55)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -2176,8 +2152,6 @@ export class WorldRenderer {
         ctx.save();
         ctx.strokeStyle = `rgba(255,70,50,${0.25 + k * 0.6})`;
         ctx.lineWidth = 3 + k * 4;
-        ctx.setLineDash([12, 10]);
-        ctx.lineDashOffset = -t * 60;
         ctx.beginPath();
         ctx.arc(b.x, b.y, SLAM_RANGE * (1.15 - k * 0.15), 0, TAU);
         ctx.stroke();
@@ -2332,7 +2306,6 @@ export class WorldRenderer {
       ctx.fill();
       ctx.strokeStyle = `rgba(255,120,90,${0.4 + p * 0.5})`;
       ctx.lineWidth = 2;
-      ctx.setLineDash([6, 5]);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -2421,7 +2394,6 @@ export class WorldRenderer {
     if (c.aim > 0) {
       ctx.strokeStyle = `rgba(255,60,60,${0.25 + c.aim * 0.55})`;
       ctx.lineWidth = 1 + c.aim * 1.5;
-      ctx.setLineDash([8, 6]);
       ctx.beginPath();
       ctx.moveTo(c.x, c.y);
       ctx.lineTo(c.aimX, c.aimY);
@@ -2989,7 +2961,6 @@ export class WorldRenderer {
     ctx.strokeStyle = this.castle ? '#7a5a3a' : pal.gold;
     ctx.globalAlpha = 0.55;
     ctx.lineWidth = 2;
-    ctx.setLineDash([3, 6]);
     ctx.beginPath();
     ctx.roundRect(q.x0, q.y0, w, h, 16);
     ctx.stroke();
@@ -3061,52 +3032,11 @@ export class WorldRenderer {
     ctx.stroke();
   }
 
-  /** Boulet coincé dans un engrenage : la trajectoire qu'il prendrait si l'on éjectait maintenant. */
-  private drawGearAim(ctx: CanvasRenderingContext2D, s: GameSession): void {
-    const v = s.gearEjectVelocity();
-    const gd = s.geared;
-    if (!v || !gd) return;
-    const ok = s.canEjectGear();
-    const g = gd.g;
-    const a = g.slotAngle(gd.slot);
-    let x = g.x + Math.cos(a) * (g.r + s.ball.r + 2);
-    let y = g.y + Math.sin(a) * (g.r + s.ball.r + 2);
-    let vx = v.x;
-    let vy = v.y;
-    ctx.save();
-    ctx.fillStyle = ok ? 'rgba(255,246,200,0.9)' : 'rgba(160,150,130,0.45)';
-    // Parabole sous la gravité, en pointillés qui s'estompent.
-    const dt = 1 / 30;
-    for (let i = 0; i < 14; i++) {
-      x += vx * dt;
-      y += vy * dt;
-      vy += 1250 * dt;
-      if (x < WALL_L || x > WALL_R) break;
-      ctx.globalAlpha = (1 - i / 16) * (ok ? 1 : 0.5);
-      ctx.beginPath();
-      ctx.arc(x, y, i === 0 ? 5.5 : 4.5, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(40,20,4,0.8)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  /** Flèche de visée qui tourne autour du tourbillon, et pointillés de la trajectoire. */
+  /** Flèche de visée qui tourne autour du tourbillon. */
   private drawVortexAim(ctx: CanvasRenderingContext2D, v: Vortex, aim: number): void {
     ctx.save();
     ctx.translate(v.x, v.y);
     ctx.rotate(aim);
-    ctx.fillStyle = 'rgba(255,246,200,0.85)';
-    for (let d = v.r + 30; d < v.r + 130; d += 16) {
-      const k = 1 - (d - v.r - 30) / 100;
-      ctx.globalAlpha = 0.25 + k * 0.6;
-      ctx.beginPath();
-      ctx.arc(d, 0, 2.2 + k * 1.5, 0, TAU);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
     const tip = v.r + 26;
     ctx.beginPath();
     ctx.moveTo(tip, 0);
@@ -3469,8 +3399,6 @@ export class WorldRenderer {
     else {
       ctx.strokeStyle = `rgba(255,214,120,${0.35 + pulse * 0.4})`;
       ctx.lineWidth = 2;
-      ctx.setLineDash([5, 5]);
-      ctx.lineDashOffset = -this.time * 12;
       ctx.beginPath();
       ctx.arc(gl.x, gl.y, 22, 0, TAU);
       ctx.stroke();
@@ -3566,7 +3494,6 @@ export class WorldRenderer {
     if (d.open >= 1) {
       ctx.strokeStyle = 'rgba(255,214,120,0.45)';
       ctx.lineWidth = 2;
-      ctx.setLineDash([4, 6]);
       ctx.beginPath();
       ctx.moveTo(g.ax, g.ay);
       ctx.lineTo(g.bx, g.by);
@@ -3585,7 +3512,6 @@ export class WorldRenderer {
       ctx.stroke();
       ctx.strokeStyle = pal.gold;
       ctx.lineWidth = 2;
-      ctx.setLineDash([2, 7]);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
