@@ -1549,6 +1549,8 @@ export class PipeMouth extends Entity {
 
 /** Abscisse d'une bouche de tuyau mural (côté gauche ; à droite : 400 - x). */
 export const WALL_PIPE_X = 27;
+/** Rayon de capture d'une bouche murale. */
+export const WALL_PIPE_SENSOR = 18;
 /** Demi-hauteur du jet d'un tuyau mural cracheur. */
 export const WALL_STEAM_HALF = 30;
 
@@ -1579,6 +1581,8 @@ export class WallPipe extends PipeMouth {
   ) {
     super(room, side === 'left' ? WALL_PIPE_X : 400 - WALL_PIPE_X, y, id, side === 'left' ? -14 : 194, power, to);
     this.dirX = side === 'left' ? 1 : -1;
+    // Une bouche murale avale tout ce qui longe ou frappe le mur à sa hauteur.
+    this.sensor.r = WALL_PIPE_SENSOR;
     if (mode !== 'open') this.sensor.active = false;
   }
   override update(dt: number, h: Hooks): void {

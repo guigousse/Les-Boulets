@@ -51,8 +51,8 @@ export function steam4(): LevelDef {
             exit: { side: 'left' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'wallPipe', id: 'n-in', side: 'left', y: 390, mode: 'open', to: 'n-out' },
-              { type: 'wallPipe', id: 'n-out', side: 'right', y: 170, mode: 'open' },
+              { type: 'wallPipe', id: 'n-in', side: 'right', y: 290, mode: 'open', to: 'n-out' },
+              { type: 'wallPipe', id: 'n-out', side: 'left', y: 210, mode: 'open' },
               { type: 'mirror', id: 'm-bas', x: 290, y: 330, to: 'm-haut' },
               { type: 'cage', bouletId: 'b2', x: 190, y: 160, hp: 2 },
               { type: 'coins', path: [180, 420, 180, 260], n: 4 },

@@ -3,7 +3,7 @@ import type { LevelDef } from '../types';
 /**
  * Ère 4 — Niveau 1 : « La Gare Fumante ». Nouveauté : les tuyaux muraux. Le
  * boulet entre d'un côté et ressort de l'autre ; certains crachent de la vapeur.
- *   1  Le Quai          un tuyau traverse la salle jusqu'à la cage
+ *   1  Le Quai          un tuyau mène dans la niche de la cage
  *   2  La Salle des Pas Perdus   le train fait l'aller en haut, le retour en bas :
  *                                casser le wagon du boulet (10 coups)
  *   3  La Locomotive    3 jauges en 15 s, un tuyau cracheur
@@ -26,14 +26,16 @@ export function steam1(): LevelDef {
             exit: { side: 'right' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'wallPipe', id: 'q-in', side: 'left', y: 400, mode: 'open', to: 'q-out' },
-              { type: 'wallPipe', id: 'q-out', side: 'right', y: 190, mode: 'open' },
-              { type: 'cage', bouletId: 'b1', x: 210, y: 170, hp: 2 },
-              { type: 'bumper', x: 120, y: 290, r: 18 },
-              { type: 'bumper', x: 290, y: 330, r: 18 },
-              { type: 'coins', path: [70, 380, 70, 250], n: 3 },
-              { type: 'coins', path: [330, 420, 330, 260], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: 'Entre dans le tuyau', icon: 'steam' },
+              { type: 'wallPipe', id: 'q-in', side: 'right', y: 300, mode: 'open', to: 'q-out' },
+              { type: 'wallPipe', id: 'q-out', side: 'left', y: 120, mode: 'open' },
+              // La niche de la cage : on n'y entre que par le tuyau.
+              { type: 'wall', points: [130, 60, 130, 200] },
+              { type: 'cage', bouletId: 'b1', x: 85, y: 125, hp: 2 },
+              { type: 'bumper', x: 140, y: 330, r: 18 },
+              { type: 'bumper', x: 250, y: 220, r: 18 },
+              { type: 'coins', path: [200, 160, 300, 160], n: 3 },
+              { type: 'coins', path: [330, 420, 330, 340], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: 'Tire dans le tuyau', icon: 'steam' },
             ],
           },
         ],

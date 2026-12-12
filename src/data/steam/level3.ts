@@ -3,10 +3,10 @@ import type { LevelDef } from '../types';
 /**
  * Ère 4 — Niveau 3 : « L'Usine à Ressorts ». Nouveauté : les automates
  * souffleurs, qui gonflent leur soufflet puis soufflent le boulet vers le trou.
- *   1A–1B  Les Ateliers    un automate, puis un tuyau pour monter
+ *   1A–1B  Les Ateliers    un automate, puis un tuyau raccourci vers la sortie
  *   2      La Chaîne       2 jauges en 15 s malgré l'automate
- *   3A–3B  Le Beffroi      trois engrenages à cheval sur les bords, puis
- *                         l'automate et la jauge
+ *   3A–3B  Le Beffroi      une échelle de trois engrenages, puis l'automate
+ *                         et la jauge cachée
  */
 export function steam3(): LevelDef {
   return {
@@ -38,8 +38,8 @@ export function steam3(): LevelDef {
             label: '1B',
             exit: { side: 'left' },
             elements: [
-              { type: 'wallPipe', id: 't-in', side: 'right', y: 390, mode: 'open', to: 't-out' },
-              { type: 'wallPipe', id: 't-out', side: 'left', y: 170, mode: 'open' },
+              { type: 'wallPipe', id: 't-in', side: 'right', y: 300, mode: 'open', to: 't-out' },
+              { type: 'wallPipe', id: 't-out', side: 'left', y: 210, mode: 'open' },
               { type: 'cage', bouletId: 'b2', x: 200, y: 160, hp: 2 },
               { type: 'bumper', x: 130, y: 330, r: 20 },
               { type: 'coins', path: [270, 330, 270, 230], n: 4 },
@@ -86,14 +86,13 @@ export function steam3(): LevelDef {
             exit: { side: 'left' },
             spawn: { x: 200, y: 340 },
             elements: [
-              // Trois engrenages en quinconce, à cheval sur les bords : leur face
-              // intérieure monte. Coincé hors du terrain, on attend qu'il revienne.
-              { type: 'gear', x: 380, y: 160, r: 70, speed: 0.16, coins: 2 },
-              { type: 'gear', x: 20, y: 300, r: 70, speed: -0.16, coins: 2 },
-              { type: 'gear', x: 380, y: 430, r: 70, speed: 0.16, coins: 2 },
-              { type: 'bumper', x: 200, y: 360, r: 20 },
-              { type: 'coins', path: [200, 260, 200, 180], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: 'Les engrenages montent', icon: 'climb' },
+              // Trois engrenages en quinconce, en escalier : chacun relance vers le
+              // suivant (la flèche montre où l'on part), jusqu'à la sortie à gauche.
+              { type: 'gear', x: 115, y: 340, r: 60, teeth: 6, speed: 0.16, coins: 2 },
+              { type: 'gear', x: 285, y: 230, r: 60, teeth: 6, speed: -0.16, coins: 2 },
+              { type: 'gear', x: 115, y: 120, r: 60, teeth: 6, speed: 0.16, coins: 2 },
+              { type: 'coins', path: [220, 450, 220, 370], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'D’engrenage en engrenage', icon: 'climb' },
             ],
           },
           {
@@ -102,9 +101,10 @@ export function steam3(): LevelDef {
             elements: [
               { type: 'portal', x: 200, y: 140, requires: 'p-beffroi' },
               { type: 'automaton', id: 'a-3', x: 200, y: 270, dx: 60, period: 3.5, hp: 5, respawn: 10 },
-              { type: 'target', id: 'g-1', x: 70, y: 160, variant: 'gauge' },
-              { type: 'wallPipe', id: 'f-in', side: 'left', y: 400, mode: 'open', to: 'f-out' },
-              { type: 'wallPipe', id: 'f-out', side: 'right', y: 150, mode: 'open' },
+              { type: 'target', id: 'g-1', x: 85, y: 125, variant: 'gauge' },
+              { type: 'wall', points: [130, 60, 130, 200] },
+              { type: 'wallPipe', id: 'f-in', side: 'right', y: 330, mode: 'open', to: 'f-out' },
+              { type: 'wallPipe', id: 'f-out', side: 'left', y: 120, mode: 'open' },
               { type: 'cage', bouletId: 'b4', x: 310, y: 250, hp: 3 },
               { type: 'jar', x: 280, y: 360, coins: 8 },
               { type: 'coins', path: [120, 390, 120, 330], n: 3 },

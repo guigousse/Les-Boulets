@@ -736,7 +736,11 @@ export class WorldRenderer {
     if (e instanceof Target && e.variant === 'secret') return drawSecret(ctx, e, pal, t);
     if (e instanceof SteamVent) return M.drawSteamVent(ctx, e, t);
     if (e instanceof WallPipe) return M.drawWallPipe(ctx, e, t);
-    if (e instanceof Gear) return M.drawGear(ctx, e, t, s.geared?.g === e);
+    if (e instanceof Gear) {
+      M.drawGear(ctx, e, t, s.geared?.g === e);
+      if (s.geared?.g === e) this.drawGearAim(ctx, s);
+      return;
+    }
     if (e instanceof Train) return this.drawTrain(ctx, e, s);
     if (e instanceof Automaton) return e.alive ? this.drawEnemy(ctx, e, () => M.drawBlower(ctx, e, t)) : undefined;
     if (e instanceof PipeMouth) return M.drawPipeMouth(ctx, e, t, this.era ?? 'steam');
@@ -3055,6 +3059,38 @@ export class WorldRenderer {
     ctx.beginPath();
     ctx.arc(v.x, v.y, v.r + 4, 0, TAU);
     ctx.stroke();
+  }
+
+  /** Boulet coincé dans un engrenage : la trajectoire qu'il prendrait si l'on éjectait maintenant. */
+  private drawGearAim(ctx: CanvasRenderingContext2D, s: GameSession): void {
+    const v = s.gearEjectVelocity();
+    const gd = s.geared;
+    if (!v || !gd) return;
+    const ok = s.canEjectGear();
+    const g = gd.g;
+    const a = g.slotAngle(gd.slot);
+    let x = g.x + Math.cos(a) * (g.r + s.ball.r + 2);
+    let y = g.y + Math.sin(a) * (g.r + s.ball.r + 2);
+    let vx = v.x;
+    let vy = v.y;
+    ctx.save();
+    ctx.fillStyle = ok ? 'rgba(255,246,200,0.9)' : 'rgba(160,150,130,0.45)';
+    // Parabole sous la gravité, en pointillés qui s'estompent.
+    const dt = 1 / 30;
+    for (let i = 0; i < 14; i++) {
+      x += vx * dt;
+      y += vy * dt;
+      vy += 1250 * dt;
+      if (x < WALL_L || x > WALL_R) break;
+      ctx.globalAlpha = (1 - i / 16) * (ok ? 1 : 0.5);
+      ctx.beginPath();
+      ctx.arc(x, y, i === 0 ? 5.5 : 4.5, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(40,20,4,0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** Flèche de visée qui tourne autour du tourbillon, et pointillés de la trajectoire. */

@@ -934,24 +934,37 @@ export class GameSession {
     return inside(b.x) && inside(ox);
   }
 
+  /**
+   * Vitesse de sortie si l'on éjecte maintenant : vers l'extérieur, plus l'élan
+   * de la rotation ; jamais droit vers le trou (la flèche de visée la montre).
+   */
+  gearEjectVelocity(): { x: number; y: number } | null {
+    const s = this.geared;
+    if (!s) return null;
+    const g = s.g;
+    const a = g.slotAngle(s.slot);
+    const out = g.r + this.ball.r + 2;
+    const vx = Math.cos(a) * GEAR_EJECT - Math.sin(a) * g.omega * out;
+    let vy = Math.sin(a) * GEAR_EJECT + Math.cos(a) * g.omega * out;
+    if (vy > 0) vy = -Math.abs(vy) * 0.6 - 300;
+    return { x: vx, y: vy };
+  }
+
   /** ÉJECTER : le boulet jaillit de son creux, vers l'extérieur de l'engrenage. */
   ejectGear(): boolean {
     const s = this.geared;
     if (!s || !this.canEjectGear()) return false;
     const g = s.g;
     const b = this.ball;
+    const v = this.gearEjectVelocity()!;
     this.geared = null;
     const a = g.slotAngle(s.slot);
     const out = g.r + b.r + 2;
     b.frozen = false;
     b.x = g.x + Math.cos(a) * out;
     b.y = g.y + Math.sin(a) * out;
-    // Vers l'extérieur, plus l'élan de la rotation ; jamais droit vers le trou.
-    const vx = Math.cos(a) * GEAR_EJECT - Math.sin(a) * g.omega * out;
-    let vy = Math.sin(a) * GEAR_EJECT + Math.cos(a) * g.omega * out;
-    if (vy > 0) vy = -Math.abs(vy) * 0.6 - 300;
-    b.vx = vx;
-    b.vy = vy;
+    b.vx = v.x;
+    b.vy = v.y;
     g.rest = 0.8;
     g.flash = 0.3;
     this.stuckTimer = 0;
