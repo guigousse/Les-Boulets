@@ -99,7 +99,7 @@ import { drawStar, Particles } from './particles';
 import * as M from './modern';
 import { drawBlock } from './blocks';
 import { drawCursedFlipper, drawMage, drawMageBolt } from './mages';
-import { drawSprite, hasArt, medievalFrame, sprite } from './sprites';
+import { artFrame, drawSprite, hasArt, preloadArt, sprite } from './sprites';
 import type { ArtFrame } from './sprites';
 import type { ModernEra } from './modern';
 
@@ -758,21 +758,37 @@ export class WorldRenderer {
     if (e instanceof SpilledCoin) {
       if (!e.alive) return;
       if (e.life < 1 && Math.floor(this.time * 12) % 2 === 0) return;
-      const sp = this.castle ? sprite('medieval', 'coin') : null;
+      const sp = sprite(this.artEra, 'coin');
       if (sp) return drawSprite(ctx, sp, e.x, e.y + Math.sin(this.time * 3 + e.x) * 1.5);
       return this.drawCoin(ctx, e);
     }
-    if (this.castle && hasArt('medieval')) {
-      const f = medievalFrame(e, t);
-      const sp = f && sprite('medieval', f.id);
+    const era = this.artEra;
+    if (hasArt(era)) {
+      if (!this.preloaded.has(era)) {
+        this.preloaded.add(era);
+        preloadArt(era);
+      }
+      const f = artFrame(era, e, t);
+      const sp = f && sprite(era, f.id);
       if (f && sp) {
         if (!e.alive) return;
-        // Ce qui accompagne le corps : mire et carreaux, zone et alerte du coup d'épée.
-        if (e instanceof Crossbowman) this.drawCrossbowShots(ctx, e, pal);
+        if (e instanceof Cage) return this.drawCageArt(ctx, e, s, f);
+        // Ce qui accompagne le corps : mire et tirs, zone et alerte du coup d'épée,
+        // cône de souffle, lueur du miroir.
+        if (e instanceof Crossbowman) {
+          if (era === 'future') M.drawTurretShots(ctx, e);
+          else this.drawCrossbowShots(ctx, e, pal);
+        }
         if (e instanceof Swordsman) this.drawSwordZone(ctx, e);
+        if (e instanceof Automaton) M.drawBlowerCone(ctx, e, t);
+        if (e instanceof Mirror) {
+          const k = e.flash > 0 ? e.flash / 0.4 : 0;
+          this.glow(ctx, e.x, e.y, 50 + k * 30, `rgba(170,120,255,${(0.35 + k * 0.4) * (s.mirrorBlur > 0 ? 0.4 : 1)})`);
+        }
         if (e instanceof Enemy) this.drawEnemy(ctx, e, () => this.drawArt(ctx, f));
         else this.drawArt(ctx, f);
         if (e instanceof Swordsman) this.drawSwordAlert(ctx, e);
+        if (e instanceof Target && e.variant === 'gauge') M.drawGaugeNeedle(ctx, e, t);
         if (e instanceof Mage) drawMageBolt(ctx, e, 200, s.runtime.rooms[e.room]!.originY + FLIPPER_Y, t);
         return;
       }
@@ -1955,6 +1971,68 @@ export class WorldRenderer {
         ctx.fill();
         if (lit) this.glow(ctx, lx, ly, 16, 'rgba(255,80,60,0.5)');
       }
+    }
+  }
+
+  /** Ères dont les images sont déjà demandées. */
+  private readonly preloaded = new Set<string>();
+
+  /** Ère des images (src/assets/art/<ère>). */
+  private get artEra(): string {
+    return this.era ?? (this.castle ? 'medieval' : this.egypt ? 'egypt' : 'aztec');
+  }
+
+  /**
+   * Cage en image : le captif (ou le cœur d'une vie bonus) derrière les
+   * barreaux, une jauge de solidité qui se vide au fil des coups, et le « ! ».
+   */
+  private drawCageArt(ctx: CanvasRenderingContext2D, c: Cage, s: GameSession, f: ArtFrame): void {
+    const b = s.ball;
+    const dx = b.x - c.x;
+    const dy = b.y - c.y;
+    const shake = c.flash > 0 ? (Math.random() - 0.5) * 4 : 0;
+    this.glow(ctx, c.x, c.y, 46, 'rgba(255,210,120,0.22)');
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(c.x + 3, c.y + 24, 22, 6, 0, 0, TAU);
+    ctx.fill();
+    // La cage, le captif devant son fond, puis les barreaux en transparence par-dessus.
+    this.drawArt(ctx, { ...f, x: f.x + shake });
+    if (c.life) drawHeart(ctx, c.x + shake + 2, c.y + 4 + Math.sin(this.time * 3 + c.x) * 1.5, 11, true);
+    else
+      drawBoulet(ctx, c.x + shake, c.y + 4, 12, {
+        mood: Math.hypot(dx, dy) < 120 ? 'happy' : 'captive',
+        lookX: dx,
+        lookY: dy,
+        t: this.time + c.x,
+        character: characterFor(s.def.id, c.bouletId).look,
+      });
+    const sp = sprite(this.artEra, f.id);
+    if (sp) drawSprite(ctx, sp, f.x + shake, f.y, { alpha: 0.45 });
+    // Solidité : des crans dorés sous la cage, qui s'éteignent un à un.
+    const n = Math.min(8, c.maxHp);
+    const on = Math.ceil((c.hp / c.maxHp) * n);
+    for (let i = 0; i < n; i++) {
+      const x = c.x + (i - (n - 1) / 2) * 7;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.beginPath();
+      ctx.arc(x, c.y + 34, 3.4, 0, TAU);
+      ctx.fill();
+      if (i < on) {
+        ctx.fillStyle = '#ffd45c';
+        ctx.beginPath();
+        ctx.arc(x, c.y + 34, 2.3, 0, TAU);
+        ctx.fill();
+      }
+    }
+    if (Math.sin(this.time * 4 + c.x) > 0.5) {
+      ctx.font = `18px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#1a1209';
+      ctx.strokeText('!', c.x, c.y - 36);
+      ctx.fillStyle = '#ffd45c';
+      ctx.fillText('!', c.x, c.y - 36);
     }
   }
 
@@ -3722,7 +3800,7 @@ export class WorldRenderer {
   /** Flipper en jade cerclé d'or. */
   /** Image d'une entité, avec l'éclair blanc d'un coup reçu. */
   private drawArt(ctx: CanvasRenderingContext2D, f: ArtFrame): void {
-    const sp = sprite('medieval', f.id);
+    const sp = sprite(this.artEra, f.id);
     if (!sp) return;
     const o = { flip: f.flip, scale: f.scale };
     drawSprite(ctx, sp, f.x, f.y, o);

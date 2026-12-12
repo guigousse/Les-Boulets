@@ -1,0 +1,96 @@
+{
+ "era": "aztec",
+ "theme": "ancient Aztec jungle ruins: carved grey-green stone, jade, gold, turquoise, red and teal feathers, lush green vines",
+ "sheets": [
+  {
+   "id": "props",
+   "cols": 4,
+   "rows": 4,
+   "refs": [
+    {
+     "style": "medieval-props"
+    }
+   ],
+   "cells": [
+    {
+     "id": "bumper",
+     "size": 50,
+     "anchor": "center",
+     "desc": "round pinball bumper seen from above, a carved Aztec sun stone disc with a gold rim and turquoise inlays"
+    },
+    {
+     "id": "bumper.lit",
+     "size": 50,
+     "anchor": "center",
+     "desc": "the same round bumper, lit up: brighter colors and a glowing center"
+    },
+    {
+     "id": "jar",
+     "size": 38,
+     "anchor": "center",
+     "desc": "small round clay Aztec pot with geometric patterns, a gold coin peeking out"
+    },
+    {
+     "id": "cage",
+     "size": 58,
+     "anchor": "center",
+     "desc": "round cage of bamboo and carved stone bars seen from above, empty inside, vines around it"
+    },
+    {
+     "id": "portal",
+     "size": 84,
+     "anchor": "center",
+     "desc": "round magic portal seen from above, ring of carved Aztec stone blocks with a swirling jade-green and gold vortex inside"
+    },
+    {
+     "id": "portal.off",
+     "size": 84,
+     "anchor": "center",
+     "desc": "the same round portal ring, dormant: dull colors, dark empty center"
+    },
+    {
+     "id": "coin",
+     "size": 22,
+     "anchor": "center",
+     "desc": "shiny gold coin stamped with a little Aztec sun face"
+    },
+    {
+     "id": "crystal",
+     "size": 38,
+     "anchor": "center",
+     "desc": "round target seen from above: a cut turquoise-blue crystal set in a carved stone socket, unlit"
+    },
+    {
+     "id": "crystal.lit",
+     "size": 38,
+     "anchor": "center",
+     "desc": "the same crystal target, lit: the crystal glows bright cyan and white"
+    },
+    {
+     "id": "flame",
+     "size": 40,
+     "anchor": "feet",
+     "desc": "small carved stone brazier bowl with an Aztec face, unlit, filled with dark embers"
+    },
+    {
+     "id": "flame.lit",
+     "size": 40,
+     "anchor": "feet",
+     "desc": "the same carved stone brazier with bright orange and yellow flames"
+    },
+    {
+     "id": "glyph",
+     "size": 38,
+     "anchor": "center",
+     "desc": "round carved stone glyph tablet seen from above showing a stylized sun, dull stone, unlit"
+    },
+    {
+     "id": "glyph.lit",
+     "size": 38,
+     "anchor": "center",
+     "desc": "the same glyph tablet, lit: the carved sun glows golden with rays of light"
+    }
+   ]
+  }
+ ]
+}

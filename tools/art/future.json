@@ -1,0 +1,110 @@
+{
+ "era": "future",
+ "theme": "a clean space station of the far future: white and dark-blue metal panels, glowing cyan and mint neon lights (never pink or magenta)",
+ "sheets": [
+  {
+   "id": "props",
+   "cols": 4,
+   "rows": 4,
+   "refs": [
+    {
+     "style": "medieval-props"
+    }
+   ],
+   "cells": [
+    {
+     "id": "bumper",
+     "size": 50,
+     "anchor": "center",
+     "desc": "round pinball bumper seen from above, a white and dark-blue metal disc with a glowing cyan neon ring"
+    },
+    {
+     "id": "bumper.lit",
+     "size": 50,
+     "anchor": "center",
+     "desc": "the same round bumper, lit up: brighter colors and a glowing center"
+    },
+    {
+     "id": "jar",
+     "size": 38,
+     "anchor": "center",
+     "desc": "small round white metal capsule with a cyan light, a gold coin peeking out"
+    },
+    {
+     "id": "cage",
+     "size": 58,
+     "anchor": "center",
+     "desc": "round cage of glowing cyan energy bars on a dark metal base seen from above, empty inside"
+    },
+    {
+     "id": "portal",
+     "size": 84,
+     "anchor": "center",
+     "desc": "round teleporter portal seen from above, ring of white and dark-blue metal segments with a swirling cyan and mint energy vortex inside"
+    },
+    {
+     "id": "portal.off",
+     "size": 84,
+     "anchor": "center",
+     "desc": "the same round portal ring, dormant: dull colors, dark empty center"
+    },
+    {
+     "id": "coin",
+     "size": 22,
+     "anchor": "center",
+     "desc": "shiny gold coin stamped with a little star"
+    },
+    {
+     "id": "mirror",
+     "size": 44,
+     "anchor": "center",
+     "desc": "round dark glass hologram mirror seen from above in a white metal frame with small cyan lights, a faint violet sheen"
+    },
+    {
+     "id": "drone.fly.0",
+     "size": 54,
+     "anchor": "center",
+     "desc": "small round flying security drone: white and dark-blue body, one big glowing cyan eye, two little rotors on arms, facing right, hover frame 1 of 2"
+    },
+    {
+     "id": "drone.fly.1",
+     "size": 54,
+     "anchor": "center",
+     "desc": "the exact same drone, hover frame 2 of 2: rotors in a different position, slightly higher"
+    },
+    {
+     "id": "drone.hurt",
+     "size": 54,
+     "anchor": "center",
+     "desc": "the exact same drone, hit: tilted, sparks flying, eye flickering"
+    },
+    {
+     "id": "turret.idle",
+     "size": 54,
+     "anchor": "feet",
+     "desc": "small round security turret on a short metal base, white and dark-blue dome with a short laser barrel pointing down toward the viewer, cyan light"
+    },
+    {
+     "id": "extra.0",
+     "skip": true
+    },
+    {
+     "id": "extra.1",
+     "skip": true
+    },
+    {
+     "id": "turret.aim",
+     "size": 54,
+     "anchor": "feet",
+     "desc": "the exact same turret aiming down toward the viewer, its light turned red, barrel charging with a red glow"
+    },
+    {
+     "id": "turret.shoot",
+     "size": 54,
+     "anchor": "feet",
+     "desc": "the exact same turret just after firing, barrel recoiling, small flash"
+    }
+   ]
+  }
+ ]
+}

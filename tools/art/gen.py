@@ -60,6 +60,9 @@ def prompt(spec: dict, sheet: dict, refs: list[tuple[str, Path]]) -> str:
     cols, rows = sheet["cols"], sheet["rows"]
     lines = []
     for i, c in enumerate(sheet["cells"]):
+        if c.get("skip"):
+            lines.append(f"{i + 1}. nothing: plain magenta")
+            continue
         kind = (
             "background decoration: thin outline or none, softer colors"
             if c.get("decor")
@@ -80,7 +83,7 @@ def prompt(spec: dict, sheet: dict, refs: list[tuple[str, Path]]) -> str:
     return "\n".join(
         [
             f"{style}Game art for a colorful cartoon pinball game set in {spec['theme']}.",
-            *([f"The character: {spec['character']}"] if spec.get("character") else []),
+            *([f"The character: {sheet.get('character') or spec['character']}"] if sheet.get("character") or spec.get("character") else []),
             "Style: bright, colorful cartoon. Playable objects (everything the ball can hit) have a thick, even, rounded very dark brown outline (#2A1B14), "
             "vivid flat colors, one darker shade and one soft highlight per main shape, light coming from the top left, chunky simple shapes "
             "that stay readable when small on a phone. Background decorations have a thin outline or none and softer colors.",
@@ -199,6 +202,8 @@ def cut(spec: dict, sheet: dict, img: Image.Image, manifest: dict) -> None:
     alpha = np.asarray(clean)[..., 3]
     crops: dict[str, tuple[Image.Image, dict]] = {}
     for i, c in enumerate(sheet["cells"]):
+        if c.get("skip"):  # case à ignorer (dessin en trop du modèle)
+            continue
         x0, x1 = i % cols * W // cols, (i % cols + 1) * W // cols
         y0, y1 = i // cols * H // rows, (i // cols + 1) * H // rows
         box = cell_box(alpha[y0:y1, x0:x1])
@@ -263,6 +268,10 @@ def main() -> None:
     ap.add_argument("--cut-only", action="store_true", help="re-découpe les planches déjà générées")
     args = ap.parse_args()
     spec = json.loads((ART / f"{args.era}.json").read_text())
+    # Planche d'un personnage sur modèle : `group` + les `frames` communes de l'ère.
+    for sheet in spec["sheets"]:
+        if "group" in sheet and "cells" not in sheet:
+            sheet["cells"] = [{**f, "id": f"{sheet['group']}.{f['id']}"} for f in spec["frames"]]
     RAW.mkdir(parents=True, exist_ok=True)
     mpath = OUT / args.era / "manifest.json"
     manifest = json.loads(mpath.read_text()) if mpath.exists() else {}

@@ -379,10 +379,10 @@ export function drawGear(g: G, e: Gear, t: number, caught: boolean): void {
 }
 
 /** Automate souffleur : chaudière sur roue, soufflet dans le dos, pavillon vers le trou. */
-export function drawBlower(g: G, a: Automaton, t: number): void {
+/** Cône de souffle de l'automate (sous le corps), avec ou sans image. */
+export function drawBlowerCone(g: G, a: Automaton, t: number): void {
   const charge = a.state === 'charge' ? a.stateT / BLOW_CHARGE : 0;
   const blow = a.state === 'blow' ? a.stateT / BLOW_TIME : 0;
-  // Cône de souffle (sous le corps).
   if (a.state !== 'walk') {
     g.save();
     g.translate(a.x, a.y);
@@ -414,6 +414,12 @@ export function drawBlower(g: G, a: Automaton, t: number): void {
     }
     g.restore();
   }
+}
+
+export function drawBlower(g: G, a: Automaton, t: number): void {
+  const charge = a.state === 'charge' ? a.stateT / BLOW_CHARGE : 0;
+  const blow = a.state === 'blow' ? a.stateT / BLOW_TIME : 0;
+  drawBlowerCone(g, a, t);
   // Soufflet dans le dos : il gonfle, puis se vide.
   const inflate = a.state === 'charge' ? charge : a.state === 'blow' ? 1 - blow : 0.15 + Math.sin(t * 2) * 0.05;
   g.save();
@@ -677,6 +683,26 @@ export function drawFan(g: G, f: Fan, t: number): void {
 }
 
 /** Cible de l'ère vapeur : manomètre dont l'aiguille monte en zone rouge. */
+/** Aiguille de la jauge, posée sur son image (qui n'en a pas). */
+export function drawGaugeNeedle(g: G, tg: Target, t: number): void {
+  const r = tg.r + 2;
+  const a = tg.lit ? 0.35 + Math.sin(t * 20) * 0.08 : Math.PI * 0.8 + Math.sin(t * 2 + tg.x) * 0.15;
+  g.save();
+  g.translate(tg.x, tg.y);
+  g.lineCap = 'round';
+  g.strokeStyle = '#2a1b14';
+  g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(Math.cos(a) * (r - 4), Math.sin(a) * (r - 4));
+  g.stroke();
+  g.strokeStyle = '#c0392b';
+  g.lineWidth = 2.5;
+  g.stroke();
+  rivet(g, 0, 0, 3);
+  g.restore();
+}
+
 export function drawGauge(g: G, tg: Target, t: number): void {
   const r = tg.r + 2;
   if (tg.lit) glow(g, tg.x, tg.y, r * 2.4, 'rgba(255,150,60,0.5)');
@@ -1069,7 +1095,8 @@ export function drawDrone(g: G, d: Guard, t: number): void {
 }
 
 /** Arbalétrier de l'ère du futur : tourelle à plasma. */
-export function drawTurret(g: G, c: Crossbowman, t: number): void {
+/** Mire et tirs de la tourelle, avec ou sans image. */
+export function drawTurretShots(g: G, c: Crossbowman): void {
   if (c.aim > 0) {
     neonLine(g, [c.x, c.y, c.aimX, c.aimY], '#ff3a5a', 1, 0.2 + c.aim * 0.5);
     g.strokeStyle = `rgba(255,58,90,${0.5 + c.aim * 0.5})`;
@@ -1085,6 +1112,10 @@ export function drawTurret(g: G, c: Crossbowman, t: number): void {
     g.arc(q.x, q.y, 4, 0, TAU);
     g.fill();
   }
+}
+
+export function drawTurret(g: G, c: Crossbowman, t: number): void {
+  drawTurretShots(g, c);
   const aim = c.aim > 0 ? Math.atan2(c.aimY - c.y || 1, c.aimX - c.x) : Math.PI / 2 + Math.sin(t * 1.5 + c.x) * 0.6;
   g.save();
   g.translate(c.x, c.y);

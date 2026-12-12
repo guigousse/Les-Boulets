@@ -2,7 +2,9 @@
  * Le boulet : petite boule de poils brune, ronde et expressive.
  * Contour clair + halo chaud pour se détacher nettement du décor de pierre.
  */
-import type { CharacterLook, Finish } from '../data/boulets';
+import { characterFor, genericCharacter, OUTFITS } from '../data/boulets';
+import type { CharacterLook, Finish, WorldTheme } from '../data/boulets';
+import { SKINS } from '../data/rewards';
 import { drawSprite, preloadArt, sprite } from './sprites';
 
 preloadArt('boulets');
@@ -32,21 +34,53 @@ const FUR_BASE = '#6e3f1f';
 const FUR_LIGHT_BASE = '#9a6136';
 const FUR_DARK_BASE = '#3d2210';
 
+/** Chevaliers captifs : niveau du boss et identifiant du boulet (kb1…kb5). */
+const KNIGHT_BOULETS: [string, string][] = [
+  ['aztec-5', 'kb1'],
+  ['egypt-5', 'kb2'],
+  ['medieval-5', 'kb3'],
+  ['steam-5', 'kb4'],
+  ['future-5', 'kb5'],
+];
+
+/** Personnage → jeu d'images (captifs d'ère, chevaliers, apparences exclusives). */
+let groups: { byLook: Map<string, string>; byKnightColor: Map<string, string> } | null = null;
+function artGroups(): NonNullable<typeof groups> {
+  if (groups) return groups;
+  const byLook = new Map<string, string>();
+  const byKnightColor = new Map<string, string>();
+  for (const th of Object.keys(OUTFITS) as WorldTheme[]) byLook.set(JSON.stringify(genericCharacter(th).look), `captive-${th}`);
+  for (const [lv, id] of KNIGHT_BOULETS) {
+    const look = characterFor(lv, id).look;
+    byLook.set(JSON.stringify(look), id);
+    // Chevalier équipé : le boulet du joueur prend son allure.
+    byKnightColor.set(look.accent, id);
+  }
+  for (const sk of SKINS) byLook.set(JSON.stringify(sk.look), `skin-${sk.id}`);
+  return (groups = { byLook, byKnightColor });
+}
+
 /**
- * Image du boulet (générée, src/assets/art/boulets) pour cette humeur, s'il en a :
- * seul le boulet du joueur sans casque ni apparence en a pour l'instant.
+ * Image du boulet (générée, src/assets/art/boulets) pour cette humeur, s'il en a ;
+ * sinon `null` : le dessin en code prend le relais.
  */
 function bouletArt(look: BouletLook): ReturnType<typeof sprite> {
-  if (look.character || look.knightColor) return null;
+  const g = artGroups();
+  const group = look.character
+    ? g.byLook.get(JSON.stringify(look.character))
+    : look.knightColor
+      ? g.byKnightColor.get(look.knightColor)
+      : 'player';
+  if (!group) return null;
   const t = look.t ?? 0;
   const mood = look.mood ?? 'idle';
   const id =
     mood === 'idle'
-      ? `player.idle.${t % 3.2 < 0.14 ? 1 : 0}`
+      ? `${group}.idle.${t % 3.2 < 0.14 ? 1 : 0}`
       : mood === 'angry' || mood === 'furious'
-        ? `player.${mood}.${Math.floor(t * 9) % 2}`
-        : `player.${mood}`;
-  return sprite('boulets', id) ?? sprite('boulets', 'player.idle.0');
+        ? `${group}.${mood}.${Math.floor(t * 9) % 2}`
+        : `${group}.${mood}`;
+  return sprite('boulets', id) ?? sprite('boulets', `${group}.idle.0`);
 }
 
 /** Taille d'origine du boulet dans son image (rayon de jeu 13). */

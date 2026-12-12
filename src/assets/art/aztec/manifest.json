@@ -1,0 +1,67 @@
+{
+ "bumper": {
+  "w": 50.0,
+  "h": 50.0,
+  "anchor": "center"
+ },
+ "bumper.lit": {
+  "w": 50.0,
+  "h": 50.0,
+  "anchor": "center"
+ },
+ "cage": {
+  "w": 58.0,
+  "h": 57.3,
+  "anchor": "center"
+ },
+ "coin": {
+  "w": 20.8,
+  "h": 22.0,
+  "anchor": "center"
+ },
+ "crystal": {
+  "w": 38.0,
+  "h": 37.8,
+  "anchor": "center"
+ },
+ "crystal.lit": {
+  "w": 38.0,
+  "h": 37.8,
+  "anchor": "center"
+ },
+ "flame": {
+  "w": 35.1,
+  "h": 40.0,
+  "anchor": "feet"
+ },
+ "flame.lit": {
+  "w": 35.1,
+  "h": 40.0,
+  "anchor": "feet"
+ },
+ "glyph": {
+  "w": 38.0,
+  "h": 37.7,
+  "anchor": "center"
+ },
+ "glyph.lit": {
+  "w": 38.0,
+  "h": 37.7,
+  "anchor": "center"
+ },
+ "jar": {
+  "w": 34.0,
+  "h": 38.0,
+  "anchor": "center"
+ },
+ "portal": {
+  "w": 84.0,
+  "h": 84.0,
+  "anchor": "center"
+ },
+ "portal.off": {
+  "w": 84.0,
+  "h": 84.0,
+  "anchor": "center"
+ }
+}

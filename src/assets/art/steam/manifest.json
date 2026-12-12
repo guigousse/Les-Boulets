@@ -1,0 +1,97 @@
+{
+ "automaton.hurt": {
+  "w": 53.9,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "automaton.walk.0": {
+  "w": 53.9,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "automaton.walk.1": {
+  "w": 53.9,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "automaton.walk.2": {
+  "w": 53.9,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "automaton.walk.3": {
+  "w": 53.9,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "blower.blow": {
+  "w": 58.0,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "blower.charge": {
+  "w": 58.0,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "blower.walk.0": {
+  "w": 58.0,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "blower.walk.1": {
+  "w": 58.0,
+  "h": 56.0,
+  "anchor": "feet"
+ },
+ "bumper": {
+  "w": 50.0,
+  "h": 50.0,
+  "anchor": "center"
+ },
+ "bumper.lit": {
+  "w": 50.0,
+  "h": 50.0,
+  "anchor": "center"
+ },
+ "cage": {
+  "w": 45.4,
+  "h": 58.0,
+  "anchor": "center"
+ },
+ "coin": {
+  "w": 20.8,
+  "h": 22.0,
+  "anchor": "center"
+ },
+ "gauge": {
+  "w": 39.1,
+  "h": 40.0,
+  "anchor": "center"
+ },
+ "gauge.lit": {
+  "w": 39.1,
+  "h": 40.0,
+  "anchor": "center"
+ },
+ "jar": {
+  "w": 30.3,
+  "h": 38.0,
+  "anchor": "center"
+ },
+ "mirror": {
+  "w": 43.5,
+  "h": 44.0,
+  "anchor": "center"
+ },
+ "portal": {
+  "w": 83.4,
+  "h": 84.0,
+  "anchor": "center"
+ },
+ "portal.off": {
+  "w": 83.4,
+  "h": 84.0,
+  "anchor": "center"
+ }
+}

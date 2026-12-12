@@ -1,0 +1,82 @@
+{
+ "ankh": {
+  "w": 37.6,
+  "h": 38.0,
+  "anchor": "center"
+ },
+ "ankh.lit": {
+  "w": 37.6,
+  "h": 38.0,
+  "anchor": "center"
+ },
+ "bumper": {
+  "w": 49.7,
+  "h": 50.0,
+  "anchor": "center"
+ },
+ "bumper.lit": {
+  "w": 49.7,
+  "h": 50.0,
+  "anchor": "center"
+ },
+ "cage": {
+  "w": 41.9,
+  "h": 58.0,
+  "anchor": "center"
+ },
+ "coin": {
+  "w": 20.8,
+  "h": 22.0,
+  "anchor": "center"
+ },
+ "jar": {
+  "w": 31.7,
+  "h": 38.0,
+  "anchor": "center"
+ },
+ "mirror": {
+  "w": 44.0,
+  "h": 44.0,
+  "anchor": "center"
+ },
+ "mummy.hurt": {
+  "w": 56.0,
+  "h": 54.9,
+  "anchor": "feet"
+ },
+ "mummy.walk.0": {
+  "w": 56.0,
+  "h": 54.9,
+  "anchor": "feet"
+ },
+ "mummy.walk.1": {
+  "w": 56.0,
+  "h": 54.9,
+  "anchor": "feet"
+ },
+ "mummy.walk.2": {
+  "w": 56.0,
+  "h": 54.9,
+  "anchor": "feet"
+ },
+ "mummy.walk.3": {
+  "w": 56.0,
+  "h": 54.9,
+  "anchor": "feet"
+ },
+ "mummy.walk.4": {
+  "w": 56.0,
+  "h": 54.9,
+  "anchor": "feet"
+ },
+ "portal": {
+  "w": 83.6,
+  "h": 84.0,
+  "anchor": "center"
+ },
+ "portal.off": {
+  "w": 83.6,
+  "h": 84.0,
+  "anchor": "center"
+ }
+}

@@ -1,0 +1,140 @@
+{
+ "era": "steam",
+ "theme": "a Victorian steampunk city: polished brass, copper, rivets, dark wood, pipes and little puffs of steam",
+ "sheets": [
+  {
+   "id": "props",
+   "cols": 4,
+   "rows": 4,
+   "refs": [
+    {
+     "style": "medieval-props"
+    }
+   ],
+   "cells": [
+    {
+     "id": "bumper",
+     "size": 50,
+     "anchor": "center",
+     "desc": "round pinball bumper seen from above, a brass cogwheel-rimmed disc with a copper dome and rivets"
+    },
+    {
+     "id": "bumper.lit",
+     "size": 50,
+     "anchor": "center",
+     "desc": "the same round bumper, lit up: brighter colors and a glowing center"
+    },
+    {
+     "id": "jar",
+     "size": 38,
+     "anchor": "center",
+     "desc": "small round copper canister with a brass lid, a gold coin peeking out"
+    },
+    {
+     "id": "cage",
+     "size": 58,
+     "anchor": "center",
+     "desc": "round cage of brass bars with rivets seen from above, empty inside, small pipes on top"
+    },
+    {
+     "id": "portal",
+     "size": 84,
+     "anchor": "center",
+     "desc": "round portal seen from above, ring of riveted brass and copper plates with dials, a swirling steam-blue vortex inside"
+    },
+    {
+     "id": "portal.off",
+     "size": 84,
+     "anchor": "center",
+     "desc": "the same round portal ring, dormant: dull colors, dark empty center"
+    },
+    {
+     "id": "coin",
+     "size": 22,
+     "anchor": "center",
+     "desc": "shiny gold coin stamped with a little cogwheel"
+    },
+    {
+     "id": "gauge",
+     "size": 40,
+     "anchor": "center",
+     "desc": "round brass pressure gauge seen from the front: cream dial face with tick marks and a red zone, WITHOUT any needle, brass rim with rivets, unlit"
+    },
+    {
+     "id": "gauge.lit",
+     "size": 40,
+     "anchor": "center",
+     "desc": "the exact same pressure gauge without needle, lit: glowing warm orange rim, bright dial"
+    },
+    {
+     "id": "mirror",
+     "size": 44,
+     "anchor": "center",
+     "desc": "round polished dark glass mirror seen from above in a brass porthole frame with rivets, a faint violet sheen"
+    },
+    {
+     "id": "blower.walk.0",
+     "size": 58,
+     "anchor": "feet",
+     "desc": "small round brass robot with a big leather bellows on its back and a trumpet-like nozzle in front, on two stubby legs, facing right, walk frame 1 of 2"
+    },
+    {
+     "id": "blower.walk.1",
+     "size": 58,
+     "anchor": "feet",
+     "desc": "the exact same bellows robot, walk frame 2 of 2"
+    },
+    {
+     "id": "blower.charge",
+     "size": 58,
+     "anchor": "feet",
+     "desc": "the exact same bellows robot inflating its bellows, puffing up, steam leaking"
+    },
+    {
+     "id": "blower.blow",
+     "size": 58,
+     "anchor": "feet",
+     "desc": "the exact same bellows robot blowing a strong gust of air from its nozzle, bellows emptied"
+    }
+   ]
+  },
+  {
+   "id": "enemies",
+   "cols": 3,
+   "rows": 2,
+   "ref": "props",
+   "cells": [
+    {
+     "id": "automaton.walk.0",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "chubby brass clockwork guard robot with a round body, a riveted helmet head with glowing eyes, a big wind-up key on its back, walking, facing right, walk frame 1 of 4"
+    },
+    {
+     "id": "automaton.walk.1",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "the exact same character, walk frame 2 of 4"
+    },
+    {
+     "id": "automaton.walk.2",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "the exact same character, walk frame 3 of 4"
+    },
+    {
+     "id": "automaton.walk.3",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "the exact same character, walk frame 4 of 4"
+    },
+    {
+     "id": "automaton.hurt",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "the exact same character, hit: sparks flying, leaning back, key spinning"
+    }
+   ]
+  }
+ ]
+}

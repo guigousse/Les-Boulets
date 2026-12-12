@@ -1,0 +1,72 @@
+{
+ "bumper": {
+  "w": 50.0,
+  "h": 49.8,
+  "anchor": "center"
+ },
+ "bumper.lit": {
+  "w": 50.0,
+  "h": 49.8,
+  "anchor": "center"
+ },
+ "cage": {
+  "w": 48.3,
+  "h": 58.0,
+  "anchor": "center"
+ },
+ "coin": {
+  "w": 20.9,
+  "h": 22.0,
+  "anchor": "center"
+ },
+ "drone.fly.0": {
+  "w": 54.0,
+  "h": 41.2,
+  "anchor": "center"
+ },
+ "drone.fly.1": {
+  "w": 54.0,
+  "h": 41.2,
+  "anchor": "center"
+ },
+ "drone.hurt": {
+  "w": 54.0,
+  "h": 41.2,
+  "anchor": "center"
+ },
+ "jar": {
+  "w": 38.0,
+  "h": 37.3,
+  "anchor": "center"
+ },
+ "mirror": {
+  "w": 44.0,
+  "h": 43.9,
+  "anchor": "center"
+ },
+ "portal": {
+  "w": 84.0,
+  "h": 83.6,
+  "anchor": "center"
+ },
+ "portal.off": {
+  "w": 84.0,
+  "h": 83.6,
+  "anchor": "center"
+ },
+ "turret.aim": {
+  "w": 52.8,
+  "h": 54.0,
+  "anchor": "feet"
+ },
+ "turret.idle": {
+  "w": 52.8,
+  "h": 54.0,
+  "anchor": "feet"
+ },
+ "turret.shoot": {
+  "w": 52.8,
+  "h": 54.0,
+  "anchor": "feet"
+ }
+}

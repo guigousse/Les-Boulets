@@ -5,7 +5,7 @@
  * point d'ancrage). Un élément qui a son image est dessiné avec elle ; sinon
  * le dessin en code prend le relais : on peut ajouter les images une à une.
  */
-import { BonusCoin, Bumper, Cage, Coin, Crossbowman, Guard, Jar, Lever, Mage, Portal, Roamer, Swordsman, Target } from '../game/entities';
+import { Automaton, BonusCoin, Bumper, Cage, Coin, Crossbowman, Guard, Jar, Lever, Mage, Mirror, Portal, Roamer, Swordsman, Target } from '../game/entities';
 import type { Entity } from '../game/entities';
 
 export interface SpriteInfo {
@@ -108,6 +108,45 @@ export function medievalFrame(e: Entity, t: number): ArtFrame | null {
     const base = e.spell === 'frost' ? 'mageFrost' : 'mageConfuse';
     const id = e.bolt >= 0 ? `${base}.cast` : e.charge > 0 ? `${base}.charge` : `${base}.float.${cycle(t, 2.5, 2)}`;
     return { id, x: e.x, y: e.y + 24 + Math.sin(t * 2.2) * 2, flip: e.dir < 0, flash };
+  }
+  return null;
+}
+
+/**
+ * Image d'une entité dans une ère (null : pas d'image prévue, dessin en code).
+ * Toutes les ères partagent les pièces du flipper (bumper, cage, jarre, portail,
+ * pièce, miroir) ; chacune a ses cibles et ses ennemis.
+ */
+export function artFrame(era: string, e: Entity, t: number): ArtFrame | null {
+  if (era === 'medieval') return medievalFrame(e, t);
+  const flash = e.flash > 0 ? Math.min(1, e.flash / 0.2) : 0;
+  if (e instanceof Bumper) return { id: e.flash > 0 ? 'bumper.lit' : 'bumper', x: e.x, y: e.y, scale: e.r / 22 };
+  if (e instanceof Jar) return { id: 'jar', x: e.x, y: e.y, flash };
+  if (e instanceof Cage) return { id: 'cage', x: e.x, y: e.y, flash };
+  if (e instanceof Portal) return { id: e.active ? 'portal' : 'portal.off', x: e.x, y: e.y };
+  if (e instanceof Coin) return e instanceof BonusCoin ? null : { id: 'coin', x: e.x, y: e.y };
+  if (e instanceof Mirror) return { id: 'mirror', x: e.x, y: e.y, flash };
+  if (e instanceof Target) {
+    const v = e.variant;
+    const own = era === 'aztec' ? ['crystal', 'flame', 'glyph'] : era === 'egypt' ? ['ankh'] : era === 'steam' ? ['gauge'] : [];
+    if (!own.includes(v)) return null;
+    return { id: e.lit ? `${v}.lit` : v, x: e.x, y: e.y + (v === 'flame' ? 16 : 0), flash };
+  }
+  if (e instanceof Guard) {
+    if (era === 'egypt') return { id: e.hurt > 0 ? 'mummy.hurt' : `mummy.walk.${cycle(t, 6, 5)}`, x: e.x, y: e.y + 22, flip: e.dir < 0, flash };
+    if (era === 'steam') return { id: e.hurt > 0 ? 'automaton.hurt' : `automaton.walk.${cycle(t, 6, 4)}`, x: e.x, y: e.y + 22, flip: e.dir < 0, flash };
+    if (era === 'future') {
+      const id = e.hurt > 0 ? 'drone.hurt' : `drone.fly.${cycle(t, 8, 2)}`;
+      return { id, x: e.x, y: e.y + Math.sin(t * 4 + e.x) * 3, flip: e.dir < 0, flash };
+    }
+    return null;
+  }
+  if (era === 'steam' && e instanceof Automaton) {
+    const id = e.state === 'walk' ? `blower.walk.${cycle(t, 5, 2)}` : `blower.${e.state}`;
+    return { id, x: e.x, y: e.y + 22, flip: e.dir < 0, flash };
+  }
+  if (era === 'future' && e instanceof Crossbowman) {
+    return { id: e.aim > 0.85 ? 'turret.shoot' : e.aim > 0 ? 'turret.aim' : 'turret.idle', x: e.x, y: e.y + 20, flash };
   }
   return null;
 }

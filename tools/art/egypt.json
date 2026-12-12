@@ -1,0 +1,114 @@
+{
+ "era": "egypt",
+ "theme": "an ancient Egyptian desert temple: warm sandstone, gold, lapis-lazuli blue, turquoise, hieroglyphs, scarabs",
+ "sheets": [
+  {
+   "id": "props",
+   "cols": 4,
+   "rows": 4,
+   "refs": [
+    {
+     "style": "medieval-props"
+    }
+   ],
+   "cells": [
+    {
+     "id": "bumper",
+     "size": 50,
+     "anchor": "center",
+     "desc": "round pinball bumper seen from above, a golden scarab medallion on a lapis-blue disc with a gold rim"
+    },
+    {
+     "id": "bumper.lit",
+     "size": 50,
+     "anchor": "center",
+     "desc": "the same round bumper, lit up: brighter colors and a glowing center"
+    },
+    {
+     "id": "jar",
+     "size": 38,
+     "anchor": "center",
+     "desc": "small round Egyptian clay jar with blue lotus patterns, a gold coin peeking out"
+    },
+    {
+     "id": "cage",
+     "size": 58,
+     "anchor": "center",
+     "desc": "round cage of golden bars on a sandstone base seen from above, empty inside"
+    },
+    {
+     "id": "portal",
+     "size": 84,
+     "anchor": "center",
+     "desc": "round magic portal seen from above, ring of sandstone blocks carved with hieroglyphs and a swirling blue and gold vortex inside"
+    },
+    {
+     "id": "portal.off",
+     "size": 84,
+     "anchor": "center",
+     "desc": "the same round portal ring, dormant: dull colors, dark empty center"
+    },
+    {
+     "id": "coin",
+     "size": 22,
+     "anchor": "center",
+     "desc": "shiny gold coin stamped with an eye of Horus"
+    },
+    {
+     "id": "ankh",
+     "size": 38,
+     "anchor": "center",
+     "desc": "round target seen from above: a golden ankh symbol on a lapis-blue round plaque with a sandstone rim, unlit, dull"
+    },
+    {
+     "id": "ankh.lit",
+     "size": 38,
+     "anchor": "center",
+     "desc": "the same ankh target, lit: the ankh glows bright gold and white"
+    },
+    {
+     "id": "mirror",
+     "size": 44,
+     "anchor": "center",
+     "desc": "round polished obsidian mirror seen from above, set in a golden sun-disc frame with small hieroglyphs, a faint violet sheen"
+    },
+    {
+     "id": "mummy.walk.0",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "chubby comical mummy wrapped in loose cream bandages with glowing yellow eyes, arms stretched forward, shuffling, facing right, walk frame 1 of 5"
+    },
+    {
+     "id": "mummy.walk.1",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "the exact same character, walk frame 2 of 5"
+    },
+    {
+     "id": "mummy.walk.2",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "the exact same character, walk frame 3 of 5"
+    },
+    {
+     "id": "mummy.walk.3",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "the exact same character, walk frame 4 of 5"
+    },
+    {
+     "id": "mummy.walk.4",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "the exact same character, walk frame 5 of 5"
+    },
+    {
+     "id": "mummy.hurt",
+     "size": 56,
+     "anchor": "feet",
+     "desc": "the exact same character, hit: leaning back, bandages flying loose, eyes squeezed shut"
+    }
+   ]
+  }
+ ]
+}
