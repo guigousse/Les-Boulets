@@ -86,6 +86,7 @@ export function steam1(): LevelDef {
               { type: 'coins', path: [70, 150, 330, 150], n: 5 },
               { type: 'wallPipe', id: 'l-jet-1', side: 'right', y: 150, mode: 'suck', period: 3, on: 1.1 },
               { type: 'gear', x: 200, y: 255, r: 60, teeth: 4, speed: 0.7, coins: 4 },
+              { type: 'automaton', id: 'automate-1', x: 200, y: 400, dx: 60, hp: 12 },
             ],
           },
         ],

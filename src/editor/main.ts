@@ -17,6 +17,7 @@ import type { Era, PaletteItem } from './palette';
 import { bodyDistance, dragHandle, handlesFor } from './handles';
 import type { Handle } from './handles';
 import { exportDraft, elementLine, importText } from './export';
+import { MAX_ITEMS, countedItems, roomProblems } from '../data/room-rules';
 import type { Draft } from './export';
 import { DRAFT_KEY, editLevel } from './test-level';
 
@@ -524,7 +525,7 @@ function renderSheet(): void {
   };
   tabBtn('add', 'Ajouter');
   tabBtn('item', 'Élément');
-  tabBtn('list', `Liste (${draft.room.elements.length})`);
+  tabBtn('list', `Liste (${draft.room.elements.length})${roomProblems(draft.room).length ? ' ⚠' : ''}`);
   tabBtn('room', 'Salle');
   sheet.append(tabs);
   const body = el('div', 'body');
@@ -702,11 +703,37 @@ function renderInspector(body: HTMLElement): void {
   );
 }
 
+/** Bilan de la salle : objets, pièces, paniers et règles de placement du jeu. */
+function roomReport(): HTMLElement {
+  const els = draft.room.elements;
+  let coins = 0;
+  let jars = 0;
+  for (const e of els) {
+    if (e.type === 'coins') coins += e.n;
+    else if (e.type === 'gear') coins += e.coins ?? 0;
+    else if (e.type === 'jar') {
+      jars++;
+      coins += e.coins ?? 0;
+    }
+  }
+  const items = countedItems(els).length;
+  const box = el('div', 'ed-report');
+  box.append(el('div', '', `Objets : <b>${items} / ${MAX_ITEMS}</b> · Pièces : <b>${coins}</b> · Paniers : <b>${jars}</b>`));
+  const problems = roomProblems(draft.room).map((p) => p.replace(/^salle [^:]+ : /, ''));
+  if (problems.length) {
+    box.classList.add('warn');
+    for (const p of problems) box.append(el('div', '', `⚠ ${p}`));
+  } else box.append(el('div', 'ok', '✓ Placement conforme aux règles du jeu'));
+  box.append(el('div', 'ed-note', 'Par niveau : exactement 1 panier et 25 à 40 pièces au total (panier et engrenages compris).'));
+  return box;
+}
+
 function renderList(body: HTMLElement): void {
   if (!draft.room.elements.length) {
     body.append(el('p', 'ed-note', 'La salle est vide.'));
     return;
   }
+  body.append(roomReport());
   const n = draft.room.elements.length;
   body.append(btn(`Exporter toute la salle (${n} élément${n > 1 ? 's' : ''})`, 'btn primary ed-export', copyExport));
   const list = el('div', 'ed-list');

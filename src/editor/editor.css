@@ -60,3 +60,7 @@ body.editor textarea { width: 100%; min-height: 90px; font: 12px ui-monospace, M
 .ed-grid { position: absolute; right: 8px; top: 8px; font: 15px var(--display); color: #3a1604; background: var(--gold); border: 2px solid #3a1604; border-radius: 10px; padding: 6px 10px; }
 .ed-grid.off { background: #2a1e14; color: var(--ink); border-color: var(--btn-border); }
 .ed-export { display: block; width: 100%; margin: 2px 0 10px; font-size: 16px; }
+.ed-report { border: 1px solid var(--btn-border); border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; font-size: 13px; display: grid; gap: 3px; }
+.ed-report b { color: var(--gold); }
+.ed-report.warn { border-color: #ff8a6a; background: rgba(194,59,38,.18); }
+.ed-report .ok { color: #8fe08a; }
