@@ -52,6 +52,7 @@ function bot(s: GameSession, seconds: number, rand: () => number): void {
 function touch(s: GameSession, x: number, y: number): void {
   const b = s.ball;
   s.spawnTimer = 0;
+  s.cannon = null;
   b.frozen = false;
   b.x = x;
   b.y = y - 30;
@@ -140,6 +141,7 @@ describe('pièces', () => {
     const before = t.run.coins;
     const b = t.ball;
     t.spawnTimer = 0;
+    t.cannon = null;
     b.frozen = false;
     b.x = jar.x;
     b.y = jar.y - 40;
@@ -193,6 +195,7 @@ describe('boosts en jeu', () => {
   const drop = (s: GameSession) => {
     const oy = s.runtime.rooms[0]!.originY;
     s.spawnTimer = 0;
+    s.cannon = null;
     s.ball.frozen = false;
     s.ball.x = 200;
     s.ball.y = oy + 600;
@@ -274,6 +277,7 @@ describe('boosts en jeu', () => {
     const spent: string[] = [];
     const s = new GameSession(load('aztec-1'), undefined, { boosts: ['magnet'], onBoostSpent: (id) => spent.push(id) });
     expect(spent).toEqual(['magnet']);
+    s.cannon = null;
     for (let i = 0; i < 120 * 90; i++) {
       s.ball.frozen = true;
       s.update(STEP, idle);

@@ -19,6 +19,7 @@ function sectionSession(def: LevelDef, si: number): GameSession {
   (s as unknown as { build(n: number, f: Set<string>): void }).build(si, new Set());
   s.spawnTimer = 0;
   s.cannon = null;
+  s.cannon = null;
   return s;
 }
 

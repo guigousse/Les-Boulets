@@ -9,7 +9,7 @@ import { atLevel, KNIGHT_STATS, knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { Ball, Contact } from '../core/physics';
 import type { FxKind, Hooks, RampRoute, SfxName } from './entities';
-import { BonusCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
+import { BonusCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, WallPipe, Train, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -78,6 +78,8 @@ const LOOP_SAMPLE = 0.25;
 const CURRENT_RELEASE = 30;
 /** Vitesse du boulet dans un tube pneumatique (px/s). */
 export const PIPE_SPEED = 1300;
+/** Dans un tuyau mural, le boulet va moins vite : on suit le gonflement du tube. */
+export const WALL_PIPE_SPEED = 620;
 /** Points d'un passage de rampe (× le nombre de rampes enchaînées). */
 export const RAMP_POINTS = 500;
 /** Délai pour enchaîner deux rampes. */
@@ -309,7 +311,8 @@ export class GameSession {
     this.build(0, new Set());
     this.checkpoint = { section: 0, run: this.run.snapshot() };
     this.banner(def.sections[0]?.name ?? def.name, `Section 1 / ${def.sections.length}`, 'section');
-    this.respawn();
+    // Chaque partie commence par un tir de canon (on vise, puis TIRER).
+    this.loadCannon();
   }
 
   private build(section: number, freed: ReadonlySet<string>): void {
@@ -617,6 +620,7 @@ export class GameSession {
         o instanceof Totem ||
         o instanceof Jar ||
         o instanceof Cage ||
+        o instanceof Train ||
         o instanceof CrackedWall ||
         o instanceof GateButton ||
         o instanceof Enemy;
@@ -1109,7 +1113,7 @@ export class GameSession {
   private updatePipe(dt: number): void {
     const p = this.piping!;
     const b = this.ball;
-    p.d = Math.min(p.len, p.d + PIPE_SPEED * dt);
+    p.d = Math.min(p.len, p.d + (p.from instanceof WallPipe ? WALL_PIPE_SPEED : PIPE_SPEED) * dt);
     let left = p.d;
     for (let k = 2; k < p.pts.length; k += 2) {
       const ax = p.pts[k - 2]!;
@@ -1737,7 +1741,7 @@ export class GameSession {
     this.knightsFreed.length = 0;
     this.status = 'playing';
     this.banner('REPRISE AU CHECKPOINT', free ? 'Reprise gratuite : score intact' : `−15 % de score · combo perdu`, 'warning');
-    this.respawn();
+    this.loadCannon();
   }
 
   // ————————————————————————————————————— Boosts

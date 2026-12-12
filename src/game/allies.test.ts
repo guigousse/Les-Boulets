@@ -14,6 +14,7 @@ function ready(): GameSession {
   const s = new GameSession(level1());
   s.spawnTimer = 0;
   s.cannon = null;
+  s.cannon = null;
   s.ball.frozen = true;
   return s;
 }

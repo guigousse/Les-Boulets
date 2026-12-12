@@ -51,6 +51,12 @@ import { BOSS_PHASES, SLAM_RANGE, SLAM_WINDUP,
   BLAST_WINDUP,
   SteamVent,
   PipeMouth,
+  WallPipe,
+  Automaton,
+  Gear,
+  Train,
+  TRAIN_CAR,
+  TRAIN_HALF,
   Ramp,
   Piston,
   Fan,
@@ -210,7 +216,7 @@ export class WorldRenderer {
     this.drawCheckpoints(ctx, session, visible);
 
     const onScreen = rt.entities.filter((e) => e.y > top - 80 && e.y < bottom + 80);
-    if (this.era) this.drawTubes(ctx, rt, top, bottom);
+    if (this.era) this.drawTubes(ctx, session, top, bottom);
     for (const e of onScreen) this.drawPlinth(ctx, e, session);
     for (const e of onScreen) this.drawEntity(ctx, e, session, this.pal(rt, rt.rooms[e.room]!));
     this.drawPuzzleTimers(ctx, rt);
@@ -695,8 +701,16 @@ export class WorldRenderer {
   }
 
   /** Tubes pneumatiques (sous les éléments), d'une bouche d'entrée à sa jumelle. */
-  private drawTubes(ctx: CanvasRenderingContext2D, rt: LevelRuntime, top: number, bottom: number): void {
+  private drawTubes(ctx: CanvasRenderingContext2D, s: GameSession, top: number, bottom: number): void {
+    const rt = s.runtime;
     for (const e of rt.entities) {
+      if (e instanceof WallPipe) {
+        if (!e.to) continue;
+        const to = rt.entities.find((o): o is WallPipe => o instanceof WallPipe && o.id === e.to && o.room === e.room);
+        if (!to || e.y < top - 60 || e.y > bottom + 60) continue;
+        M.drawWallTube(ctx, e, to, s.piping?.from === e ? { x: s.ball.x, y: s.ball.y } : null);
+        continue;
+      }
       if (!(e instanceof PipeMouth) || !e.to) continue;
       // La bouche jumelle (même identifiant possible d'une section à l'autre : la plus proche).
       let to: PipeMouth | null = null;
@@ -728,6 +742,10 @@ export class WorldRenderer {
     if (e instanceof Ramp) return drawRampMouth(ctx, e, this.kind, t, this.rampLocked(e, s.runtime));
     if (e instanceof Target && e.variant === 'secret') return drawSecret(ctx, e, pal, t);
     if (e instanceof SteamVent) return M.drawSteamVent(ctx, e, t);
+    if (e instanceof WallPipe) return M.drawWallPipe(ctx, e, t);
+    if (e instanceof Gear) return M.drawGear(ctx, e, t);
+    if (e instanceof Train) return this.drawTrain(ctx, e, s);
+    if (e instanceof Automaton) return e.alive ? this.drawEnemy(ctx, e, () => M.drawBlower(ctx, e, t)) : undefined;
     if (e instanceof PipeMouth) return M.drawPipeMouth(ctx, e, t, this.era ?? 'steam');
     if (e instanceof Piston) return M.drawPiston(ctx, e, t);
     if (e instanceof Fan) return M.drawFan(ctx, e, t);
@@ -1773,6 +1791,169 @@ export class WorldRenderer {
     ctx.arc(j.x, j.y, 24, -Math.PI / 2, -Math.PI / 2 + frac * TAU);
     ctx.stroke();
     ctx.globalAlpha = 1;
+  }
+
+  /** Train vu de dessus : voie, convoi, et les deux tunnels par-dessus. */
+  private drawTrain(ctx: CanvasRenderingContext2D, tr: Train, s: GameSession): void {
+    const t = this.time;
+    const x = tr.x;
+    const ya = Math.min(tr.y0, tr.y1);
+    const yb = Math.max(tr.y0, tr.y1);
+    // Voie : traverses et rails.
+    ctx.save();
+    ctx.fillStyle = 'rgba(40,26,14,0.55)';
+    for (let y = ya + 6; y < yb; y += 14) ctx.fillRect(x - 21, y, 42, 6);
+    ctx.strokeStyle = '#8a8a92';
+    ctx.lineWidth = 3;
+    for (const dx of [-12, 12]) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx, ya);
+      ctx.lineTo(x + dx, yb);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Convoi.
+    for (const c of tr.cars) {
+      if (!c.visible) continue;
+      ctx.save();
+      // On ne dessine que la partie sortie des tunnels.
+      ctx.beginPath();
+      ctx.rect(x - 40, ya, 80, yb - ya);
+      ctx.clip();
+      const y0 = c.cy - TRAIN_CAR / 2;
+      const w = TRAIN_HALF * 2;
+      if (!c.alive) {
+        // Wagon détruit : un châssis vide qui suit le convoi.
+        ctx.strokeStyle = '#3a2a1a';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x - TRAIN_HALF + 3, y0 + 4, w - 6, TRAIN_CAR - 8);
+        ctx.restore();
+        continue;
+      }
+      const sh = c.flash > 0 ? (Math.random() - 0.5) * 3 : 0;
+      ctx.translate(sh, 0);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(x - TRAIN_HALF + 3, y0 + 4, w, TRAIN_CAR);
+      if (c.loco) {
+        // Locomotive : chaudière ronde, cheminée, cabine.
+        const head = tr.dir > 0 ? y0 + TRAIN_CAR : y0;
+        ctx.fillStyle = c.flash > 0 ? '#ffffff' : '#2e2a2e';
+        ctx.beginPath();
+        ctx.roundRect(x - TRAIN_HALF, y0, w, TRAIN_CAR, 9);
+        ctx.fill();
+        const gr = ctx.createLinearGradient(x - 13, 0, x + 13, 0);
+        gr.addColorStop(0, '#2a2a30');
+        gr.addColorStop(0.45, '#6a6a78');
+        gr.addColorStop(1, '#1a1a1e');
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.roundRect(x - 12, Math.min(head, head - tr.dir * 38), 24, 38, 10);
+        ctx.fill();
+        ctx.fillStyle = '#c8963c';
+        for (const k of [10, 22, 32]) ctx.fillRect(x - 12, head - tr.dir * k - 1.5, 24, 3);
+        ctx.fillStyle = '#111';
+        ctx.beginPath();
+        ctx.arc(x, head - tr.dir * 12, 5, 0, TAU);
+        ctx.fill();
+        // Phare.
+        ctx.fillStyle = '#ffe9a0';
+        ctx.beginPath();
+        ctx.arc(x, head - tr.dir * 2, 3.5, 0, TAU);
+        ctx.fill();
+        this.glow(ctx, x, head + tr.dir * 14, 26, 'rgba(255,230,150,0.4)');
+        ctx.fillStyle = '#7a2a1e';
+        // Cabine, à l'arrière.
+        ctx.fillRect(x - TRAIN_HALF + 2, tr.dir > 0 ? y0 + 2 : y0 + TRAIN_CAR - 16, w - 4, 14);
+      } else {
+        ctx.fillStyle = c.flash > 0 ? '#ffffff' : c.cargo ? '#6a3a1e' : '#5a4630';
+        ctx.beginPath();
+        ctx.roundRect(x - TRAIN_HALF, y0, w, TRAIN_CAR, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#c8963c';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Planches.
+        ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+        ctx.lineWidth = 1;
+        for (let k = 1; k < 4; k++) {
+          ctx.beginPath();
+          ctx.moveTo(x - TRAIN_HALF + 2, y0 + (TRAIN_CAR / 4) * k);
+          ctx.lineTo(x + TRAIN_HALF - 2, y0 + (TRAIN_CAR / 4) * k);
+          ctx.stroke();
+        }
+        if (!c.cargo) {
+          // Wagon de charbon.
+          ctx.fillStyle = '#1a1a1e';
+          ctx.beginPath();
+          ctx.roundRect(x - 11, y0 + 8, 22, TRAIN_CAR - 16, 6);
+          ctx.fill();
+        } else {
+          // Le boulet captif, derrière des barreaux.
+          const b = s.ball;
+          const cy = c.cy;
+          this.glow(ctx, x, cy, 34, 'rgba(255,210,120,0.3)');
+          if (tr.life) drawHeart(ctx, x + 2, cy + 2, 11, true);
+          else
+            drawBoulet(ctx, x, cy, 12, {
+              mood: Math.hypot(b.x - x, b.y - cy) < 110 ? 'happy' : 'captive',
+              lookX: b.x - x,
+              lookY: b.y - cy,
+              t: t + x,
+              character: characterFor(s.def.id, tr.bouletId ?? '').look,
+            });
+          const bars = Math.max(2, Math.round(5 * (c.hp / tr.maxHp)));
+          ctx.strokeStyle = '#5a5a62';
+          ctx.lineWidth = 3;
+          for (let i = 0; i < bars; i++) {
+            const bx = x - 12 + (24 / (bars - 1 || 1)) * i;
+            ctx.beginPath();
+            ctx.moveTo(bx, y0 + 8);
+            ctx.lineTo(bx, y0 + TRAIN_CAR - 8);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+      if (c.cargo) {
+        // Jauge de PV du wagon.
+        const k = c.hp / tr.maxHp;
+        const bw = 34;
+        const by = c.cy - TRAIN_CAR / 2 - 10;
+        if (by > ya - 4 && by < yb) {
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.beginPath();
+          ctx.roundRect(x - bw / 2 - 2, by - 2, bw + 4, 8, 3);
+          ctx.fill();
+          ctx.fillStyle = k > 0.5 ? '#7ae06a' : k > 0.25 ? '#ffd23a' : '#ff5a4a';
+          ctx.fillRect(x - bw / 2, by, bw * k, 4);
+        }
+      }
+    }
+    // Tunnels : arches de pierre aux deux bouts, par-dessus le convoi.
+    for (const [ty, s0] of [[ya, -1], [yb, 1]] as const) {
+      ctx.save();
+      ctx.fillStyle = '#2a2622';
+      ctx.beginPath();
+      ctx.roundRect(x - 30, ty - (s0 < 0 ? 22 : 0), 60, 22, 6);
+      ctx.fill();
+      ctx.fillStyle = '#0a0806';
+      ctx.fillRect(x - 21, s0 < 0 ? ty - 6 : ty, 42, 6);
+      ctx.fillStyle = '#6a5a4a';
+      for (let i = 0; i < 5; i++) ctx.fillRect(x - 28 + i * 12, s0 < 0 ? ty - 20 : ty + 14, 9, 5);
+      // Signal : il clignote quand le train arrive.
+      const entry = (s0 < 0) === (tr.dir > 0);
+      const lit = entry && tr.warning && Math.sin(t * 22) > 0;
+      ctx.fillStyle = '#1a1a1a';
+      ctx.beginPath();
+      ctx.arc(x + 36, ty + (s0 < 0 ? -11 : 11), 6, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = lit ? '#ff4a3a' : '#4a1a16';
+      ctx.beginPath();
+      ctx.arc(x + 36, ty + (s0 < 0 ? -11 : 11), 4, 0, TAU);
+      ctx.fill();
+      if (lit) this.glow(ctx, x + 36, ty + (s0 < 0 ? -11 : 11), 16, 'rgba(255,80,60,0.5)');
+      ctx.restore();
+    }
   }
 
   private drawCage(ctx: CanvasRenderingContext2D, c: Cage, s: GameSession, pal: Palette): void {
@@ -3655,8 +3836,8 @@ export class WorldRenderer {
 
   private drawBall(ctx: CanvasRenderingContext2D, s: GameSession): void {
     const b = s.ball;
-    // Dans le tunnel d'une rampe (hors du cadre), le boulet est caché.
-    if (s.riding && (b.x < WALL_L - 4 || b.x > WALL_R + 4)) {
+    // Dans le tunnel d'une rampe (hors du cadre) ou dans un tuyau mural, le boulet est caché.
+    if ((s.riding && (b.x < WALL_L - 4 || b.x > WALL_R + 4)) || s.piping?.from instanceof WallPipe) {
       this.trail.length = 0;
       return;
     }

@@ -1,12 +1,11 @@
 import type { LevelDef } from '../types';
-import { loop } from '../ramps';
 
 /**
- * Ère 4 — Niveau 4 : « Le Dirigeable ». Jets et rampes maîtrisés ; reprises :
- * un mécanicien à renverser, un miroir entre deux étages.
- *   1      La Passerelle   le mécanicien et la rampe
- *   2A–2B  La Nacelle      jet ou miroir pour monter ; deux jauges
- *   3      Le Gouvernail   2 jauges et le rail en 20 s
+ * Ère 4 — Niveau 4 : « Le Dirigeable ». Tuyaux et automates maîtrisés ;
+ * reprises : un mécanicien à renverser, un miroir entre deux étages.
+ *   1      La Passerelle   le mécanicien et la jauge, un jet pour viser
+ *   2A–2B  La Nacelle      tuyau ou miroir pour monter ; deux jauges
+ *   3      Le Gouvernail   l'automate et 2 jauges en 22 s
  */
 export function steam4(): LevelDef {
   return {
@@ -19,7 +18,7 @@ export function steam4(): LevelDef {
         name: 'La Passerelle',
         kind: 'puzzle',
         ambience: 'airship',
-        puzzles: [{ id: 'p-passerelle', kind: 'all', targets: ['m-1', 'r-1'] }],
+        puzzles: [{ id: 'p-passerelle', kind: 'all', targets: ['m-1', 'g-1'] }],
         rooms: [
           {
             id: '1',
@@ -27,12 +26,13 @@ export function steam4(): LevelDef {
             exit: { side: 'right', requires: 'p-passerelle' },
             spawn: { x: 200, y: 340 },
             elements: [
-              loop(120, 340, 'right', { id: 'r-1' }),
-              { type: 'guard', id: 'm-1', x: 220, y: 250, dx: 60, period: 4, hp: 5 },
-              { type: 'cage', bouletId: 'b1', x: 230, y: 150, hp: 2 },
-              { type: 'coins', path: [340, 420, 340, 200], n: 4 },
-              { type: 'coins', path: [60, 420, 60, 250], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: 'Mécano et rampe', icon: 'guard' },
+              { type: 'guard', id: 'm-1', x: 200, y: 260, dx: 60, period: 4, hp: 5 },
+              { type: 'wallPipe', id: 'p-jet', side: 'left', y: 160, mode: 'steam', period: 3.4, on: 1.1 },
+              { type: 'target', id: 'g-1', x: 310, y: 150, variant: 'gauge' },
+              { type: 'cage', bouletId: 'b1', x: 120, y: 340, hp: 2 },
+              { type: 'coins', path: [330, 420, 330, 250], n: 4 },
+              { type: 'coins', path: [60, 420, 60, 300], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Mécano et jauge', icon: 'guard' },
             ],
           },
         ],
@@ -51,11 +51,12 @@ export function steam4(): LevelDef {
             exit: { side: 'left' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'steamVent', x: 40, y: 240, w: 70, h: 200, period: 3, on: 1.1 },
+              { type: 'wallPipe', id: 'n-in', side: 'left', y: 390, mode: 'open', to: 'n-out' },
+              { type: 'wallPipe', id: 'n-out', side: 'right', y: 170, mode: 'open' },
               { type: 'mirror', id: 'm-bas', x: 290, y: 330, to: 'm-haut' },
-              { type: 'cage', bouletId: 'b2', x: 200, y: 160, hp: 2 },
-              { type: 'coins', path: [200, 420, 200, 250], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: 'Jet ou miroir : monte', icon: 'climb' },
+              { type: 'cage', bouletId: 'b2', x: 190, y: 160, hp: 2 },
+              { type: 'coins', path: [180, 420, 180, 260], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: 'Tuyau ou miroir : monte', icon: 'climb' },
             ],
           },
           {
@@ -64,10 +65,10 @@ export function steam4(): LevelDef {
             exit: { side: 'right', requires: 'p-nacelle' },
             elements: [
               { type: 'mirror', id: 'm-haut', x: 200, y: 400, to: 'm-bas' },
-              { type: 'target', id: 'g-1', x: 110, y: 180, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 290, y: 180, variant: 'gauge' },
-              { type: 'bumper', x: 200, y: 260, r: 22 },
-              { type: 'coins', path: [80, 330, 200, 310, 320, 330], n: 5 },
+              { type: 'target', id: 'g-1', x: 110, y: 170, variant: 'gauge' },
+              { type: 'target', id: 'g-2', x: 290, y: 170, variant: 'gauge' },
+              { type: 'automaton', id: 'a-n', x: 200, y: 260, dx: 50, period: 3.6, hp: 4, respawn: 8 },
+              { type: 'coins', path: [80, 330, 200, 320, 320, 330], n: 5 },
             ],
           },
         ],
@@ -78,7 +79,7 @@ export function steam4(): LevelDef {
         kind: 'sprint',
         ambience: 'airship',
         checkpoint: true,
-        puzzles: [{ id: 'p-gouvernail', kind: 'timed', targets: ['g-1', 'g-2', 'r-1'], window: 20 }],
+        puzzles: [{ id: 'p-gouvernail', kind: 'timed', targets: ['g-1', 'g-2', 'a-g'], window: 22 }],
         rooms: [
           {
             id: '3',
@@ -86,13 +87,14 @@ export function steam4(): LevelDef {
             spawn: { x: 200, y: 340 },
             elements: [
               { type: 'portal', x: 200, y: 70, requires: 'p-gouvernail' },
-              loop(110, 340, 'right', { id: 'r-1', top: 140, style: 'rail' }),
-              { type: 'target', id: 'g-1', x: 60, y: 200, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 240, y: 240, variant: 'gauge' },
-              { type: 'cage', bouletId: 'b3', x: 200, y: 320, hp: 3 },
+              { type: 'automaton', id: 'a-g', x: 200, y: 210, dx: 70, period: 3.2, hp: 3, respawn: 6 },
+              { type: 'target', id: 'g-1', x: 70, y: 200, variant: 'gauge' },
+              { type: 'target', id: 'g-2', x: 330, y: 200, variant: 'gauge' },
+              { type: 'wallPipe', id: 'v-jet', side: 'right', y: 320, mode: 'steam', period: 3.4, on: 1.1 },
+              { type: 'cage', bouletId: 'b3', x: 200, y: 330, hp: 3 },
               { type: 'jar', x: 330, y: 110, coins: 8 },
-              { type: 'coins', path: [150, 390, 250, 390], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: '3 coups en 20 s', icon: 'timer' },
+              { type: 'coins', path: [150, 400, 250, 400], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: '3 coups en 22 s', icon: 'timer' },
             ],
           },
         ],

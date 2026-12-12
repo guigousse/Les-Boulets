@@ -26,7 +26,7 @@ export function future3(): LevelDef {
             exit: { side: 'right', requires: 'p-reacteur' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'steamVent', x: 60, y: 260, w: 70, h: 180, period: 3, on: 1.1 },
+              { type: 'wallPipe', id: 'r-asp', side: 'left', y: 170, mode: 'suck', period: 3.6, on: 1.4, reach: 190 },
               { type: 'antigrav', x: 270, y: 100, w: 90, h: 350, period: 4.5, on: 2.8 },
               { type: 'target', id: 'n-1', x: 95, y: 150, variant: 'node' },
               { type: 'target', id: 'n-2', x: 315, y: 120, variant: 'node' },

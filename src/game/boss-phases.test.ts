@@ -15,6 +15,7 @@ function arena(): { s: GameSession; boss: BossEntity; hooks: never } {
   const s = new GameSession(level5Boss());
   s.spawnTimer = 0;
   s.cannon = null;
+  s.cannon = null;
   s.ball.frozen = true;
   const boss = s.runtime.entities.find((e): e is BossEntity => e instanceof BossEntity)!;
   return { s, boss, hooks: (s as unknown as { hooks: never }).hooks };

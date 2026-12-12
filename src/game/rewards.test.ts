@@ -288,6 +288,7 @@ describe('talents', () => {
     const oy = s.runtime.rooms[0]!.originY;
     const drop = () => {
       s.spawnTimer = 0;
+      s.cannon = null;
       s.ball.frozen = false;
       s.ball.x = 200;
       s.ball.y = oy + 660;

@@ -1,13 +1,11 @@
 import type { LevelDef } from '../types';
-import { climb, loop } from '../ramps';
 
 /**
- * Ère 4 — Niveau 2 : « Les Tuyauteries ». Nouveauté : les rampes. Un tir
- * franc dans la bouche fait monter le boulet sur le tablier, au-dessus de
- * la table ; chaque passage compte comme une cible.
- *   1  Le Collecteur   une rampe en boucle ouvre la sortie
- *   2  La Colonne      une rampe d'ascension, raccourci vers le haut
- *   3  Le Réservoir    un rail et une jauge ouvrent le portail
+ * Ère 4 — Niveau 2 : « Les Tuyauteries ». Tuyaux qui aspirent, tuyaux qui
+ * crachent, et un premier engrenage chargé de pièces.
+ *   1  Le Collecteur   un tuyau aspire le boulet et le recrache en face
+ *   2  La Colonne      un engrenage et deux jets alternés
+ *   3  Le Réservoir    un tuyau mène aux jauges
  */
 export function steam2(): LevelDef {
   return {
@@ -20,20 +18,22 @@ export function steam2(): LevelDef {
         name: 'Le Collecteur',
         kind: 'puzzle',
         ambience: 'pipes',
-        puzzles: [{ id: 'p-rampe', kind: 'all', targets: ['r-1'] }],
+        puzzles: [{ id: 'p-jauge', kind: 'all', targets: ['g-1'] }],
         rooms: [
           {
             id: '1',
             label: '1',
-            exit: { side: 'right', requires: 'p-rampe' },
+            exit: { side: 'right', requires: 'p-jauge' },
             spawn: { x: 200, y: 340 },
             elements: [
-              loop(130, 330, 'right', { id: 'r-1' }),
-              { type: 'cage', bouletId: 'b1', x: 230, y: 190, hp: 2 },
-              { type: 'bumper', x: 250, y: 320, r: 18 },
-              { type: 'coins', path: [130, 300, 130, 200], n: 3 },
-              { type: 'coins', path: [340, 420, 340, 220], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: 'Emprunte la rampe', icon: 'ramp' },
+              { type: 'wallPipe', id: 'c-asp', side: 'right', y: 330, mode: 'suck', to: 'c-out', period: 3.6, on: 1.4 },
+              { type: 'wallPipe', id: 'c-out', side: 'left', y: 150, mode: 'open' },
+              { type: 'target', id: 'g-1', x: 300, y: 120, variant: 'gauge' },
+              { type: 'cage', bouletId: 'b1', x: 190, y: 160, hp: 2 },
+              { type: 'bumper', x: 130, y: 320, r: 18 },
+              { type: 'coins', path: [250, 420, 250, 300], n: 4 },
+              { type: 'coins', path: [70, 300, 70, 230], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Le tuyau t’aspire', icon: 'steam' },
             ],
           },
         ],
@@ -51,12 +51,13 @@ export function steam2(): LevelDef {
             exit: { side: 'left' },
             spawn: { x: 200, y: 340 },
             elements: [
-              climb(270, 330, 'left'),
-              { type: 'cage', bouletId: 'b2', x: 140, y: 200, hp: 2 },
-              { type: 'bumper', x: 130, y: 320, r: 20 },
-              { type: 'coins', path: [270, 300, 270, 190], n: 3 },
-              { type: 'coins', path: [60, 420, 60, 250], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: 'La rampe monte à gauche', icon: 'ramp' },
+              { type: 'gear', x: 210, y: 250, r: 46, speed: 0.25, coins: 4 },
+              { type: 'wallPipe', id: 'k-jet-l', side: 'left', y: 390, mode: 'steam', period: 3.4, on: 1.1 },
+              { type: 'wallPipe', id: 'k-jet-r', side: 'right', y: 170, mode: 'steam', period: 3.4, on: 1.1, phase: 1.7 },
+              { type: 'cage', bouletId: 'b2', x: 90, y: 150, hp: 2 },
+              { type: 'bumper', x: 300, y: 340, r: 20 },
+              { type: 'coins', path: [60, 330, 60, 250], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'L’engrenage tourne', icon: 'steam' },
             ],
           },
         ],
@@ -67,21 +68,23 @@ export function steam2(): LevelDef {
         kind: 'puzzle',
         ambience: 'boiler',
         checkpoint: true,
-        puzzles: [{ id: 'p-rampes', kind: 'all', targets: ['r-1', 'g-1'] }],
+        puzzles: [{ id: 'p-jauges', kind: 'all', targets: ['g-1', 'g-2'] }],
         rooms: [
           {
             id: '3',
             label: '3',
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'portal', x: 200, y: 70, requires: 'p-rampes' },
-              loop(110, 340, 'right', { id: 'r-1', top: 140, style: 'rail' }),
-              { type: 'target', id: 'g-1', x: 200, y: 240, variant: 'gauge' },
-              { type: 'cage', bouletId: 'b3', x: 60, y: 140, hp: 2 },
-              { type: 'jar', x: 200, y: 380, coins: 8 },
-              { type: 'coins', path: [110, 310, 110, 220], n: 3 },
-              { type: 'coins', path: [250, 330, 280, 300], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: 'La rampe et la jauge', icon: 'ramp' },
+              { type: 'portal', x: 200, y: 70, requires: 'p-jauges' },
+              { type: 'wallPipe', id: 'r-in', side: 'left', y: 410, mode: 'open', to: 'r-out' },
+              { type: 'wallPipe', id: 'r-out', side: 'right', y: 140, mode: 'open' },
+              { type: 'target', id: 'g-1', x: 230, y: 130, variant: 'gauge' },
+              { type: 'target', id: 'g-2', x: 100, y: 240, variant: 'gauge' },
+              { type: 'cage', bouletId: 'b3', x: 270, y: 290, hp: 2 },
+              { type: 'jar', x: 160, y: 340, coins: 8 },
+              { type: 'coins', path: [320, 420, 320, 360], n: 3 },
+              { type: 'coins', path: [60, 360, 60, 300], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Le tuyau mène aux jauges', icon: 'steam' },
             ],
           },
         ],

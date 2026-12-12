@@ -91,6 +91,7 @@ describe('simulation de partie', () => {
     const b = s.ball;
     b.frozen = false;
     s.spawnTimer = 0;
+    s.cannon = null;
     b.x = cage.x + 40;
     b.y = cage.y;
     b.vx = -600;
@@ -197,6 +198,7 @@ describe('simulation de partie', () => {
   test('miroir : le boulet ressort du jumeau avec exactement sa vitesse, sans aller-retour', () => {
     const s = new GameSession(mirrorLevel());
     s.spawnTimer = 0;
+    s.cannon = null;
     const from = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === 'm-champ')!;
     const to = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === from.to)!;
     const b = s.ball;
@@ -219,6 +221,7 @@ describe('simulation de partie', () => {
   test('miroir : un boulet immobile entre deux miroirs ne boucle pas sans fin', () => {
     const s = new GameSession(mirrorLevel());
     s.spawnTimer = 0;
+    s.cannon = null;
     const m = s.runtime.entities.find((e): e is Mirror => e instanceof Mirror && e.id === 'm-champ')!;
     // Pire cas : on replace le boulet dans un miroir armé à chaque pas.
     let n = 0;
@@ -239,6 +242,7 @@ describe('simulation de partie', () => {
   test('boulet perdu : le canon apparaît en bas au centre, attend TIRER, puis tire', () => {
     const s = new GameSession(level1());
     s.spawnTimer = 0;
+    s.cannon = null;
     const room = s.runtime.rooms[0]!;
     s.ball.frozen = false;
     s.ball.x = 200;
@@ -294,6 +298,7 @@ describe('simulation de partie', () => {
     const balls = s.run.balls;
     const b = s.ball;
     s.spawnTimer = 0;
+    s.cannon = null;
     b.frozen = false;
     b.x = cage.x + 40;
     b.y = cage.y;
@@ -314,6 +319,7 @@ describe('simulation de partie', () => {
     expect(s.run.multiplier).toBe(5);
     const b = s.ball;
     s.spawnTimer = 0;
+    s.cannon = null;
     b.frozen = false;
     b.x = cage.x + 40;
     b.y = cage.y;
@@ -346,6 +352,7 @@ describe('Bouclier du Soleil sous les flippers', () => {
     s.shieldTime = 0.4;
     s.spawnTimer = 0;
     s.cannon = null;
+    s.cannon = null;
     const b = s.ball;
     b.frozen = false;
     b.x = x;
@@ -375,5 +382,17 @@ describe('secousse', () => {
     expect(rumbles).toBe(1);
     expect(s.tryNudge()).toBe(false);
     expect(rumbles).toBe(1);
+  });
+});
+
+describe('départ', () => {
+  test('chaque partie commence par un tir de canon', () => {
+    const s = new GameSession(level1());
+    expect(s.awaitingLaunch).toBe(true);
+    for (let i = 0; i < 240; i++) s.update(STEP, { left: false, right: false, nudge: false });
+    expect(s.awaitingLaunch).toBe(true);
+    expect(s.run.drains).toBe(0);
+    expect(s.launch()).toBe(true);
+    expect(s.awaitingLaunch).toBe(false);
   });
 });

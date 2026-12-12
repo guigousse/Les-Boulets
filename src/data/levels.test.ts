@@ -16,7 +16,7 @@ function validate(def: LevelDef): void {
     elements(def).flatMap((e) =>
       e.type === 'roamer'
         ? [e.id, ...(e.key ? [e.key] : [])]
-        : e.type === 'target' || (e.type === 'ramp' && !!e.id) || e.type === 'sunGlyph' || e.type === 'guard' || e.type === 'swordsman' || e.type === 'crossbow'
+        : e.type === 'target' || (e.type === 'ramp' && !!e.id) || e.type === 'sunGlyph' || e.type === 'guard' || e.type === 'automaton' || e.type === 'swordsman' || e.type === 'crossbow'
           ? [e.id]
           : [],
     ),
@@ -143,8 +143,8 @@ describe('registre des mondes', () => {
 const ERAS: { id: string; own: string[]; reprises: string[]; knight: string }[] = [
   { id: 'egypt', own: ['mirror'], reprises: [], knight: 'tonnerre' },
   { id: 'medieval', own: ['guard', 'swordsman', 'crossbow'], reprises: ['mirror'], knight: 'aimant' },
-  { id: 'steam', own: ['steamVent', 'ramp'], reprises: ['mirror', 'guard'], knight: 'vapeur' },
-  { id: 'future', own: ['antigrav'], reprises: ['mirror', 'guard', 'steamVent'], knight: 'nova' },
+  { id: 'steam', own: ['wallPipe', 'automaton', 'gear', 'train'], reprises: ['mirror', 'guard'], knight: 'vapeur' },
+  { id: 'future', own: ['antigrav'], reprises: ['mirror', 'guard', 'wallPipe'], knight: 'nova' },
 ];
 
 describe.each(ERAS)('ère $id : une mécanique, des reprises ponctuelles', (era) => {

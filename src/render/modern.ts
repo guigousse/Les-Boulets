@@ -18,9 +18,12 @@ import type {
   PipeMouth,
   SteamVent,
   Target,
+  WallPipe,
+  Automaton,
+  Gear,
   Totem,
 } from '../game/entities';
-import { BLAST_HALF, BLAST_LEN, BLAST_WINDUP, ColossusBoss, FAN_HALF, LASER_LEN, PIPE_RADIUS, PISTON_HEAD, WardenBoss } from '../game/entities';
+import { BLAST_HALF, BLAST_LEN, BLAST_WINDUP, BLOW_CHARGE, BLOW_HALF, BLOW_RANGE, BLOW_TIME, ColossusBoss, WALL_STEAM_HALF, FAN_HALF, LASER_LEN, PIPE_RADIUS, PISTON_HEAD, WardenBoss } from '../game/entities';
 import type { Palette } from './ambience';
 
 const TAU = Math.PI * 2;
@@ -171,6 +174,354 @@ export function drawSteamVent(g: G, v: SteamVent, t: number): void {
   if (v.state === 'on') plume(g, ox, oy, v.dx, v.dy, len, half, t, 1 - v.k * 0.3);
   else if (v.state === 'warn') plume(g, ox, oy, v.dx, v.dy, len * 0.25, half * 0.5, t * 2, 0.8);
   else plume(g, ox, oy, v.dx, v.dy, 24, 8, t * 0.5, 0.35);
+}
+
+/** Couleur de bague partagée par deux tuyaux muraux jumeaux. */
+const PAIR_COLORS = ['#4fd0ff', '#ff6a8a', '#9cff6a', '#ffcf4a', '#c58aff'];
+function pairColor(key: string): string {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+  return PAIR_COLORS[Math.abs(h) % PAIR_COLORS.length]!;
+}
+
+/** Tuyau mural : il sort du mur, bride de laiton ; ouvert, cracheur ou aspirant. */
+export function drawWallPipe(g: G, p: WallPipe, t: number): void {
+  const on = p.state === 'on';
+  const warn = p.state === 'warn';
+  g.save();
+  g.translate(p.x, p.y);
+  g.scale(p.dirX, 1);
+  // Effets d'air sous le tuyau.
+  if (p.mode === 'steam') {
+    if (warn) {
+      g.save();
+      g.strokeStyle = `rgba(255,200,120,${0.3 + Math.sin(t * 24) * 0.2})`;
+      g.lineWidth = 2;
+      g.setLineDash([6, 8]);
+      g.strokeRect(8, -WALL_STEAM_HALF, p.reach - 8, WALL_STEAM_HALF * 2);
+      g.restore();
+      plume(g, 10, 0, 1, 0, 40, 10, t * 2, 0.8);
+    } else if (on) plume(g, 10, 0, 1, 0, p.reach, WALL_STEAM_HALF, t, 1 - p.k * 0.3);
+    else plume(g, 10, 0, 1, 0.2, 18, 6, t * 0.5, 0.25);
+  } else if (p.mode === 'suck' && (on || warn)) {
+    // Volutes d'air qui convergent vers la bouche.
+    g.save();
+    g.strokeStyle = on ? 'rgba(190,235,255,0.55)' : `rgba(190,235,255,${0.2 + Math.sin(t * 20) * 0.12})`;
+    g.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const k = 1 - (((t * (on ? 1.8 : 0.8) + i / 4) % 1) + 1) % 1;
+      const r = 14 + k * (p.reach - 14);
+      g.globalAlpha = 0.25 + (1 - k) * 0.6;
+      g.beginPath();
+      g.arc(4, 0, r, -0.9 + Math.sin(t * 3 + i) * 0.1, 0.9);
+      g.stroke();
+    }
+    g.restore();
+  }
+  // Tronçon qui sort du mur.
+  const gr = g.createLinearGradient(0, -13, 0, 13);
+  gr.addColorStop(0, '#f2b878');
+  gr.addColorStop(0.45, '#b06a2c');
+  gr.addColorStop(1, '#5a3010');
+  g.fillStyle = '#2a1a0e';
+  g.fillRect(-30, -15, 34, 30);
+  g.fillStyle = gr;
+  g.fillRect(-30, -13, 32, 26);
+  // Bague colorée : les deux tuyaux jumeaux ont la même.
+  if (p.mode === 'open') {
+    g.fillStyle = pairColor(p.to ?? p.id);
+    g.fillRect(-14, -13, 6, 26);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(-14, -13, 6, 5);
+  }
+  // Bride de laiton.
+  const fl = p.flash > 0 ? '#fff4d8' : warn ? '#f0aa5a' : '#c8963c';
+  g.fillStyle = '#2a1a0e';
+  g.beginPath();
+  g.roundRect(-1, -20, 11, 40, 3);
+  g.fill();
+  g.fillStyle = fl;
+  g.beginPath();
+  g.roundRect(0, -19, 9, 38, 3);
+  g.fill();
+  rivet(g, 4.5, -14, 1.6);
+  rivet(g, 4.5, 14, 1.6);
+  // Bouche.
+  g.fillStyle = '#120a06';
+  g.beginPath();
+  g.ellipse(8, 0, 4.5, 12, 0, 0, TAU);
+  g.fill();
+  if (p.mode === 'suck') {
+    g.strokeStyle = '#8a6a3a';
+    g.lineWidth = 1.5;
+    for (const y of [-7, 0, 7]) {
+      g.beginPath();
+      g.moveTo(5, y);
+      g.lineTo(11, y);
+      g.stroke();
+    }
+  }
+  if (p.mode === 'open') {
+    // Flèches : là où ça entre, là où ça sort.
+    const inlet = p.to !== null;
+    const k = (t * 1.6) % 1;
+    g.strokeStyle = `rgba(255,236,200,${0.7 * (1 - k)})`;
+    g.lineWidth = 2.5;
+    const ax = inlet ? 40 - k * 22 : 16 + k * 22;
+    const s = inlet ? -1 : 1;
+    g.beginPath();
+    g.moveTo(ax - 5 * s, -6);
+    g.lineTo(ax, 0);
+    g.lineTo(ax - 5 * s, 6);
+    g.stroke();
+  }
+  // Voyant : vapeur (orange) ou aspiration (bleu), qui clignote avant d'agir.
+  if (p.mode !== 'open') {
+    const lit = on ? 1 : warn ? 0.5 + Math.sin(t * 30) * 0.5 : 0.15;
+    const c = p.mode === 'steam' ? '255,140,40' : '110,200,255';
+    g.fillStyle = '#2a1a0e';
+    g.beginPath();
+    g.arc(-10, -19, 5, 0, TAU);
+    g.fill();
+    g.fillStyle = `rgba(${c},${0.25 + lit * 0.75})`;
+    g.beginPath();
+    g.arc(-10, -19, 3.5, 0, TAU);
+    g.fill();
+    if (lit > 0.5) glow(g, -10, -19, 12, `rgba(${c},0.45)`);
+  }
+  g.restore();
+}
+
+/**
+ * Tube d'un tuyau mural, sous la table. Quand le boulet y file, le tube gonfle
+ * à l'endroit où il passe.
+ */
+export function drawWallTube(g: G, from: WallPipe, to: WallPipe, bulge: { x: number; y: number } | null): void {
+  const pts = [from.x - from.dirX * 4, from.y, ...from.via, to.x - to.dirX * 4, to.y];
+  const path = () => {
+    g.beginPath();
+    for (let i = 0; i + 1 < pts.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, pts[i]!, pts[i + 1]!);
+  };
+  g.save();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.globalAlpha = 0.55;
+  g.strokeStyle = '#2a1a0e';
+  g.lineWidth = 18;
+  path();
+  g.stroke();
+  g.strokeStyle = '#8a5428';
+  g.lineWidth = 13;
+  path();
+  g.stroke();
+  g.strokeStyle = 'rgba(255,210,150,0.5)';
+  g.lineWidth = 3;
+  g.translate(-2, -2);
+  path();
+  g.stroke();
+  g.restore();
+  // Bague colorée au milieu : le même repère que les deux bouches.
+  const c = pairColor(from.to ?? from.id);
+  const mx = (pts[0]! + pts[pts.length - 2]!) / 2;
+  const my = (pts[1]! + pts[pts.length - 1]!) / 2;
+  if (!from.via.length) {
+    g.save();
+    g.globalAlpha = 0.6;
+    g.fillStyle = c;
+    g.beginPath();
+    g.arc(mx, my, 5, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+  if (!bulge) return;
+  // Le renflement : le tube se dilate autour du boulet caché.
+  g.save();
+  const gr = g.createRadialGradient(bulge.x - 4, bulge.y - 5, 2, bulge.x, bulge.y, 18);
+  gr.addColorStop(0, '#ffd8a0');
+  gr.addColorStop(0.55, '#b06a2c');
+  gr.addColorStop(1, '#4a2a10');
+  g.fillStyle = '#2a1a0e';
+  g.beginPath();
+  g.arc(bulge.x, bulge.y, 19, 0, TAU);
+  g.fill();
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(bulge.x, bulge.y, 17, 0, TAU);
+  g.fill();
+  glow(g, bulge.x, bulge.y, 30, 'rgba(255,190,110,0.35)');
+  g.restore();
+}
+
+/** Engrenage au sol : dents, moyeu et trous où tournent les pièces. */
+export function drawGear(g: G, e: Gear, t: number): void {
+  const r = e.r;
+  const teeth = Math.max(10, Math.round(r / 4.2));
+  g.save();
+  g.translate(e.x, e.y);
+  g.fillStyle = 'rgba(0,0,0,0.3)';
+  g.beginPath();
+  g.arc(3, 4, r + 4, 0, TAU);
+  g.fill();
+  g.rotate(e.angle);
+  // Couronne dentée.
+  g.beginPath();
+  for (let i = 0; i < teeth; i++) {
+    const a0 = (i / teeth) * TAU;
+    const a1 = a0 + (TAU / teeth) * 0.5;
+    g.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+    g.lineTo(Math.cos(a0 + 0.04) * (r + 6), Math.sin(a0 + 0.04) * (r + 6));
+    g.lineTo(Math.cos(a1 - 0.04) * (r + 6), Math.sin(a1 - 0.04) * (r + 6));
+    g.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+  }
+  g.closePath();
+  const gr = g.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r + 6);
+  gr.addColorStop(0, '#e8b064');
+  gr.addColorStop(0.7, '#a8662a');
+  gr.addColorStop(1, '#5a3412');
+  g.fillStyle = gr;
+  g.fill();
+  g.strokeStyle = '#2a1a0e';
+  g.lineWidth = 2;
+  g.stroke();
+  // Jante intérieure.
+  g.strokeStyle = 'rgba(42,26,14,0.6)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(0, 0, r * 0.84, 0, TAU);
+  g.stroke();
+  // Trous (les pièces y sont logées).
+  for (let i = 0; i < e.holes; i++) {
+    const a = (i / e.holes) * TAU;
+    g.fillStyle = '#1a100a';
+    g.beginPath();
+    g.arc(Math.cos(a) * e.holeR, Math.sin(a) * e.holeR, 11, 0, TAU);
+    g.fill();
+    g.strokeStyle = '#d8a050';
+    g.lineWidth = 1.5;
+    g.stroke();
+  }
+  // Moyeu.
+  g.fillStyle = '#3a2614';
+  g.beginPath();
+  g.arc(0, 0, 9, 0, TAU);
+  g.fill();
+  g.fillStyle = '#d8a050';
+  g.beginPath();
+  g.arc(0, 0, 5, 0, TAU);
+  g.fill();
+  rivet(g, 0, 0, 2);
+  g.restore();
+  // Flèche de sens de rotation, discrète.
+  const k = (t * 0.8) % 1;
+  g.save();
+  g.translate(e.x, e.y);
+  g.strokeStyle = `rgba(255,230,180,${0.25 + 0.15 * Math.sin(t * 3)})`;
+  g.lineWidth = 2;
+  const s = Math.sign(e.speed) || 1;
+  const a0 = e.angle * 0.2 + k * 0.2;
+  g.beginPath();
+  g.arc(0, 0, r + 12, a0, a0 + s * 0.8, s < 0);
+  g.stroke();
+  g.restore();
+}
+
+/** Automate souffleur : chaudière sur roue, soufflet dans le dos, pavillon vers le trou. */
+export function drawBlower(g: G, a: Automaton, t: number): void {
+  const charge = a.state === 'charge' ? a.stateT / BLOW_CHARGE : 0;
+  const blow = a.state === 'blow' ? a.stateT / BLOW_TIME : 0;
+  // Cône de souffle (sous le corps).
+  if (a.state !== 'walk') {
+    g.save();
+    g.translate(a.x, a.y);
+    g.rotate(a.aim);
+    const len = a.state === 'blow' ? BLOW_RANGE : BLOW_RANGE * 0.35 * charge;
+    const grd = g.createLinearGradient(0, 0, len, 0);
+    const al = a.state === 'blow' ? 0.28 * (1 - blow * 0.5) : 0.12 + Math.sin(t * 26) * 0.06;
+    grd.addColorStop(0, `rgba(220,240,255,${al})`);
+    grd.addColorStop(1, 'rgba(220,240,255,0)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(16, 0);
+    g.arc(0, 0, len, -BLOW_HALF, BLOW_HALF);
+    g.closePath();
+    g.fill();
+    if (a.state === 'blow') {
+      g.strokeStyle = 'rgba(240,250,255,0.5)';
+      g.lineWidth = 2;
+      for (let i = 0; i < 5; i++) {
+        const k = ((t * 2.4 + i / 5) % 1 + 1) % 1;
+        const r = 26 + k * (len - 26);
+        const sp = (i - 2) * 0.17;
+        g.globalAlpha = 1 - k;
+        g.beginPath();
+        g.moveTo(Math.cos(sp) * r, Math.sin(sp) * r);
+        g.lineTo(Math.cos(sp) * (r + 22), Math.sin(sp) * (r + 22));
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+  // Soufflet dans le dos : il gonfle, puis se vide.
+  const inflate = a.state === 'charge' ? charge : a.state === 'blow' ? 1 - blow : 0.15 + Math.sin(t * 2) * 0.05;
+  g.save();
+  g.translate(a.x - a.dir * 18, a.y - 4);
+  g.fillStyle = '#5a3a1e';
+  g.strokeStyle = '#2a1a0e';
+  g.lineWidth = 1.5;
+  const bw = 7 + inflate * 7;
+  g.beginPath();
+  g.moveTo(0, -12);
+  g.quadraticCurveTo(-a.dir * bw * 1.6, 0, 0, 12);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.strokeStyle = '#8a6036';
+  for (let i = -1; i <= 1; i++) {
+    g.beginPath();
+    g.moveTo(0, i * 6);
+    g.lineTo(-a.dir * bw * (1 - Math.abs(i) * 0.4), i * 6);
+    g.stroke();
+  }
+  g.restore();
+  drawAutomaton(g, a, t);
+  // Pavillon (trompe) orienté vers le trou.
+  g.save();
+  g.translate(a.x, a.y);
+  g.rotate(a.aim);
+  const sh = a.state === 'blow' ? Math.sin(t * 60) * 1.2 : 0;
+  g.fillStyle = '#2a1a0e';
+  g.beginPath();
+  g.moveTo(8, -5 + sh);
+  g.lineTo(30, -11);
+  g.lineTo(30, 11);
+  g.lineTo(8, 5 + sh);
+  g.closePath();
+  g.fill();
+  const hg = g.createLinearGradient(0, -10, 0, 10);
+  hg.addColorStop(0, '#ffd890');
+  hg.addColorStop(1, '#a0661e');
+  g.fillStyle = a.flash > 0 ? '#ffffff' : hg;
+  g.beginPath();
+  g.moveTo(9, -3.5 + sh);
+  g.lineTo(29, -9);
+  g.lineTo(29, 9);
+  g.lineTo(9, 3.5 + sh);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#120a06';
+  g.beginPath();
+  g.ellipse(29, 0, 2.5, 8, 0, 0, TAU);
+  g.fill();
+  g.restore();
+  // Avertissement : « ! » au-dessus quand il gonfle.
+  if (a.state === 'charge') {
+    g.save();
+    g.fillStyle = `rgba(255,220,120,${0.6 + Math.sin(t * 30) * 0.4})`;
+    g.font = 'bold 18px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.fillText('!', a.x, a.y - 54);
+    g.restore();
+  }
 }
 
 /** Tube pneumatique (dessiné une fois, depuis la bouche d'entrée). */
@@ -936,7 +1287,7 @@ export function modernHintIcon(g: G, icon: HintIcon): boolean {
 }
 
 /** Ennemi de la Cité Vapeur : automate de laiton sur roue, chaudière au ventre. */
-export function drawAutomaton(g: G, d: Guard, t: number): void {
+export function drawAutomaton(g: G, d: Pick<Guard, 'x' | 'y' | 'hurt' | 'flash' | 'dir'>, t: number): void {
   g.save();
   g.translate(d.x, d.y);
   if (d.hurt > 0) g.translate((Math.random() - 0.5) * 4, 0);

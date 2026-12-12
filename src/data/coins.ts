@@ -34,10 +34,14 @@ export function coinPositions(path: number[], n: number): { x: number; y: number
   return out;
 }
 
+/** Pièces logées dans un engrenage, par défaut. */
+export const GEAR_COINS = 4;
+
 /** Pièces que vaut un élément (rangée ou jarre). */
 export function elementCoins(el: ElementDef): number {
   if (el.type === 'coins') return el.n;
   if (el.type === 'jar') return el.coins ?? JAR_COINS;
+  if (el.type === 'gear') return el.coins ?? GEAR_COINS;
   return 0;
 }
 

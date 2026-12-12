@@ -1,11 +1,11 @@
 import type { LevelDef } from '../types';
-import { climb, loop } from '../ramps';
 
 /**
- * Ère 4 — Niveau 3 : « L'Usine à Ressorts ». Jets et rampes, ascension et chrono.
- *   1A–1B  Les Ateliers    un jet, puis une rampe, pour monter
- *   2      La Chaîne       2 jauges et la rampe en 15 s
- *   3A–3B  Le Beffroi      jets alternés, puis jauges et rampe en 18 s
+ * Ère 4 — Niveau 3 : « L'Usine à Ressorts ». Nouveauté : les automates
+ * souffleurs, qui gonflent leur soufflet puis soufflent le boulet vers le trou.
+ *   1A–1B  Les Ateliers    un automate, puis un tuyau pour monter
+ *   2      La Chaîne       2 jauges en 15 s malgré l'automate
+ *   3A–3B  Le Beffroi      un engrenage, puis l'automate et la jauge
  */
 export function steam3(): LevelDef {
   return {
@@ -25,11 +25,11 @@ export function steam3(): LevelDef {
             exit: { side: 'right' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'steamVent', x: 290, y: 230, w: 70, h: 210, period: 3, on: 1.1 },
-              { type: 'cage', bouletId: 'b1', x: 130, y: 180, hp: 2 },
-              { type: 'bumper', x: 140, y: 320, r: 20 },
-              { type: 'coins', path: [325, 420, 325, 250], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: 'Le jet mène en haut', icon: 'steam' },
+              { type: 'automaton', id: 'a-1', x: 200, y: 200, dx: 70, period: 3.5, hp: 4, respawn: 8 },
+              { type: 'cage', bouletId: 'b1', x: 90, y: 150, hp: 2 },
+              { type: 'bumper', x: 300, y: 320, r: 20 },
+              { type: 'coins', path: [320, 270, 320, 160], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: 'L’automate souffle !', icon: 'steam' },
             ],
           },
           {
@@ -37,10 +37,11 @@ export function steam3(): LevelDef {
             label: '1B',
             exit: { side: 'left' },
             elements: [
-              climb(300, 330, 'left'),
-              { type: 'cage', bouletId: 'b2', x: 180, y: 170, hp: 2 },
+              { type: 'wallPipe', id: 't-in', side: 'right', y: 390, mode: 'open', to: 't-out' },
+              { type: 'wallPipe', id: 't-out', side: 'left', y: 170, mode: 'open' },
+              { type: 'cage', bouletId: 'b2', x: 200, y: 160, hp: 2 },
               { type: 'bumper', x: 130, y: 330, r: 20 },
-              { type: 'coins', path: [70, 420, 70, 200], n: 4 },
+              { type: 'coins', path: [270, 330, 270, 230], n: 4 },
             ],
           },
         ],
@@ -51,7 +52,7 @@ export function steam3(): LevelDef {
         kind: 'sprint',
         ambience: 'factory',
         checkpoint: true,
-        puzzles: [{ id: 'p-chaine', kind: 'timed', targets: ['g-1', 'g-2', 'r-1'], window: 15 }],
+        puzzles: [{ id: 'p-chaine', kind: 'timed', targets: ['g-1', 'g-2'], window: 15 }],
         rooms: [
           {
             id: '2',
@@ -59,12 +60,13 @@ export function steam3(): LevelDef {
             exit: { side: 'left', requires: 'p-chaine' },
             spawn: { x: 200, y: 340 },
             elements: [
-              loop(120, 330, 'right', { id: 'r-1' }),
-              { type: 'target', id: 'g-1', x: 250, y: 230, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 190, y: 160, variant: 'gauge' },
-              { type: 'cage', bouletId: 'b3', x: 240, y: 310, hp: 2 },
-              { type: 'coins', path: [60, 420, 60, 200], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: '2 jauges et la rampe', icon: 'timer' },
+              { type: 'automaton', id: 'a-2', x: 200, y: 160, dx: 80, period: 3.2, hp: 4, respawn: 8 },
+              { type: 'target', id: 'g-1', x: 90, y: 250, variant: 'gauge' },
+              { type: 'target', id: 'g-2', x: 310, y: 250, variant: 'gauge' },
+              { type: 'cage', bouletId: 'b3', x: 200, y: 300, hp: 2 },
+              { type: 'wallPipe', id: 'h-asp', side: 'right', y: 380, mode: 'suck', period: 3.8, on: 1.2 },
+              { type: 'coins', path: [60, 420, 60, 320], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: '2 jauges en 15 s', icon: 'timer' },
             ],
           },
         ],
@@ -75,7 +77,7 @@ export function steam3(): LevelDef {
         kind: 'ascent',
         ambience: 'boiler',
         checkpoint: true,
-        puzzles: [{ id: 'p-beffroi', kind: 'timed', targets: ['g-1', 'g-2', 'r-1'], window: 18 }],
+        puzzles: [{ id: 'p-beffroi', kind: 'all', targets: ['a-3', 'g-1'] }],
         rooms: [
           {
             id: '3A',
@@ -83,10 +85,9 @@ export function steam3(): LevelDef {
             exit: { side: 'right' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'steamVent', x: 50, y: 260, w: 70, h: 180, period: 3, on: 1.1 },
-              { type: 'steamVent', x: 280, y: 260, w: 70, h: 180, period: 3, on: 1.1, phase: 1.5 },
-              { type: 'bumper', x: 200, y: 250, r: 22 },
-              { type: 'coins', path: [200, 420, 200, 330], n: 3 },
+              { type: 'gear', x: 200, y: 250, r: 50, speed: -0.3, coins: 4 },
+              { type: 'wallPipe', id: 'b-jet', side: 'left', y: 380, mode: 'steam', period: 3.2, on: 1.1 },
+              { type: 'bumper', x: 310, y: 330, r: 20 },
               { type: 'hint', x: 200, y: 440, text: 'Monte à droite', icon: 'climb' },
             ],
           },
@@ -94,15 +95,15 @@ export function steam3(): LevelDef {
             id: '3B',
             label: '3B',
             elements: [
-              { type: 'portal', x: 200, y: 160, requires: 'p-beffroi' },
-              loop(110, 340, 'right', { id: 'r-1' }),
-              { type: 'steamVent', x: 30, y: 250, w: 60, h: 190, period: 3, on: 1.1 },
-              { type: 'target', id: 'g-1', x: 60, y: 150, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 230, y: 240, variant: 'gauge' },
-              { type: 'cage', bouletId: 'b4', x: 220, y: 320, hp: 3 },
-              { type: 'jar', x: 280, y: 130, coins: 8 },
-              { type: 'coins', path: [150, 390, 250, 390], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: 'Jauges et rampe en 18 s', icon: 'timer' },
+              { type: 'portal', x: 200, y: 140, requires: 'p-beffroi' },
+              { type: 'automaton', id: 'a-3', x: 200, y: 270, dx: 60, period: 3.5, hp: 5, respawn: 10 },
+              { type: 'target', id: 'g-1', x: 70, y: 160, variant: 'gauge' },
+              { type: 'wallPipe', id: 'f-in', side: 'left', y: 400, mode: 'open', to: 'f-out' },
+              { type: 'wallPipe', id: 'f-out', side: 'right', y: 150, mode: 'open' },
+              { type: 'cage', bouletId: 'b4', x: 310, y: 250, hp: 3 },
+              { type: 'jar', x: 280, y: 360, coins: 8 },
+              { type: 'coins', path: [120, 390, 120, 330], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Renverse l’automate', icon: 'guard' },
             ],
           },
         ],

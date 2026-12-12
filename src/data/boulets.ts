@@ -149,7 +149,7 @@ export function levelBouletIds(def: LevelDef): string[] {
   for (const s of def.sections)
     for (const r of s.rooms)
       for (const e of r.elements) {
-        if (e.type === 'cage') ids.push(e.bouletId);
+        if (e.type === 'cage' || e.type === 'train') ids.push(e.bouletId);
         if (e.type === 'boss') ids.push(e.boss.bouletId);
       }
   return ids;

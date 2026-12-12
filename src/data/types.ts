@@ -178,6 +178,36 @@ export type ElementDef =
    */
   | { type: 'steamVent'; x: number; y: number; w: number; h: number; dir?: FlowDir; period?: number; on?: number; phase?: number; power?: number }
   /**
+   * Tuyau mural (côté `side`, à la hauteur `y`) :
+   *  - `open` : avec `to`, il avale le boulet, qui ressort par le tuyau mural
+   *    `to` de l'autre côté de l'écran (sans `to`, c'est une simple sortie) ;
+   *  - `steam` : il crache ponctuellement un jet de vapeur à l'horizontale ;
+   *  - `suck` : il aspire ponctuellement l'air et attire le boulet (avec `to`,
+   *    le boulet happé repart par ce tuyau).
+   * Le cycle : `on` secondes actives toutes les `period` secondes. Le tube
+   * (coudes `via`, coordonnées locales) passe sous la table : le boulet y
+   * disparaît, et le tube gonfle sur son passage.
+   */
+  | { type: 'wallPipe'; id: string; side: 'left' | 'right'; y: number; mode: 'open' | 'steam' | 'suck'; to?: string; via?: number[]; period?: number; on?: number; phase?: number; power?: number; reach?: number }
+  /**
+   * Engrenage (au sol) : il tourne à `speed` tours/s (négatif : sens inverse) et
+   * entraîne le boulet qui roule dessus ; `coins` pièces logées dans ses trous
+   * tournent avec lui.
+   */
+  | { type: 'gear'; x: number; y: number; r?: number; speed?: number; coins?: number }
+  /**
+   * Train vu de dessus : il passe régulièrement sur la voie verticale en `x`,
+   * d'un tunnel (en `y`) à l'autre (en `y + h`). Un wagon transporte le boulet
+   * `bouletId` : il faut le détruire (`hp` coups, 10 par défaut) pour le libérer.
+   */
+  | { type: 'train'; x: number; y: number; h: number; bouletId: string; hp?: number; period?: number; speed?: number; dir?: 'up' | 'down' }
+  /**
+   * Automate souffleur : il patrouille (±dx), gonfle son soufflet, puis souffle
+   * un cône d'air qui pousse le boulet vers le trou. `hp` points de vie ;
+   * renversé, il compte comme la cible `id` (et se relève après `respawn` s).
+   */
+  | { type: 'automaton'; id: string; x: number; y: number; dx: number; period?: number; hp?: number; respawn?: number; power?: number }
+  /**
    * Bouche de tube pneumatique. Avec `to`, elle aspire le boulet et l'envoie par
    * le tube jusqu'à la bouche `to` (passant par les coudes `via`, coordonnées
    * locales), d'où il ressort dans la direction `out` (degrés) à `power`.

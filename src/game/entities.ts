@@ -1545,6 +1545,358 @@ export class PipeMouth extends Entity {
   }
 }
 
+/** Abscisse d'une bouche de tuyau mural (côté gauche ; à droite : 400 - x). */
+export const WALL_PIPE_X = 27;
+/** Demi-hauteur du jet d'un tuyau mural cracheur. */
+export const WALL_STEAM_HALF = 30;
+
+/**
+ * Tuyau mural, de part et d'autre du terrain :
+ *  - ouvert : il avale le boulet, qui ressort par son jumeau de l'autre côté ;
+ *  - cracheur : il souffle ponctuellement un jet de vapeur à l'horizontale ;
+ *  - aspirant : il aspire ponctuellement l'air et attire le boulet.
+ */
+export class WallPipe extends PipeMouth {
+  state: CycleState = 'idle';
+  /** Avancement dans l'état courant (0..1). */
+  k = 0;
+  /** Sens vers le terrain (+1 depuis le mur gauche, -1 depuis le droit). */
+  readonly dirX: number;
+  constructor(
+    room: number,
+    public side: 'left' | 'right',
+    y: number,
+    id: string,
+    public mode: 'open' | 'steam' | 'suck',
+    to: string | null,
+    public period: number,
+    public onTime: number,
+    public phase: number,
+    power: number,
+    public reach: number,
+  ) {
+    super(room, side === 'left' ? WALL_PIPE_X : 400 - WALL_PIPE_X, y, id, side === 'left' ? -14 : 194, power, to);
+    this.dirX = side === 'left' ? 1 : -1;
+    if (mode !== 'open') this.sensor.active = false;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    if (this.mode === 'open') return;
+    const was = this.state;
+    const c = cycleState(this.t, this.period, this.onTime, this.phase);
+    this.state = c.state;
+    this.k = c.k;
+    const on = this.state === 'on';
+    if (this.mode === 'suck') this.sensor.active = on && !!this.to;
+    if (on && was !== 'on' && h.near(this.room)) h.sfx('steam', this.mode === 'steam' ? 0.7 : 0.35);
+    if (!on) return;
+    const b = h.ballPos();
+    const g = h.gravity();
+    if (this.mode === 'steam') {
+      // Le jet part du mur vers le terrain, sur `reach` pixels.
+      const d = (b.x - this.x) * this.dirX;
+      if (d < -b.r || d > this.reach || Math.abs(b.y - this.y) > WALL_STEAM_HALF + b.r) return;
+      h.accelBall(this.dirX * this.power, -g * 0.85);
+      if (Math.random() < dt * 20) h.fx('steam', b.x, b.y, 1);
+      return;
+    }
+    // Aspiration : le boulet est attiré vers la bouche, d'autant plus qu'il est proche.
+    const dx = this.x - b.x;
+    const dy = this.y - b.y;
+    const d = Math.hypot(dx, dy);
+    if (d > this.reach || d < 1) return;
+    const f = this.power * (0.35 + 0.65 * (1 - d / this.reach));
+    h.accelBall((dx / d) * f, (dy / d) * f - g * 0.6);
+    if (Math.random() < dt * 14) h.fx('steam', b.x, b.y, 1);
+  }
+  override onHit(c: Contact, h: Hooks): void {
+    if (this.mode === 'steam' || (this.mode === 'suck' && this.state !== 'on')) return;
+    super.onHit(c, h);
+  }
+}
+
+/**
+ * Engrenage au sol : il tourne, entraîne le boulet qui roule dessus, et fait
+ * tourner les pièces logées dans ses trous.
+ */
+export class Gear extends Entity {
+  readonly kind = 'gear';
+  angle = 0;
+  constructor(
+    room: number,
+    x: number,
+    y: number,
+    public r: number,
+    /** Tours par seconde (négatif : sens inverse). */
+    public speed: number,
+    /** Pièces logées dans les trous, et l'angle de chaque trou. */
+    public coins: { coin: Coin; a: number }[],
+    /** Nombre de trous. */
+    public holes: number,
+  ) {
+    super(room, x, y);
+  }
+  /** Rayon où sont percés les trous. */
+  get holeR(): number {
+    return this.r * 0.58;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    const w = this.speed * Math.PI * 2;
+    this.angle += w * dt;
+    for (const c of this.coins) {
+      if (!c.coin.alive) continue;
+      const a = this.angle + c.a;
+      c.coin.moveTo(this.x + Math.cos(a) * this.holeR, this.y + Math.sin(a) * this.holeR);
+    }
+    // Le boulet qui roule dessus est entraîné dans le sens de rotation.
+    const b = h.ballPos();
+    const dx = b.x - this.x;
+    const dy = b.y - this.y;
+    const d = Math.hypot(dx, dy);
+    if (d > this.r || d < 4) return;
+    const f = Math.sign(this.speed) * Math.min(900, Math.abs(w) * d * 3.2);
+    h.accelBall((-dy / d) * f, (dx / d) * f);
+  }
+}
+
+/** Train : longueur des voitures, écart entre elles, demi-largeur. */
+export const TRAIN_CAR = 58;
+export const TRAIN_GAP = 10;
+export const TRAIN_HALF = 17;
+export const TRAIN_CARS = 4;
+
+export interface TrainCar {
+  /** Distance du nez de la voiture à celui de la locomotive. */
+  off: number;
+  seg: SegmentCollider;
+  /** Locomotive (0), wagon ordinaire, ou wagon du boulet. */
+  loco: boolean;
+  cargo: boolean;
+  hp: number;
+  alive: boolean;
+  flash: number;
+  /** Centre de la voiture (monde), visible ou non. */
+  cy: number;
+  visible: boolean;
+}
+
+/**
+ * Train vu de dessus : il sort d'un tunnel, traverse la salle sur sa voie et
+ * s'engouffre dans l'autre. Un wagon emporte un boulet : il faut le détruire.
+ */
+export class Train extends Entity {
+  readonly kind = 'train';
+  readonly cars: TrainCar[] = [];
+  /** Avance du nez de la locomotive depuis l'entrée (px). */
+  head = -1;
+  private clock: number;
+  readonly maxHp: number;
+  /** Boulet déjà sauvé : le wagon renferme une vie bonus. */
+  life = false;
+  private cool = 0;
+  constructor(
+    room: number,
+    x: number,
+    /** Tunnels : entrée et sortie (monde, selon `dir`). */
+    public y0: number,
+    public y1: number,
+    public bouletId: string | null,
+    hp: number,
+    public period: number,
+    public speed: number,
+    public dir: 1 | -1,
+  ) {
+    super(room, x, (y0 + y1) / 2);
+    this.maxHp = hp;
+    for (let i = 0; i < TRAIN_CARS; i++) {
+      const cargo = i === 2 && bouletId !== null;
+      this.cars.push({
+        off: i * (TRAIN_CAR + TRAIN_GAP),
+        seg: this.own(segment(x, 0, x, 0, { thickness: TRAIN_HALF, restitution: 0.45, kick: 0 })),
+        loco: i === 0,
+        cargo,
+        hp: cargo ? hp : 0,
+        alive: true,
+        flash: 0,
+        cy: 0,
+        visible: false,
+      });
+    }
+    this.clock = period - 1.5;
+    this.place();
+  }
+  /** Longueur totale du convoi. */
+  get length(): number {
+    return TRAIN_CARS * TRAIN_CAR + (TRAIN_CARS - 1) * TRAIN_GAP;
+  }
+  /** Temps d'une traversée. */
+  get crossing(): number {
+    return (this.y1 - this.y0 + this.length) / this.speed;
+  }
+  /** Le train va-t-il sortir du tunnel ? (signal avant son arrivée) */
+  get warning(): boolean {
+    return this.head < 0 && this.clock > this.period - 1.5;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.cool = Math.max(0, this.cool - dt);
+    for (const c of this.cars) c.flash = Math.max(0, c.flash - dt);
+    if (this.head < 0) {
+      this.clock += dt;
+      if (this.clock >= this.period) {
+        this.clock = 0;
+        this.head = 0;
+        if (h.near(this.room)) h.sfx('steam', 0.6);
+      }
+    } else {
+      this.head += this.speed * dt;
+      if (Math.random() < dt * 8) {
+        const l = this.cars[0]!;
+        if (l.visible) h.fx('steam', this.x, l.cy - this.dir * 10, 1);
+      }
+      if (this.head > this.y1 - this.y0 + this.length) this.head = -1;
+    }
+    this.place();
+  }
+  /** Place les voitures sur la voie ; seules les parties hors des tunnels sont solides. */
+  private place(): void {
+    const span = this.y1 - this.y0;
+    for (const c of this.cars) {
+      // Position (le long de la voie) du nez et de la queue de la voiture.
+      const nose = this.head - c.off;
+      const tail = nose - TRAIN_CAR;
+      const a = Math.max(0, tail + TRAIN_HALF);
+      const b = Math.min(span, nose - TRAIN_HALF);
+      c.visible = this.head >= 0 && nose > 0 && tail < span;
+      c.cy = this.y0 + this.dir * (nose - TRAIN_CAR / 2);
+      const on = c.alive && c.visible && b > a;
+      c.seg.active = on;
+      if (!on) continue;
+      c.seg.ax = c.seg.bx = this.x;
+      c.seg.ay = this.y0 + this.dir * a;
+      c.seg.by = this.y0 + this.dir * b;
+    }
+  }
+  override onHit(ct: Contact, h: Hooks): void {
+    const c = this.cars.find((k) => k.seg === ct.collider);
+    if (!c) return;
+    c.flash = 0.15;
+    if (!c.cargo) {
+      h.sfx('clank', 0.6);
+      return;
+    }
+    if (this.cool > 0) return;
+    this.cool = 0.15;
+    c.hp = Math.max(0, c.hp - h.damage());
+    h.fx('spark', this.x, c.cy, 8);
+    if (c.hp > 0) {
+      h.sfx('crack');
+      h.score(200, this.x, c.cy - 30);
+      h.popup(`${c.hp}`, this.x, c.cy - 40, '#fff2b0');
+      h.shake(2);
+      return;
+    }
+    c.alive = false;
+    c.seg.active = false;
+    h.sfx('free');
+    h.fx('free', this.x, c.cy, 30);
+    h.fx('stone', this.x, c.cy, 16);
+    h.shake(7);
+    h.hitstop(0.09);
+    if (this.bouletId) h.freeBoulet(this.bouletId, this.x, c.cy, undefined, this.life);
+  }
+}
+
+/** Automate souffleur : temps de gonflage, de souffle, portée et demi-ouverture du cône. */
+export const BLOW_CHARGE = 0.9;
+export const BLOW_TIME = 1.4;
+export const BLOW_RANGE = 280;
+export const BLOW_HALF = 0.5;
+
+/**
+ * Automate souffleur : il patrouille, gonfle son soufflet (on le voit venir),
+ * puis souffle un cône d'air vers le trou pour y pousser le boulet.
+ */
+export class Automaton extends Enemy {
+  readonly kind = 'automaton';
+  protected readonly bounty = 2000;
+  private readonly x0: number;
+  private walk = 0;
+  dir = 1;
+  state: 'walk' | 'charge' | 'blow' = 'walk';
+  stateT = 0;
+  /** Direction du souffle (radians). */
+  aim = Math.PI / 2;
+  constructor(
+    room: number,
+    x: number,
+    y: number,
+    id: string,
+    public dx: number,
+    public period: number,
+    hp: number,
+    public power: number,
+    /** Le trou visé (monde). */
+    private readonly drainX: number,
+    private readonly drainY: number,
+  ) {
+    super(room, x, y, id, hp, 20, 420);
+    this.x0 = x;
+    this.aim = Math.atan2(drainY - y, drainX - x);
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    if (!this.alive) {
+      this.state = 'walk';
+      this.stateT = 0;
+      return;
+    }
+    this.stateT += dt;
+    if (this.state === 'walk') {
+      this.walk += dt;
+      const nx = this.x0 + Math.sin((this.walk / this.period) * Math.PI * 2) * this.dx;
+      this.body.vx = (nx - this.x) / Math.max(dt, 1e-6);
+      if (Math.abs(nx - this.x) > 1e-4) this.dir = nx > this.x ? 1 : -1;
+      this.x = this.body.x = nx;
+      if (this.stateT >= this.period) {
+        this.state = 'charge';
+        this.stateT = 0;
+        if (h.near(this.room)) h.sfx('steam', 0.3);
+      }
+      return;
+    }
+    this.body.vx = 0;
+    this.aim = Math.atan2(this.drainY - this.y, this.drainX - this.x);
+    if (this.state === 'charge') {
+      if (this.stateT >= BLOW_CHARGE) {
+        this.state = 'blow';
+        this.stateT = 0;
+        if (h.near(this.room)) h.sfx('steam', 0.8);
+      }
+      return;
+    }
+    // Souffle : le cône pousse le boulet vers le trou.
+    const b = h.ballPos();
+    const ox = b.x - this.x;
+    const oy = b.y - this.y;
+    const d = Math.hypot(ox, oy);
+    if (d < BLOW_RANGE && d > 1) {
+      let da = Math.atan2(oy, ox) - this.aim;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) < BLOW_HALF) {
+        const f = this.power * (1 - (d / BLOW_RANGE) * 0.55);
+        h.accelBall(Math.cos(this.aim) * f, Math.sin(this.aim) * f);
+        if (Math.random() < dt * 16) h.fx('steam', b.x, b.y, 1);
+      }
+    }
+    if (this.stateT >= BLOW_TIME) {
+      this.state = 'walk';
+      this.stateT = 0;
+    }
+  }
+}
+
 /** Piston : course, vitesse de sortie, temps de maintien et de retour. */
 export const PISTON_OUT = 0.13;
 export const PISTON_HOLD = 0.35;
@@ -1894,6 +2246,10 @@ export type AnyEntity =
   | RedCoin
   | SteamVent
   | PipeMouth
+  | WallPipe
+  | Automaton
+  | Gear
+  | Train
   | Piston
   | Fan
   | AntiGrav

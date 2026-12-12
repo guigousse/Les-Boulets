@@ -53,7 +53,8 @@ export function future4(): LevelDef {
             spawn: { x: 200, y: 340 },
             elements: [
               { type: 'antigrav', x: 30, y: 80, w: 90, h: 370, period: 4.5, on: 2.8 },
-              { type: 'steamVent', x: 260, y: 280, w: 70, h: 160, period: 3, on: 1.1 },
+              { type: 'wallPipe', id: 'n-in', side: 'right', y: 400, mode: 'open', to: 'n-out' },
+              { type: 'wallPipe', id: 'n-out', side: 'left', y: 160, mode: 'open' },
               { type: 'cage', bouletId: 'b2', x: 295, y: 160, hp: 2 },
               { type: 'bumper', x: 170, y: 300, r: 20 },
               { type: 'coins', path: [75, 420, 75, 180], n: 4 },

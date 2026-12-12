@@ -45,6 +45,7 @@ describe('aucun blocage du boulet', () => {
             const s = sectionSession(def, si);
             const b = s.ball;
             s.spawnTimer = 0;
+            s.cannon = null;
             b.frozen = false;
             b.x = x;
             b.y = wy;
@@ -75,6 +76,7 @@ describe('aucun blocage du boulet', () => {
           const cx = r.entry === 'left' ? 40 : 360;
           const b = s.ball;
           s.spawnTimer = 0;
+          s.cannon = null;
           b.frozen = false;
           b.x = cx;
           b.y = r.originY + 660;
