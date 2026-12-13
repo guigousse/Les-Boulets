@@ -165,7 +165,7 @@ const LEVEL1_REPRISES: Record<string, string[]> = { steam: ['guard'] };
 const ERAS: { id: string; own: string[]; reprises: string[]; knight: string }[] = [
   { id: 'egypt', own: ['mirror', 'guard', 'quicksand', 'vortex', 'sunbeam', 'scarab', 'sunGlyph', 'hourglass', 'sandGate'], reprises: [], knight: 'tonnerre' },
   { id: 'medieval', own: ['guard', 'swordsman', 'crossbow', 'forge', 'gateButton', 'sideGate', 'roamer', 'mage'], reprises: ['mirror'], knight: 'aimant' },
-  { id: 'steam', own: ['wallPipe', 'automaton', 'gear', 'train'], reprises: ['mirror', 'guard'], knight: 'vapeur' },
+  { id: 'steam', own: ['wallPipe', 'automaton', 'gear', 'train', 'ramp', 'steamVent', 'piston', 'pipe', 'fan'], reprises: ['mirror', 'guard'], knight: 'vapeur' },
   { id: 'future', own: ['antigrav', 'forceField', 'booster'], reprises: ['mirror', 'guard', 'wallPipe'], knight: 'nova' },
 ];
 

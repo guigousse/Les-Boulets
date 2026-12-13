@@ -5,8 +5,9 @@ import { lane } from '../patterns';
  * Ère 4 — Niveau 3 : « L'Usine à Ressorts ». Nouveauté : les automates
  * souffleurs, qui gonflent leur soufflet puis soufflent le boulet vers le trou.
  *   1A–1B  Les Ateliers    un automate, puis un tuyau raccourci vers la sortie
- *   2      La Chaîne       2 jauges en 16 s, au fond de conduites brûlantes,
- *                          malgré l'automate
+ *   2      La Chaîne       nouveautés : le jet de vapeur et le piston, qui
+ *                          projettent le boulet au bon moment ; 2 jauges en
+ *                          16 s, malgré l'automate
  *   3A–3B  Le Beffroi      une échelle de trois engrenages, puis l'automate
  *                         et la jauge cachée
  */
@@ -64,9 +65,15 @@ export function steam3(): LevelDef {
             spawn: { x: 200, y: 340 },
             elements: [
               { type: 'automaton', id: 'a-2', x: 200, y: 160, dx: 55, period: 3.2, hp: 4, respawn: 8 },
-              ...lane('g-1', 108, 200, 305, 56, 'gauge', { deadlyTop: 44 }),
-              ...lane('g-2', 302, 200, 305, 56, 'gauge', { deadlyTop: 44 }),
-              { type: 'cage', bouletId: 'b3', x: 200, y: 300, hp: 2 },
+              // À gauche, un jet de vapeur souffle par à-coups vers la jauge :
+              // y entrer quand il siffle. À droite, un piston frappe en biais
+              // vers l'autre jauge : passer devant au bon moment.
+              { type: 'steamVent', x: 40, y: 170, w: 64, h: 130, dir: 'up', period: 3, on: 1 },
+              { type: 'target', id: 'g-1', x: 72, y: 95, variant: 'gauge' },
+              { type: 'piston', x: 262, y: 310, angle: -72, len: 40, period: 2.4 },
+              { type: 'target', id: 'g-2', x: 325, y: 105, variant: 'gauge' },
+              { type: 'block', shape: 'triangle', x: 350, y: 260, w: 50, h: 50, angle: 180 },
+              { type: 'cage', bouletId: 'b3', x: 165, y: 300, hp: 2 },
               { type: 'wallPipe', id: 'h-asp', side: 'right', y: 380, mode: 'suck', period: 3.8, on: 1.2 },
               { type: 'coins', path: [60, 430, 60, 340], n: 4 },
               { type: 'hint', x: 200, y: 440, text: '2 jauges en 16 s', icon: 'timer' },

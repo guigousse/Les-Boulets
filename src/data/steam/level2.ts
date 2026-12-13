@@ -3,10 +3,11 @@ import { lane } from '../patterns';
 
 /**
  * Ère 4 — Niveau 2 : « Les Tuyauteries ». Tuyaux qui aspirent, tuyaux qui
- * crachent, et un premier engrenage chargé de pièces.
+ * crachent, un premier engrenage chargé de pièces et la première rampe.
  *   1  Le Collecteur   un tuyau aspire le boulet jusque dans la niche de la jauge ;
  *                      l'autre jauge au fond d'une conduite brûlante
- *   2  La Colonne      un engrenage monte-charge : éjecter au bon moment
+ *   2  La Colonne      nouveauté : la rampe. Y entrer bien droit ouvre la
+ *                      sortie ; l'engrenage monte-charge mène à la cage
  *   3  Le Réservoir    le portail est muré : un seul tuyau (aller-retour) y mène
  */
 export function steam2(): LevelDef {
@@ -48,19 +49,21 @@ export function steam2(): LevelDef {
         kind: 'puzzle',
         ambience: 'pipes',
         checkpoint: true,
+        puzzles: [{ id: 'p-colonne', kind: 'all', targets: ['rp'] }],
         rooms: [
           {
             id: '2',
             label: '2',
-            exit: { side: 'left' },
+            exit: { side: 'left', requires: 'p-colonne' },
             spawn: { x: 200, y: 340 },
             elements: [
               { type: 'gear', x: 270, y: 300, r: 70, speed: 0.15, coins: 3 },
               { type: 'wallPipe', id: 'k-jet-l', side: 'left', y: 380, mode: 'steam', period: 3.4, on: 1.1 },
-              { type: 'cage', bouletId: 'b2', x: 110, y: 140, hp: 2 },
-              { type: 'bumper', x: 120, y: 290, r: 20 },
-              { type: 'coins', path: [200, 160, 300, 120], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: 'Éjecte vers la cage', icon: 'steam' },
+              // La première rampe : il faut y entrer bien droit, et vite.
+              { type: 'ramp', id: 'rp', x: 115, y: 290, angle: -90, path: [115, 150, 150, 80, 230, 60, 300, 80] },
+              { type: 'cage', bouletId: 'b2', x: 330, y: 150, hp: 2 },
+              { type: 'coins', path: [180, 170, 250, 140], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Monte la rampe', icon: 'ramp' },
             ],
           },
         ],

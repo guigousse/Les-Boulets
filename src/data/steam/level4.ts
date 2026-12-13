@@ -5,8 +5,9 @@ import { lane } from '../patterns';
  * Ère 4 — Niveau 4 : « Le Dirigeable ». Tuyaux et automates maîtrisés ;
  * reprises : un mécanicien à renverser, un miroir entre deux étages.
  *   1      La Passerelle   le mécanicien et la jauge, un jet pour viser
- *   2A–2B  La Nacelle      tuyau ou miroir pour monter ; deux jauges au fond
- *                          de conduites brûlantes
+ *   2A–2B  La Nacelle      nouveautés : le tube pneumatique (ou le miroir)
+ *                          pour monter, puis la soufflerie orientable qui
+ *                          porte le boulet vers l'une ou l'autre jauge
  *   3      Le Gouvernail   l'automate et 2 jauges (en conduite) en 24 s
  */
 export function steam4(): LevelDef {
@@ -53,8 +54,10 @@ export function steam4(): LevelDef {
             exit: { side: 'left' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'wallPipe', id: 'n-in', side: 'right', y: 290, mode: 'open', to: 'n-out' },
-              { type: 'wallPipe', id: 'n-out', side: 'left', y: 210, mode: 'open' },
+              // Tube pneumatique : la bouche aspire le boulet et le recrache
+              // par la sortie, de l'autre côté, vers le haut.
+              { type: 'pipe', id: 'n-in', x: 325, y: 290, out: 0, to: 'n-out', via: [365, 290, 365, 470, 35, 470, 35, 250] },
+              { type: 'pipe', id: 'n-out', x: 60, y: 250, out: -65, power: 1250 },
               { type: 'mirror', id: 'm-bas', x: 290, y: 330, to: 'm-haut' },
               { type: 'cage', bouletId: 'b2', x: 190, y: 160, hp: 2 },
               { type: 'coins', path: [180, 420, 180, 260], n: 4 },
@@ -66,10 +69,13 @@ export function steam4(): LevelDef {
             label: '2B',
             exit: { side: 'right', requires: 'p-nacelle' },
             elements: [
-              { type: 'mirror', id: 'm-haut', x: 200, y: 400, to: 'm-bas' },
-              ...lane('g-3', 108, 125, 232, 56, 'gauge', { deadlyTop: 44 }),
-              ...lane('g-4', 292, 125, 232, 56, 'gauge', { deadlyTop: 44 }),
-              { type: 'automaton', id: 'a-n', x: 200, y: 260, dx: 50, period: 3.6, hp: 4, respawn: 8 },
+              { type: 'mirror', id: 'm-haut', x: 300, y: 400, to: 'm-bas' },
+              // La soufflerie : son vent porte le boulet vers une jauge ; un
+              // coup la fait pivoter vers l'autre.
+              { type: 'fan', x: 200, y: 300, angles: [-133, -47], range: 260 },
+              { type: 'target', id: 'g-3', x: 70, y: 115, variant: 'gauge' },
+              { type: 'target', id: 'g-4', x: 330, y: 115, variant: 'gauge' },
+              { type: 'block', shape: 'rect', x: 200, y: 120, w: 70, h: 20 },
               { type: 'coins', path: [80, 330, 200, 320, 320, 330], n: 5 },
             ],
           },
