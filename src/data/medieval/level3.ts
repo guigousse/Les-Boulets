@@ -8,7 +8,8 @@ import { lane, mirrorLane } from '../patterns';
  *                          gardent la montée
  *   2      La Loge         l'archer caché, par le miroir (au fond d'un
  *                          couloir de pointes)
- *   3A–3B  Le Champ Clos   grimper, puis archer et chevalier
+ *   3A–3B  Le Champ Clos   grimper, puis l'archer et le premier mage : il
+ *                          gèle les flippers ; on le touche entre les créneaux
  */
 export function medieval3(): LevelDef {
   return {
@@ -84,7 +85,7 @@ export function medieval3(): LevelDef {
         kind: 'ascent',
         ambience: 'joust',
         checkpoint: true,
-        puzzles: [{ id: 'p-clos', kind: 'all', targets: ['a-3', 'k-1'] }],
+        puzzles: [{ id: 'p-clos', kind: 'all', targets: ['a-3', 'mg'] }],
         rooms: [
           {
             id: '3A',
@@ -104,12 +105,15 @@ export function medieval3(): LevelDef {
             label: '3B',
             elements: [
               { type: 'portal', x: 200, y: 75, requires: 'p-clos' },
-              { type: 'crossbow', id: 'a-3', x: 200, y: 170, period: 3.5, hp: 3 },
-              { type: 'swordsman', id: 'k-1', x: 200, y: 300, dx: 80, hp: 4 },
-              { type: 'cage', bouletId: 'b4', x: 70, y: 220, hp: 3 },
-              { type: 'jar', x: 330, y: 110, coins: 8 },
+              // La tribune du mage : on l'atteint en contournant les créneaux.
+              { type: 'block', shape: 'rect', x: 120, y: 215, w: 90, h: 22 },
+              { type: 'block', shape: 'rect', x: 280, y: 215, w: 90, h: 22 },
+              { type: 'mage', id: 'mg', spell: 'frost', x: 200, y: 150, dx: 40, period: 7, duration: 4, hp: 3 },
+              { type: 'crossbow', id: 'a-3', x: 320, y: 300, period: 3.5, hp: 3 },
+              { type: 'cage', bouletId: 'b4', x: 70, y: 130, hp: 3 },
+              { type: 'jar', x: 330, y: 120, coins: 8 },
               { type: 'coins', path: [150, 390, 250, 390], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: 'Archer et chevalier', icon: 'bow' },
+              { type: 'hint', x: 200, y: 440, text: 'Fais taire le mage', icon: 'sword' },
             ],
           },
         ],

@@ -3,8 +3,9 @@ import { laneWalls, mirrorLane } from '../patterns';
 
 /**
  * Ère 3 — Niveau 4 : « Le Donjon ». Tous les ennemis, avec parois et miroirs.
- *   1      La Herse       deux soldats ; une cage murée entre deux rangs de
- *                         pointes
+ *   1      La Herse       nouveauté : le bouton lève la herse, le geôlier
+ *                         sort ; renversé, il lâche la clé de la salle. Une
+ *                         cage murée entre deux rangs de pointes
  *   2A–2B  L'Escalier     archer et chevalier ; l'archer caché derrière un
  *                         miroir, au fond d'un couloir de pointes
  *   3      La Salle d'Armes   toute la garnison
@@ -20,7 +21,7 @@ export function medieval4(): LevelDef {
         name: 'La Herse',
         kind: 'enemies',
         ambience: 'dungeon',
-        puzzles: [{ id: 'p-herse', kind: 'all', targets: ['s-1', 's-2'] }],
+        puzzles: [{ id: 'p-herse', kind: 'all', targets: ['cle'] }],
         rooms: [
           {
             id: '1',
@@ -31,12 +32,15 @@ export function medieval4(): LevelDef {
               ...laneWalls(200, 75, 170, 120, { deadly: true }),
               { type: 'crackedWall', x1: 140, y1: 170, x2: 260, y2: 170, hp: 3 },
               { type: 'cage', bouletId: 'b1', x: 200, y: 122, hp: 2 },
-              { type: 'guard', id: 's-1', x: 110, y: 240, dx: 40, period: 4, hp: 3 },
-              { type: 'guard', id: 's-2', x: 290, y: 240, dx: 40, period: 4.5, hp: 3 },
-              { type: 'bumper', x: 200, y: 330, r: 20 },
-              { type: 'coins', path: [60, 420, 60, 300], n: 3 },
-              { type: 'coins', path: [340, 420, 340, 300], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: 'Renverse les 2 soldats', icon: 'guard' },
+              // Le bouton lève la herse ; le geôlier sort et rôde. Renversé,
+              // il lâche la clé de la salle : il faut aller la ramasser.
+              { type: 'gateButton', id: 'h-1', x: 325, y: 125 },
+              { type: 'sideGate', id: 'h-1', side: 'left', y: 250 },
+              { type: 'roamer', id: 'ge', x: 70, y: 205, w: 260, h: 140, hp: 5, gate: 'h-1', key: 'cle' },
+              { type: 'bumper', x: 200, y: 380, r: 18 },
+              { type: 'coins', path: [60, 420, 60, 320], n: 3 },
+              { type: 'coins', path: [340, 420, 340, 220], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: 'Lève la herse', icon: 'key' },
             ],
           },
         ],

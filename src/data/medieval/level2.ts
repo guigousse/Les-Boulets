@@ -5,8 +5,9 @@ import { lane } from '../patterns';
  * Ère 3 — Niveau 2 : « La Forge ». Nouveaux ennemis : les chevaliers à
  * l'épée, qui renvoient le boulet n'importe où quand il passe à portée.
  *   1  L'Enclume      un chevalier
- *   2  Les Soufflets  chevalier, soldat, et un blason au fond d'un couloir
- *                     de pointes
+ *   2  Les Soufflets  nouveauté : la forge. Le boulet y prend feu, et seul
+ *                     un boulet en feu allume les deux braseros ; un chevalier
+ *                     garde la salle
  *   3  Le Four        deux chevaliers, un soldat, et la cloche entre les
  *                     pointes
  */
@@ -45,7 +46,7 @@ export function medieval2(): LevelDef {
         kind: 'enemies',
         ambience: 'forge',
         checkpoint: true,
-        puzzles: [{ id: 'p-soufflets', kind: 'all', targets: ['k-1', 's-1', 'bl'] }],
+        puzzles: [{ id: 'p-soufflets', kind: 'all', targets: ['k-1', 'br-1', 'br-2'] }],
         rooms: [
           {
             id: '2',
@@ -53,12 +54,18 @@ export function medieval2(): LevelDef {
             exit: { side: 'left', requires: 'p-soufflets' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'swordsman', id: 'k-1', x: 190, y: 180, dx: 60, hp: 4 },
-              { type: 'guard', id: 's-1', x: 200, y: 310, dx: 70, period: 4.5, hp: 3 },
-              ...lane('bl', 296, 205, 300, 58, 'crest', { deadlyTop: 44 }),
-              { type: 'cage', bouletId: 'b2', x: 330, y: 100, hp: 2 },
-              { type: 'coins', path: [60, 420, 60, 200], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: 'Gardes et blason', icon: 'sword' },
+              // La forge, au fond de son âtre : le boulet qui la traverse prend
+              // feu (6 s) ; seul un boulet en feu allume un brasero, et un
+              // brasero allumé rallume le boulet.
+              { type: 'wall', points: [115, 20, 115, 205] },
+              { type: 'forge', x: 30, y: 110, w: 75, h: 85 },
+              { type: 'target', id: 'br-1', x: 205, y: 95, variant: 'brazier' },
+              { type: 'target', id: 'br-2', x: 320, y: 190, variant: 'brazier' },
+              { type: 'swordsman', id: 'k-1', x: 230, y: 285, dx: 60, hp: 4 },
+              { type: 'cage', bouletId: 'b2', x: 330, y: 95, hp: 2 },
+              { type: 'bumper', x: 120, y: 360, r: 16 },
+              { type: 'coins', path: [60, 420, 60, 240], n: 5 },
+              { type: 'hint', x: 200, y: 440, text: 'Le brasero veut du feu', icon: 'fire' },
             ],
           },
         ],

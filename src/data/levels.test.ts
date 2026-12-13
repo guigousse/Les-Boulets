@@ -16,7 +16,7 @@ function validate(def: LevelDef): void {
     elements(def).flatMap((e) =>
       e.type === 'roamer'
         ? [e.id, ...(e.key ? [e.key] : [])]
-        : e.type === 'target' || (e.type === 'ramp' && !!e.id) || e.type === 'sunGlyph' || e.type === 'guard' || e.type === 'automaton' || e.type === 'swordsman' || e.type === 'crossbow'
+        : e.type === 'target' || (e.type === 'ramp' && !!e.id) || e.type === 'sunGlyph' || e.type === 'guard' || e.type === 'automaton' || e.type === 'swordsman' || e.type === 'crossbow' || e.type === 'mage'
           ? [e.id]
           : [],
     ),
@@ -164,7 +164,7 @@ const LEVEL1_REPRISES: Record<string, string[]> = { steam: ['guard'] };
 
 const ERAS: { id: string; own: string[]; reprises: string[]; knight: string }[] = [
   { id: 'egypt', own: ['mirror', 'guard', 'quicksand', 'vortex', 'sunbeam', 'scarab', 'sunGlyph', 'hourglass', 'sandGate'], reprises: [], knight: 'tonnerre' },
-  { id: 'medieval', own: ['guard', 'swordsman', 'crossbow'], reprises: ['mirror'], knight: 'aimant' },
+  { id: 'medieval', own: ['guard', 'swordsman', 'crossbow', 'forge', 'gateButton', 'sideGate', 'roamer', 'mage'], reprises: ['mirror'], knight: 'aimant' },
   { id: 'steam', own: ['wallPipe', 'automaton', 'gear', 'train'], reprises: ['mirror', 'guard'], knight: 'vapeur' },
   { id: 'future', own: ['antigrav', 'forceField', 'booster'], reprises: ['mirror', 'guard', 'wallPipe'], knight: 'nova' },
 ];
