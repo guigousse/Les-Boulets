@@ -198,3 +198,36 @@ describe('ère finale : aucune salle ne se saute', () => {
     expect(rooms.length, def.id).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe('cibles : un identifiant par cible dans tout le niveau', () => {
+  const all = WORLDS.flatMap((w) => w.levels).filter((l) => l.load);
+  test.each(all.map((l) => [l.id, l] as const))('%s', (_id, lvl) => {
+    // Deux cibles de sections différentes au même nom partageraient leur état.
+    const def = lvl.load!();
+    const seen = new Map<string, string>();
+    for (const sec of def.sections)
+      for (const r of sec.rooms)
+        for (const e of r.elements) {
+          if (e.type !== 'target') continue;
+          const prev = seen.get(e.id);
+          if (prev !== undefined) expect(prev, `${def.id} : cible ${e.id} en double`).toBe(sec.id);
+          seen.set(e.id, sec.id);
+        }
+  });
+});
+
+describe('progression : la précision arrive après le niveau de découverte', () => {
+  test('le tout premier niveau n’a ni paroi mortelle ni couloir', () => {
+    const def = WORLDS[0]!.levels[0]!.load!();
+    const els = def.sections.flatMap((s) => s.rooms.flatMap((r) => r.elements));
+    expect(els.some((e) => e.type === 'hazard')).toBe(false);
+  });
+  test('chaque ère, après la première, a des parois mortelles dès son niveau 2', () => {
+    for (const w of WORLDS) {
+      const lv = w.levels.filter((l) => l.load);
+      if (lv.length < 2) continue;
+      const hasHazard = (l: (typeof lv)[number]) => l.load!().sections.some((s) => s.rooms.some((r) => r.elements.some((e) => e.type === 'hazard')));
+      expect(lv.slice(w === WORLDS[0] ? 2 : 1).some(hasHazard), w.id).toBe(true);
+    }
+  });
+});

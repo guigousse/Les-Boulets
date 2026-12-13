@@ -41,10 +41,12 @@ Les 25 niveaux ont été **refaits de zéro** (plan : [docs/refonte.md](docs/ref
 | Niveau | Nouveauté | Sections |
 |---|---|---|
 | 1. Le Temple des Lierres | flippers, bumpers, cages, cibles | Parvis · Cour des Soleils · Sanctuaire |
-| 2. Les Jardins Suspendus | le chrono, les portes d'alcôve | Alcôve · Terrasse · Belvédère |
-| 3. La Cascade d'Obsidienne | l'ascension (salles empilées), les parois fissurées | Montée · Grotte · Sommet |
-| 4. Le Marché des Plumes | toutes les bases ensemble | Étal · Galeries · Pyramide |
+| 2. Les Jardins Suspendus | le chrono, les portes d'alcôve, les couloirs de tir (une cible qui se vise) | Alcôve · Terrasse · Belvédère |
+| 3. La Cascade d'Obsidienne | l'ascension (salles empilées), les parois fissurées, la première lave (une paroi qui brûle le boulet) | Montée · Grotte · Sommet |
+| 4. Le Marché des Plumes | toutes les bases ensemble, les couloirs de lave | Étal · Galeries · Pyramide |
 | 5. Le Serpent de Jade | premier boss : une garde différente à chaque phase | Arène |
+
+Chaque ère suivante reprend l'adresse dès son niveau 1 (couloirs de tir, plus étroits d'ère en ère) et ses parois mortelles dès le niveau 2 : braises, pointes, conduites brûlantes, lasers.
 
 | Ère | Mécanique | Reprises | Boss |
 |---|---|---|---|
@@ -66,11 +68,12 @@ src/
 │   ├── geometry.ts    coque standard d’une sous-zone (murs, flippers, couloirs, trous, courants ascendants)
 │   ├── worlds.ts      5 mondes × 5 niveaux, thèmes, ordre de déblocage
 │   ├── knights.ts     chevaliers boulets et pouvoirs
+│   ├── patterns.ts    motifs d’adresse : couloirs de tir (lane, mirrorLane), au fond mortel au besoin
 │   └── aztec/         level1.ts, level5-boss.ts
 ├── game/            règles
 │   ├── scoring.ts     RunState : score, combo, multiplicateur, boulets disponibles et libérés, snapshot de checkpoint
 │   ├── puzzles.ts     énigmes « all », « timed » et « sequence » (avec réarmement pour les boss)
-│   ├── entities.ts    bumpers, cibles, totems, porteurs, brouilleurs, cages, parois, portes, portail, boss
+│   ├── entities.ts    bumpers, cibles, totems, porteurs, brouilleurs, cages, parois (dont les parois mortelles), portes, portail, boss
 │   ├── level-runtime.ts  empile les sous-zones et instancie colliders et entités en coordonnées monde
 │   ├── session.ts     boucle à pas fixe (120 Hz), hitstop, sections, checkpoints, vidange, canon de relance, temps à battre, fin de niveau
 │   └── progress.ts    records persistants, chevaliers, déblocages (stockage injectable)

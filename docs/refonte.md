@@ -46,6 +46,31 @@ chaque cible tombant en 2 à 10 s de rebonds. Les règles qui en découlent :
   temps qu'il faut au hasard (cible : 20 s ou plus au niveau 1, bien plus ensuite).
 - **La bille roule sur les flippers** (plus de micro-rebonds) : un même geste
   donne le même tir, la visée s'apprend.
+- **Des parois qui tuent.** L'élément `hazard` brûle le boulet au contact : une
+  bille perdue, sans ange gardien ni bouclier. Son dessin change avec l'ère :
+  lave, braises, pointes, conduite brûlante, laser. On le pose surtout au fond
+  des couloirs (`lane(..., { deadlyTop })`) : un muret protège la face
+  extérieure et l'entrée reste sûre, si bien que seul un tir de travers, qui
+  rebondit dans le couloir, brûle. Les tirs précis ne brûlent jamais. Une paroi
+  de lave sur un bord de la table, elle, tue au hasard (le boulet longe les
+  murs) : à éviter.
+- **Progression.** Le tout premier niveau reste de la découverte (ni couloir ni
+  lave). Ensuite, chaque ère reprend la précision dès son niveau 1 (couloirs
+  simples), et les parois mortelles arrivent dès son niveau 2. La largeur des
+  couloirs se resserre d'ère en ère : 64, 60, 58, 56 puis 52 px. Les boss
+  gardent des couloirs sans lave ou à peine (leurs cibles disparaissent d'une
+  phase à l'autre, et un couloir vide piégerait).
+- **Variantes.** En Égypte, les miroirs vers les niches sont au fond de
+  couloirs (`mirrorLane`). Au Moyen Âge, blasons et cloches au fond de couloirs
+  de pointes s'ajoutent aux ennemis. Pas de couloir de lave dans une salle à
+  séquence : la cible cachée laisse un couloir vide et mortel.
+- **Pièges de level design à connaître.** Le toit d'un couloir ne doit pas
+  former, avec un mur ou une cible voisins, un creux plus étroit que la bille
+  (26 px) : elle s'y coince. Le test anti-blocage le signale. Deux cibles de
+  sections différentes ne partagent jamais un identifiant.
+- **Audit.** `AUDIT=1 AUDIT_WHERE=1 AUDIT_LEVEL=egypt-2 npx vitest run
+  src/game/audit.test.ts` donne, pour un joueur au hasard, les victoires, la
+  section atteinte et où le boulet est perdu.
 
 ## Visuels
 

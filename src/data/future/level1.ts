@@ -1,12 +1,15 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
  * Ère 5 — Niveau 1 : « Le Quai Orbital ». Nouveauté : la gravité variable.
  * Une bulle d'apesanteur s'allume par intervalles : le boulet y flotte vers le
  * haut. Ère finale : aucune sortie n'est libre, chaque salle se mérite.
  *   1      Le Sas                deux nœuds (dont un mobile) ouvrent le sas
- *   2A–2B  La Navette            deux bulles tour à tour ; puis 3 nœuds en 14 s
- *   3A–3B  La Rampe de Lancement un nœud muré ; puis 4 nœuds en 18 s
+ *   2A–2B  La Navette            deux bulles tour à tour ; puis 3 nœuds en 14 s,
+ *                                dont deux au fond de couloirs
+ *   3A–3B  La Rampe de Lancement un nœud muré ; puis 4 nœuds en 18 s, dont
+ *                                deux en couloir
  */
 export function future1(): LevelDef {
   return {
@@ -74,11 +77,11 @@ export function future1(): LevelDef {
             exit: { side: 'right', requires: 'p-amarrage' },
             elements: [
               { type: 'antigrav', x: 150, y: 160, w: 100, h: 290, period: 4, on: 2.2 },
-              { type: 'target', id: 'n-5', x: 95, y: 230, variant: 'node' },
-              { type: 'target', id: 'n-6', x: 305, y: 230, variant: 'node' },
+              ...lane('n-5', 98, 182, 292, 52, 'node'),
+              ...lane('n-6', 302, 182, 292, 52, 'node'),
               { type: 'target', id: 'n-7', x: 200, y: 100, variant: 'node', dx: 70, period: 3.6 },
-              { type: 'bumper', x: 130, y: 350, r: 18 },
-              { type: 'bumper', x: 270, y: 350, r: 18 },
+              { type: 'bumper', x: 168, y: 375, r: 18 },
+              { type: 'bumper', x: 232, y: 375, r: 18 },
               { type: 'coins', path: [95, 160, 200, 140, 305, 160], n: 4 },
               { type: 'hint', x: 200, y: 440, text: '3 nœuds en 14 s', icon: 'timer' },
             ],
@@ -120,8 +123,8 @@ export function future1(): LevelDef {
             elements: [
               { type: 'portal', x: 200, y: 70, requires: 'p-lancement' },
               { type: 'antigrav', x: 150, y: 170, w: 100, h: 280, period: 4.5, on: 2.6 },
-              { type: 'target', id: 'n-10', x: 90, y: 250, variant: 'node' },
-              { type: 'target', id: 'n-11', x: 310, y: 250, variant: 'node' },
+              ...lane('n-10', 98, 205, 305, 52, 'node'),
+              ...lane('n-11', 302, 205, 305, 52, 'node'),
               { type: 'target', id: 'n-12', x: 110, y: 120, variant: 'node', dx: 35, period: 3 },
               { type: 'target', id: 'n-13', x: 290, y: 120, variant: 'node', dx: 35, period: 3 },
               { type: 'cage', bouletId: 'b4', x: 200, y: 330, hp: 3 },

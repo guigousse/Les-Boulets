@@ -1,11 +1,13 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
  * Ère 4 — Niveau 4 : « Le Dirigeable ». Tuyaux et automates maîtrisés ;
  * reprises : un mécanicien à renverser, un miroir entre deux étages.
  *   1      La Passerelle   le mécanicien et la jauge, un jet pour viser
- *   2A–2B  La Nacelle      tuyau ou miroir pour monter ; deux jauges
- *   3      Le Gouvernail   l'automate et 2 jauges en 22 s
+ *   2A–2B  La Nacelle      tuyau ou miroir pour monter ; deux jauges au fond
+ *                          de conduites brûlantes
+ *   3      Le Gouvernail   l'automate et 2 jauges (en conduite) en 24 s
  */
 export function steam4(): LevelDef {
   return {
@@ -43,7 +45,7 @@ export function steam4(): LevelDef {
         kind: 'ascent',
         ambience: 'airship',
         checkpoint: true,
-        puzzles: [{ id: 'p-nacelle', kind: 'all', targets: ['g-1', 'g-2'] }],
+        puzzles: [{ id: 'p-nacelle', kind: 'all', targets: ['g-3', 'g-4'] }],
         rooms: [
           {
             id: '2A',
@@ -65,8 +67,8 @@ export function steam4(): LevelDef {
             exit: { side: 'right', requires: 'p-nacelle' },
             elements: [
               { type: 'mirror', id: 'm-haut', x: 200, y: 400, to: 'm-bas' },
-              { type: 'target', id: 'g-1', x: 110, y: 170, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 290, y: 170, variant: 'gauge' },
+              ...lane('g-3', 108, 125, 232, 56, 'gauge', { deadlyTop: 44 }),
+              ...lane('g-4', 292, 125, 232, 56, 'gauge', { deadlyTop: 44 }),
               { type: 'automaton', id: 'a-n', x: 200, y: 260, dx: 50, period: 3.6, hp: 4, respawn: 8 },
               { type: 'coins', path: [80, 330, 200, 320, 320, 330], n: 5 },
             ],
@@ -79,7 +81,7 @@ export function steam4(): LevelDef {
         kind: 'sprint',
         ambience: 'airship',
         checkpoint: true,
-        puzzles: [{ id: 'p-gouvernail', kind: 'timed', targets: ['g-1', 'g-2', 'a-g'], window: 22 }],
+        puzzles: [{ id: 'p-gouvernail', kind: 'timed', targets: ['g-5', 'g-6', 'a-g'], window: 24 }],
         rooms: [
           {
             id: '3',
@@ -87,14 +89,14 @@ export function steam4(): LevelDef {
             spawn: { x: 200, y: 340 },
             elements: [
               { type: 'portal', x: 200, y: 70, requires: 'p-gouvernail' },
-              { type: 'automaton', id: 'a-g', x: 200, y: 210, dx: 70, period: 3.2, hp: 3, respawn: 6 },
-              { type: 'target', id: 'g-1', x: 70, y: 200, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 330, y: 200, variant: 'gauge' },
+              { type: 'automaton', id: 'a-g', x: 200, y: 210, dx: 45, period: 3.2, hp: 3, respawn: 6 },
+              ...lane('g-5', 100, 152, 262, 56, 'gauge', { deadlyTop: 44 }),
+              ...lane('g-6', 300, 152, 262, 56, 'gauge', { deadlyTop: 44 }),
               { type: 'wallPipe', id: 'v-jet', side: 'right', y: 320, mode: 'steam', period: 3.4, on: 1.1 },
               { type: 'cage', bouletId: 'b3', x: 200, y: 330, hp: 3 },
-              { type: 'jar', x: 330, y: 110, coins: 8 },
+              { type: 'jar', x: 352, y: 72, coins: 8 },
               { type: 'coins', path: [150, 400, 250, 400], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: '3 coups en 22 s', icon: 'timer' },
+              { type: 'hint', x: 200, y: 440, text: '3 coups en 24 s', icon: 'timer' },
             ],
           },
         ],

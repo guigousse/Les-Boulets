@@ -5,9 +5,9 @@ import { lane } from '../patterns';
  * Ère 1 — Niveau 5 (boss) : « Le Serpent de Jade ». Toucher les cristaux
  * ouvre sa garde ; chaque coup porté pendant ce temps l'entame.
  *   Phase 1 : deux cristaux, sans hâte.
- *   Phase 2 : trois cristaux en 12 s.
+ *   Phase 2 : trois cristaux en 15 s.
  *   Phase 3 : les trois cristaux dans l'ordre (un seul visible à la fois).
- * Les cristaux des flancs sont au fond de couloirs de lave : tir franc exigé.
+ * Les cristaux des flancs sont au fond de couloirs : tir franc exigé.
  * Vaincu, il libère le Chevalier Brise-Roc.
  */
 export function level5Boss(): LevelDef {
@@ -22,8 +22,8 @@ export function level5Boss(): LevelDef {
         kind: 'boss',
         ambience: 'dusk',
         puzzles: [
-          { id: 'p-1', kind: 'timed', targets: ['cr-l', 'cr-r'], window: 20, rearmAfter: 8 },
-          { id: 'p-2', kind: 'timed', targets: ['cr-l', 'cr-c', 'cr-r'], window: 12, rearmAfter: 8 },
+          { id: 'p-1', kind: 'timed', targets: ['cr-l', 'cr-r'], window: 24, rearmAfter: 8 },
+          { id: 'p-2', kind: 'timed', targets: ['cr-l', 'cr-c', 'cr-r'], window: 15, rearmAfter: 8 },
           { id: 'p-3', kind: 'sequence', targets: ['cr-c', 'cr-l', 'cr-r'], rearmAfter: 8 },
         ],
         rooms: [
@@ -42,16 +42,16 @@ export function level5Boss(): LevelDef {
                   hp: 6,
                   vulnerableWhen: 'p-1',
                   phases: ['p-1', 'p-2', 'p-3'],
-                  phaseHints: ['', 'Trois cristaux en 12 s', 'Les cristaux, un à un'],
+                  phaseHints: ['', 'Trois cristaux en 15 s', 'Les cristaux, un à un'],
                   rewardKnight: 'brise-roc',
                   bouletId: 'kb1',
                   sweep: 100,
                 },
               },
               { type: 'portal', x: 200, y: 70, requires: 'boss-defeated' },
-              ...lane('cr-l', 98, 250, 360, 62, 'crystal', { deadlyTop: 36 }),
+              ...lane('cr-l', 98, 250, 360, 62, 'crystal'),
               { type: 'target', id: 'cr-c', x: 200, y: 310, variant: 'crystal' },
-              ...lane('cr-r', 302, 250, 360, 62, 'crystal', { deadlyTop: 36 }),
+              ...lane('cr-r', 302, 250, 360, 62, 'crystal'),
               { type: 'bumper', x: 140, y: 400, r: 16 },
               { type: 'bumper', x: 260, y: 400, r: 16 },
               { type: 'jar', x: 75, y: 95, coins: 8 },

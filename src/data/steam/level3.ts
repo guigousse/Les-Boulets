@@ -1,10 +1,12 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
  * Ère 4 — Niveau 3 : « L'Usine à Ressorts ». Nouveauté : les automates
  * souffleurs, qui gonflent leur soufflet puis soufflent le boulet vers le trou.
  *   1A–1B  Les Ateliers    un automate, puis un tuyau raccourci vers la sortie
- *   2      La Chaîne       2 jauges en 15 s malgré l'automate
+ *   2      La Chaîne       2 jauges en 16 s, au fond de conduites brûlantes,
+ *                          malgré l'automate
  *   3A–3B  Le Beffroi      une échelle de trois engrenages, puis l'automate
  *                         et la jauge cachée
  */
@@ -53,7 +55,7 @@ export function steam3(): LevelDef {
         kind: 'sprint',
         ambience: 'factory',
         checkpoint: true,
-        puzzles: [{ id: 'p-chaine', kind: 'timed', targets: ['g-1', 'g-2'], window: 15 }],
+        puzzles: [{ id: 'p-chaine', kind: 'timed', targets: ['g-1', 'g-2'], window: 16 }],
         rooms: [
           {
             id: '2',
@@ -61,13 +63,13 @@ export function steam3(): LevelDef {
             exit: { side: 'left', requires: 'p-chaine' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'automaton', id: 'a-2', x: 200, y: 160, dx: 80, period: 3.2, hp: 4, respawn: 8 },
-              { type: 'target', id: 'g-1', x: 90, y: 250, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 310, y: 250, variant: 'gauge' },
+              { type: 'automaton', id: 'a-2', x: 200, y: 160, dx: 55, period: 3.2, hp: 4, respawn: 8 },
+              ...lane('g-1', 108, 200, 305, 56, 'gauge', { deadlyTop: 44 }),
+              ...lane('g-2', 302, 200, 305, 56, 'gauge', { deadlyTop: 44 }),
               { type: 'cage', bouletId: 'b3', x: 200, y: 300, hp: 2 },
               { type: 'wallPipe', id: 'h-asp', side: 'right', y: 380, mode: 'suck', period: 3.8, on: 1.2 },
-              { type: 'coins', path: [60, 420, 60, 320], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: '2 jauges en 15 s', icon: 'timer' },
+              { type: 'coins', path: [60, 430, 60, 340], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: '2 jauges en 16 s', icon: 'timer' },
             ],
           },
         ],
@@ -78,7 +80,7 @@ export function steam3(): LevelDef {
         kind: 'ascent',
         ambience: 'boiler',
         checkpoint: true,
-        puzzles: [{ id: 'p-beffroi', kind: 'all', targets: ['a-3', 'g-1'] }],
+        puzzles: [{ id: 'p-beffroi', kind: 'all', targets: ['a-3', 'g-3'] }],
         rooms: [
           {
             id: '3A',
@@ -101,7 +103,7 @@ export function steam3(): LevelDef {
             elements: [
               { type: 'portal', x: 200, y: 140, requires: 'p-beffroi' },
               { type: 'automaton', id: 'a-3', x: 200, y: 270, dx: 60, period: 3.5, hp: 5, respawn: 10 },
-              { type: 'target', id: 'g-1', x: 85, y: 125, variant: 'gauge' },
+              { type: 'target', id: 'g-3', x: 85, y: 125, variant: 'gauge' },
               { type: 'wall', points: [130, 60, 130, 200] },
               { type: 'wallPipe', id: 'f-in', side: 'right', y: 330, mode: 'open', to: 'f-out' },
               { type: 'wallPipe', id: 'f-out', side: 'left', y: 120, mode: 'open' },

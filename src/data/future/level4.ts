@@ -1,11 +1,14 @@
 import type { LevelDef } from '../types';
+import { lane, mirrorLane } from '../patterns';
 
 /**
  * Ère 5 — Niveau 4 : « La Ville Néon ». La gravité maîtrisée, avec un peu de
  * tout ce qui précède. Le plus long niveau de l'ère : sept salles, aucune
  * sortie libre.
- *   1A–1B     L'Avenue       trois nœuds dans l'ordre ; puis 3 nœuds en 14 s sous le drone
- *   2A–2C     Les Tours      tuyau, miroir (nœuds dans l'ordre), paroi : monter étage par étage
+ *   1A–1B     L'Avenue       trois nœuds dans l'ordre, deux au fond de couloirs ;
+ *                            puis 3 nœuds en 14 s sous le drone
+ *   2A–2C     Les Tours      tuyau, miroir (au fond d'un couloir laser ; nœuds
+ *                            dans l'ordre), paroi : monter étage par étage
  *   3A–3B     Le Belvédère   trois nœuds sous champ ; puis 5 nœuds en 24 s
  */
 export function future4(): LevelDef {
@@ -32,8 +35,8 @@ export function future4(): LevelDef {
             elements: [
               { type: 'antigrav', x: 130, y: 190, w: 140, h: 260, period: 4.5, on: 2.6 },
               { type: 'forceField', x1: 130, y1: 175, x2: 270, y2: 175, period: 3.4, on: 1.8 },
-              { type: 'target', id: 'n-1', x: 90, y: 260, variant: 'node' },
-              { type: 'target', id: 'n-2', x: 310, y: 260, variant: 'node' },
+              ...lane('n-1', 98, 208, 312, 52, 'node'),
+              ...lane('n-2', 302, 208, 312, 52, 'node'),
               { type: 'target', id: 'n-3', x: 200, y: 110, variant: 'node', dx: 50, period: 3.4 },
               { type: 'cage', bouletId: 'b1', x: 320, y: 120, hp: 3 },
               { type: 'bumper', x: 200, y: 360, r: 18 },
@@ -97,8 +100,8 @@ export function future4(): LevelDef {
               { type: 'wall', points: [260, 20, 260, 160] },
               { type: 'wall', points: [260, 165, 380, 130] },
               { type: 'target', id: 'n-9', x: 330, y: 62, variant: 'node' },
-              { type: 'mirror', id: 'm-n', x: 284, y: 141, to: 'm-f' },
-              { type: 'mirror', id: 'm-f', x: 100, y: 330, to: 'm-n' },
+              { type: 'mirror', id: 'm-n', x: 322, y: 128, to: 'm-f' },
+              ...mirrorLane('m-f', 'm-n', 100, 262, 365, 54, { deadlyTop: 30 }),
               { type: 'target', id: 'n-10', x: 160, y: 110, variant: 'node', dx: 45, period: 3 },
               { type: 'antigrav', x: 120, y: 170, w: 90, h: 280, period: 4.5, on: 2.4 },
               { type: 'bumper', x: 250, y: 260, r: 22 },

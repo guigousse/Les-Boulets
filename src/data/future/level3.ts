@@ -1,11 +1,14 @@
 import type { LevelDef } from '../types';
+import { lane, mirrorLane } from '../patterns';
 
 /**
  * Ère 5 — Niveau 3 : « Le Cœur Quantique ». Bulles et champs, avec les
  * reprises des ères passées (une par salle) : un aspirant, des drones, des
  * miroirs, un jet de vapeur. Nouveauté : l'anneau d'accélération.
- *   1A–1B  Le Réacteur   aspirant et bulle ; puis 3 nœuds en 16 s autour d'un drone
- *   2A–2B  Le Coffre     deux nœuds cachés derrière des miroirs ; puis anneaux et champs
+ *   1A–1B  Le Réacteur   aspirant et bulle ; puis 3 nœuds en 16 s autour d'un
+ *                        drone, dont un au fond d'un couloir laser
+ *   2A–2B  Le Coffre     deux nœuds cachés derrière des miroirs (au fond de
+ *                        couloirs laser) ; puis anneaux et champs
  *   3A–3B  Le Noyau      le drone blindé et deux nœuds ; puis 4 nœuds en 18 s sous les jets
  */
 export function future3(): LevelDef {
@@ -51,7 +54,7 @@ export function future3(): LevelDef {
               { type: 'guard', id: 'd-1', x: 200, y: 230, dx: 110, period: 3.4, hp: 6, respawn: 6 },
               { type: 'antigrav', x: 150, y: 270, w: 100, h: 180, period: 4, on: 2.2 },
               { type: 'target', id: 'n-3', x: 80, y: 150, variant: 'node' },
-              { type: 'target', id: 'n-4', x: 320, y: 150, variant: 'node' },
+              ...lane('n-4', 310, 112, 205, 52, 'node', { deadlyTop: 30 }),
               { type: 'target', id: 'n-5', x: 200, y: 90, variant: 'node', dx: 60, period: 3 },
               { type: 'bumper', x: 110, y: 340, r: 18 },
               { type: 'bumper', x: 290, y: 340, r: 18 },
@@ -86,13 +89,13 @@ export function future3(): LevelDef {
               { type: 'target', id: 'n-7', x: 100, y: 75, variant: 'node' },
               { type: 'target', id: 'n-6', x: 320, y: 80, variant: 'node' },
               { type: 'mirror', id: 'm-n', x: 50, y: 195, to: 'm-f' },
-              { type: 'mirror', id: 'm-f', x: 300, y: 255, to: 'm-n' },
+              ...mirrorLane('m-f', 'm-n', 300, 262, 360, 52, { deadlyTop: 40 }),
               { type: 'mirror', id: 'm-n-1', x: 350, y: 195, to: 'm-f-1' },
-              { type: 'mirror', id: 'm-f-1', x: 100, y: 255, to: 'm-n-1' },
+              ...mirrorLane('m-f-1', 'm-n-1', 100, 262, 360, 52, { deadlyTop: 40 }),
               { type: 'cage', bouletId: 'b2', x: 200, y: 80, hp: 3 },
               { type: 'antigrav', x: 160, y: 130, w: 80, h: 320, period: 4.5, on: 2.4 },
-              { type: 'bumper', x: 150, y: 360, r: 18 },
-              { type: 'bumper', x: 250, y: 360, r: 18 },
+              { type: 'bumper', x: 178, y: 395, r: 18 },
+              { type: 'bumper', x: 222, y: 395, r: 18 },
               { type: 'coins', path: [200, 420, 200, 300], n: 3 },
               { type: 'hint', x: 200, y: 440, text: 'Deux nœuds cachés', icon: 'mirror' },
             ],

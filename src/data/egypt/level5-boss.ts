@@ -56,7 +56,7 @@ export function egypt5Boss(): LevelDef {
               { type: 'mirror', id: 'm-n', x: 60, y: 268, to: 'm-f' },
               { type: 'mirror', id: 'm-f', x: 222, y: 262, to: 'm-n' },
               { type: 'target', id: 'ak-l', x: 140, y: 330, variant: 'ankh' },
-              ...lane('ak-r', 296, 222, 335, 62, 'ankh', { deadlyTop: 24 }),
+              ...lane('ak-r', 296, 222, 335, 62, 'ankh'),
               { type: 'bumper', x: 200, y: 400, r: 16 },
               { type: 'jar', x: 340, y: 120, coins: 8 },
               { type: 'coins', path: [60, 430, 60, 330], n: 3 },

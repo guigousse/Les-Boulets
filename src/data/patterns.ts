@@ -7,7 +7,7 @@ import type { ElementDef, TargetVariant } from './types';
 
 /** Options d'un couloir de tir. */
 export interface LaneOptions {
-  /** Les deux parois sont mortelles (lave, pointes, laser…) : il faut entrer bien droit. */
+  /** Les parois sont mortelles sur toute leur hauteur, sauf l'entrée (lave, pointes, laser…). */
   deadly?: boolean;
   /**
    * Seul le fond des parois (cette hauteur, en px, depuis le haut) est mortel :
@@ -38,8 +38,15 @@ export function laneWalls(x: number, top: number, bottom: number, w: number, opt
   // tir qui entre de travers dans le couloir se fait brûler.
   const side = (sx: number, out: number): ElementDef[] => {
     const guard = (y0: number, y1: number): ElementDef => ({ type: 'wall', points: [sx + out * 8, y0, sx + out * 8, y1] });
-    // La lave commence sous le toit : son bout arrondi ne dépasse pas.
-    if (opts.deadly) return [{ type: 'hazard', points: [sx, bottom, sx, top + 8] }, guard(bottom, top), { type: 'wall', points: [sx, top + 8, sx, top] }];
+    // La lave commence sous le toit (son bout arrondi ne dépasse pas) et
+    // s'arrête avant l'entrée : la bouche, frappée de biais, reste sûre.
+    if (opts.deadly)
+      return [
+        { type: 'hazard', points: [sx, bottom - 22, sx, top + 8] },
+        guard(bottom - 22, top),
+        { type: 'wall', points: [sx, top + 8, sx, top] },
+        { type: 'wall', points: [sx, bottom, sx, bottom - 22] },
+      ];
     if (opts.deadlyTop) {
       const m = top + opts.deadlyTop;
       return [

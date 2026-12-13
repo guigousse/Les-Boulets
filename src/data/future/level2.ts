@@ -1,10 +1,13 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
  * Ère 5 — Niveau 2 : « Les Serres Lunaires ». Bulles, ascension, parois, et
  * nouveauté : le champ de force, qui ne laisse passer qu'entre deux pulsations.
- *   1A–1B  Les Tiges        un nœud derrière un champ ; puis un nœud mobile sous champ
- *   2A–2B  La Pépinière     un nœud muré ; puis trois nœuds dans l'ordre
+ *   1A–1B  Les Tiges        un nœud derrière un champ ; puis un nœud mobile sous
+ *                           champ et un nœud au fond d'un couloir laser
+ *   2A–2B  La Pépinière     un nœud muré, deux au fond de couloirs laser ;
+ *                           puis trois nœuds dans l'ordre
  *   3A–3B  La Coupole       deux nœuds sous champ ; puis 4 nœuds en 20 s
  */
 export function future2(): LevelDef {
@@ -53,7 +56,7 @@ export function future2(): LevelDef {
               { type: 'cage', bouletId: 'b2', x: 332, y: 110, hp: 3 },
               { type: 'forceField', x1: 110, y1: 175, x2: 240, y2: 175, period: 3.4, on: 1.8, phase: 1 },
               { type: 'target', id: 'n-3', x: 175, y: 100, variant: 'node', dx: 45, period: 3.4 },
-              { type: 'target', id: 'n-4', x: 95, y: 280, variant: 'node' },
+              ...lane('n-4', 96, 232, 332, 52, 'node', { deadlyTop: 44 }),
               { type: 'antigrav', x: 130, y: 200, w: 100, h: 250, period: 4.5, on: 2.6 },
               { type: 'bumper', x: 260, y: 320, r: 20 },
               { type: 'coins', path: [180, 420, 180, 260], n: 4 },
@@ -83,11 +86,11 @@ export function future2(): LevelDef {
               { type: 'crackedWall', x1: 150, y1: 160, x2: 250, y2: 160, hp: 4 },
               { type: 'target', id: 'n-7', x: 200, y: 95, variant: 'node' },
               { type: 'antigrav', x: 160, y: 180, w: 80, h: 270, period: 4.5, on: 2.6 },
-              { type: 'target', id: 'n-5', x: 90, y: 230, variant: 'node' },
-              { type: 'target', id: 'n-6', x: 310, y: 230, variant: 'node' },
+              ...lane('n-5', 96, 208, 305, 52, 'node', { deadlyTop: 44 }),
+              ...lane('n-6', 304, 208, 305, 52, 'node', { deadlyTop: 44 }),
               { type: 'cage', bouletId: 'b3', x: 80, y: 110, hp: 3 },
-              { type: 'bumper', x: 110, y: 340, r: 18 },
-              { type: 'bumper', x: 290, y: 340, r: 18 },
+              { type: 'bumper', x: 172, y: 385, r: 18 },
+              { type: 'bumper', x: 228, y: 385, r: 18 },
               { type: 'coins', path: [60, 420, 60, 300], n: 3 },
               { type: 'hint', x: 200, y: 440, text: 'Un nœud est muré', icon: 'target' },
             ],

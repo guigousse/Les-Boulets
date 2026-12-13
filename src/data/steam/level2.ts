@@ -1,9 +1,11 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
  * Ère 4 — Niveau 2 : « Les Tuyauteries ». Tuyaux qui aspirent, tuyaux qui
  * crachent, et un premier engrenage chargé de pièces.
- *   1  Le Collecteur   un tuyau aspire le boulet jusque dans la niche de la jauge
+ *   1  Le Collecteur   un tuyau aspire le boulet jusque dans la niche de la jauge ;
+ *                      l'autre jauge au fond d'une conduite brûlante
  *   2  La Colonne      un engrenage monte-charge : éjecter au bon moment
  *   3  Le Réservoir    le portail est muré : un seul tuyau (aller-retour) y mène
  */
@@ -18,7 +20,7 @@ export function steam2(): LevelDef {
         name: 'Le Collecteur',
         kind: 'puzzle',
         ambience: 'pipes',
-        puzzles: [{ id: 'p-jauge', kind: 'all', targets: ['g-1'] }],
+        puzzles: [{ id: 'p-jauge', kind: 'all', targets: ['g-1', 'g-2'] }],
         rooms: [
           {
             id: '1',
@@ -30,10 +32,11 @@ export function steam2(): LevelDef {
               { type: 'wallPipe', id: 'c-out', side: 'left', y: 120, mode: 'open' },
               { type: 'wall', points: [130, 60, 130, 200] },
               { type: 'target', id: 'g-1', x: 85, y: 125, variant: 'gauge' },
-              { type: 'cage', bouletId: 'b1', x: 250, y: 170, hp: 2 },
+              ...lane('g-2', 252, 192, 292, 60, 'gauge', { deadlyTop: 40 }),
+              { type: 'cage', bouletId: 'b1', x: 230, y: 95, hp: 2 },
               { type: 'bumper', x: 150, y: 320, r: 18 },
               { type: 'coins', path: [250, 420, 250, 300], n: 4 },
-              { type: 'coins', path: [180, 120, 300, 100], n: 3 },
+              { type: 'coins', path: [290, 140, 330, 110], n: 3 },
               { type: 'hint', x: 200, y: 440, text: 'Le tuyau t’aspire', icon: 'steam' },
             ],
           },

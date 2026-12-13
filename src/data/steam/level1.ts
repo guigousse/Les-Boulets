@@ -1,11 +1,13 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
  * Ère 4 — Niveau 1 : « La Gare Fumante ». Nouveauté : les tuyaux muraux. Le
  * boulet entre d'un côté et ressort de l'autre ; certains crachent de la vapeur.
  *   1  Le Quai          un tuyau mène dans la niche de la cage
  *   2  La Salle des Pas Perdus   le train fait l'aller en haut, le retour en bas :
- *                                casser le wagon du boulet (10 coups)
+ *                                casser le wagon du boulet (10 coups) ; une
+ *                                jauge au fond d'un couloir
  *   3  La Locomotive    3 jauges en 15 s, un tuyau cracheur
  */
 export function steam1(): LevelDef {
@@ -56,7 +58,7 @@ export function steam1(): LevelDef {
             elements: [
               { type: 'train', y: 140, y2: 325, bouletId: 'b2', hp: 10, period: 1.5, speed: 100 },
               { type: 'target', id: 'g-1', x: 90, y: 230, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 310, y: 230, variant: 'gauge' },
+              ...lane('g-2', 300, 182, 292, 56, 'gauge'),
               { type: 'bumper', x: 200, y: 230, r: 18 },
               { type: 'coins', path: [73, 325, 310, 325], n: 5 },
               { type: 'jar', x: 330, y: 80, coins: 8 },
@@ -70,7 +72,7 @@ export function steam1(): LevelDef {
         kind: 'sprint',
         ambience: 'boiler',
         checkpoint: true,
-        puzzles: [{ id: 'p-loco', kind: 'timed', targets: ['g-1', 'g-2', 'g-3'], window: 15 }],
+        puzzles: [{ id: 'p-loco', kind: 'timed', targets: ['g-4', 'g-5', 'g-6'], window: 15 }],
         rooms: [
           {
             id: '3',
@@ -79,9 +81,9 @@ export function steam1(): LevelDef {
             elements: [
               { type: 'portal', x: 80, y: 75, requires: 'p-loco' },
               { type: 'wallPipe', id: 'l-jet', side: 'left', y: 150, mode: 'suck', period: 2, on: 1.1 },
-              { type: 'target', id: 'g-1', x: 200, y: 90, variant: 'gauge' },
-              { type: 'target', id: 'g-2', x: 100, y: 350, variant: 'gauge' },
-              { type: 'target', id: 'g-3', x: 300, y: 350, variant: 'gauge' },
+              { type: 'target', id: 'g-4', x: 200, y: 90, variant: 'gauge' },
+              { type: 'target', id: 'g-5', x: 100, y: 350, variant: 'gauge' },
+              { type: 'target', id: 'g-6', x: 300, y: 350, variant: 'gauge' },
               { type: 'cage', bouletId: 'b3', x: 325, y: 80, hp: 2 },
               { type: 'coins', path: [70, 150, 330, 150], n: 5 },
               { type: 'wallPipe', id: 'l-jet-1', side: 'right', y: 150, mode: 'suck', period: 3, on: 1.1 },
