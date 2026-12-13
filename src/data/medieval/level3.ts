@@ -1,10 +1,13 @@
 import type { LevelDef } from '../types';
+import { lane, mirrorLane } from '../patterns';
 
 /**
  * Ère 3 — Niveau 3 : « La Lice ». Nouveaux ennemis : les arbalétriers, postés,
  * qui tirent sur le boulet. Reprise : un miroir mène à l'un d'eux.
- *   1A–1B  Les Tribunes    un arbalétrier garde la montée
- *   2      La Loge         l'archer caché, par le miroir
+ *   1A–1B  Les Tribunes    un arbalétrier et un blason entre les pointes
+ *                          gardent la montée
+ *   2      La Loge         l'archer caché, par le miroir (au fond d'un
+ *                          couloir de pointes)
  *   3A–3B  Le Champ Clos   grimper, puis archer et chevalier
  */
 export function medieval3(): LevelDef {
@@ -18,7 +21,7 @@ export function medieval3(): LevelDef {
         name: 'Les Tribunes',
         kind: 'ascent',
         ambience: 'joust',
-        puzzles: [{ id: 'p-archer', kind: 'all', targets: ['a-1'] }],
+        puzzles: [{ id: 'p-archer', kind: 'all', targets: ['a-1', 'bl-1'] }],
         rooms: [
           {
             id: '1A',
@@ -27,11 +30,12 @@ export function medieval3(): LevelDef {
             spawn: { x: 200, y: 340 },
             elements: [
               { type: 'crossbow', id: 'a-1', x: 200, y: 140, period: 3.5, hp: 3 },
-              { type: 'cage', bouletId: 'b1', x: 80, y: 200, hp: 2 },
-              { type: 'bumper', x: 150, y: 320, r: 20 },
+              { type: 'cage', bouletId: 'b1', x: 95, y: 150, hp: 2 },
+              ...lane('bl-1', 95, 240, 340, 58, 'crest', { deadlyTop: 44 }),
+              { type: 'bumper', x: 190, y: 330, r: 20 },
               { type: 'bumper', x: 260, y: 300, r: 20 },
               { type: 'coins', path: [335, 420, 335, 180], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: 'Abats l’arbalétrier', icon: 'bow' },
+              { type: 'hint', x: 200, y: 440, text: 'Archer et blason', icon: 'bow' },
             ],
           },
           {
@@ -64,8 +68,8 @@ export function medieval3(): LevelDef {
               { type: 'wall', points: [250, 20, 250, 170] },
               { type: 'wall', points: [250, 175, 380, 140] },
               { type: 'crossbow', id: 'a-2', x: 320, y: 70, period: 4, hp: 3 },
-              { type: 'mirror', id: 'm-n', x: 274, y: 151, to: 'm-f' },
-              { type: 'mirror', id: 'm-f', x: 110, y: 330, to: 'm-n' },
+              { type: 'mirror', id: 'm-n', x: 312, y: 140, to: 'm-f' },
+              ...mirrorLane('m-f', 'm-n', 100, 262, 365, 58, { deadlyTop: 32 }),
               { type: 'guard', id: 's-1', x: 160, y: 230, dx: 50, period: 4, hp: 3 },
               { type: 'cage', bouletId: 'b3', x: 85, y: 120, hp: 2 },
               { type: 'coins', path: [330, 420, 330, 250], n: 4 },

@@ -1,9 +1,12 @@
 import type { LevelDef } from '../types';
+import { laneWalls, mirrorLane } from '../patterns';
 
 /**
  * Ère 3 — Niveau 4 : « Le Donjon ». Tous les ennemis, avec parois et miroirs.
- *   1      La Herse       deux soldats ; une cage murée
- *   2A–2B  L'Escalier     archer et chevalier ; l'archer caché derrière un miroir
+ *   1      La Herse       deux soldats ; une cage murée entre deux rangs de
+ *                         pointes
+ *   2A–2B  L'Escalier     archer et chevalier ; l'archer caché derrière un
+ *                         miroir, au fond d'un couloir de pointes
  *   3      La Salle d'Armes   toute la garnison
  */
 export function medieval4(): LevelDef {
@@ -25,9 +28,7 @@ export function medieval4(): LevelDef {
             exit: { side: 'right', requires: 'p-herse' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'wall', points: [140, 75, 260, 75] },
-              { type: 'wall', points: [140, 75, 140, 170] },
-              { type: 'wall', points: [260, 75, 260, 170] },
+              ...laneWalls(200, 75, 170, 120, { deadly: true }),
               { type: 'crackedWall', x1: 140, y1: 170, x2: 260, y2: 170, hp: 3 },
               { type: 'cage', bouletId: 'b1', x: 200, y: 122, hp: 2 },
               { type: 'guard', id: 's-1', x: 110, y: 240, dx: 40, period: 4, hp: 3 },
@@ -69,11 +70,11 @@ export function medieval4(): LevelDef {
               { type: 'wall', points: [140, 20, 140, 170] },
               { type: 'wall', points: [20, 140, 140, 175] },
               { type: 'crossbow', id: 'a-2', x: 70, y: 72, period: 4, hp: 3 },
-              { type: 'mirror', id: 'm-n', x: 116, y: 151, to: 'm-f' },
-              { type: 'mirror', id: 'm-f', x: 290, y: 330, to: 'm-n' },
-              { type: 'guard', id: 's-1', x: 210, y: 250, dx: 60, period: 4, hp: 3 },
-              { type: 'cage', bouletId: 'b3', x: 300, y: 180, hp: 2 },
-              { type: 'coins', path: [335, 420, 335, 260], n: 4 },
+              { type: 'mirror', id: 'm-n', x: 76, y: 138, to: 'm-f' },
+              ...mirrorLane('m-f', 'm-n', 290, 262, 365, 58, { deadlyTop: 32 }),
+              { type: 'guard', id: 's-1', x: 185, y: 250, dx: 50, period: 4, hp: 3 },
+              { type: 'cage', bouletId: 'b3', x: 330, y: 160, hp: 2 },
+              { type: 'coins', path: [200, 420, 200, 320], n: 4 },
             ],
           },
         ],

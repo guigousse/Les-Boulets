@@ -1,11 +1,12 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
  * Ère 3 — Niveau 1 : « Les Remparts ». Nouveauté : les ennemis. Un soldat
  * patrouille ; chaque coup l'entame (plus fort avec le combo), renversé il
  * compte comme une cible.
  *   1  Le Chemin de Ronde   un soldat garde la sortie
- *   2  La Tour              deux soldats
+ *   2  La Tour              deux soldats et un blason au fond d'un couloir
  *   3  La Porte             la garde : trois soldats
  */
 export function medieval1(): LevelDef {
@@ -44,7 +45,7 @@ export function medieval1(): LevelDef {
         kind: 'enemies',
         ambience: 'rampart',
         checkpoint: true,
-        puzzles: [{ id: 'p-tour', kind: 'all', targets: ['s-1', 's-2'] }],
+        puzzles: [{ id: 'p-tour', kind: 'all', targets: ['s-1', 's-2', 'bl'] }],
         rooms: [
           {
             id: '2',
@@ -55,10 +56,11 @@ export function medieval1(): LevelDef {
               { type: 'guard', id: 's-1', x: 140, y: 200, dx: 40, period: 4, hp: 3 },
               { type: 'guard', id: 's-2', x: 260, y: 300, dx: 40, period: 4.5, hp: 3 },
               { type: 'cage', bouletId: 'b2', x: 320, y: 110, hp: 2 },
+              ...lane('bl', 305, 190, 272, 58, 'crest'),
               { type: 'bumper', x: 200, y: 380, r: 16 },
               { type: 'coins', path: [200, 330, 200, 230], n: 4 },
               { type: 'coins', path: [60, 420, 60, 280], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: 'Renverse les 2 soldats', icon: 'guard' },
+              { type: 'hint', x: 200, y: 440, text: '2 soldats et le blason', icon: 'guard' },
             ],
           },
         ],
