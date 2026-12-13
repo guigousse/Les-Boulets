@@ -173,7 +173,7 @@ function showMenu(): void {
   input.clear();
   music.play('menu');
   music.setIntensity(0.8);
-  if (current) screens.era(current.world, menuActions);
+  if (current) screens.map(menuActions, current.level.id);
   else screens.home(menuActions);
 }
 
