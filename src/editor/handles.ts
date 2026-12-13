@@ -65,8 +65,9 @@ function baseHandles(def: ElementDef): Handle[] {
   const hs: Handle[] = [];
   switch (def.type) {
     case 'wall':
+    case 'hazard':
     case 'coins': {
-      const p = def.type === 'wall' ? def.points : def.path;
+      const p = def.type === 'coins' ? def.path : def.points;
       const c = centroid(p);
       hs.push({ kind: 'move', x: c.x, y: c.y });
       pairs(p).forEach((q, i) => hs.push({ kind: 'point', i, ...q }));
@@ -220,6 +221,7 @@ export function dragHandle(orig: ElementDef, h: Handle, x: number, y: number): E
 function moveBy(el: Rec, orig: ElementDef, dx: number, dy: number, x: number, y: number): void {
   switch (orig.type) {
     case 'wall':
+    case 'hazard':
       el.points = shift(orig.points, dx, dy);
       return;
     case 'coins':
@@ -291,8 +293,8 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
 /** Distance du doigt au corps de l'élément (pour le sélectionner). */
 export function bodyDistance(def: ElementDef, x: number, y: number): number {
   const el = def as unknown as Rec;
-  if (def.type === 'wall' || def.type === 'coins') {
-    const p = pairs(def.type === 'wall' ? def.points : def.path);
+  if (def.type === 'wall' || def.type === 'hazard' || def.type === 'coins') {
+    const p = pairs(def.type === 'coins' ? def.path : def.points);
     let d = Infinity;
     for (let i = 0; i + 1 < p.length; i++) d = Math.min(d, segDist(x, y, p[i]!.x, p[i]!.y, p[i + 1]!.x, p[i + 1]!.y));
     if (p.length === 1) d = Math.hypot(x - p[0]!.x, y - p[0]!.y);

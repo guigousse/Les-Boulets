@@ -1,10 +1,12 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
- * Ère 1 — Niveau 4 : « Le Marché des Plumes ». Toutes les bases, ensemble.
- *   1         L'Étal          2 glyphes en 10 s ouvrent l'alcôve
- *   2A–2C     Les Galeries    paroi à briser, cristaux, niche fissurée
- *   3         La Pyramide     4 flammes en 16 s ouvrent le portail
+ * Ère 1 — Niveau 4 : « Le Marché des Plumes ». Toutes les bases, ensemble,
+ * et les couloirs de lave : le fond brûle, il faut y entrer bien droit.
+ *   1         L'Étal          2 glyphes en 12 s (un en couloir de lave)
+ *   2A–2C     Les Galeries    paroi à briser, 2 cristaux en couloir, niche
+ *   3         La Pyramide     4 flammes en 18 s, deux au fond de la lave
  */
 export function level4(): LevelDef {
   return {
@@ -17,7 +19,7 @@ export function level4(): LevelDef {
         name: 'L’Étal',
         kind: 'sprint',
         ambience: 'market',
-        puzzles: [{ id: 'p-etal', kind: 'timed', targets: ['g-l', 'g-r'], window: 10 }],
+        puzzles: [{ id: 'p-etal', kind: 'timed', targets: ['g-l', 'g-r'], window: 12 }],
         rooms: [
           {
             id: '1',
@@ -25,17 +27,16 @@ export function level4(): LevelDef {
             exit: { side: 'left' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'wall', points: [140, 80, 260, 80] },
-              { type: 'wall', points: [140, 80, 140, 210] },
-              { type: 'wall', points: [260, 80, 260, 210] },
-              { type: 'door', puzzle: 'p-etal', x1: 140, y1: 210, x2: 260, y2: 210 },
-              { type: 'cage', bouletId: 'b1', x: 200, y: 145, hp: 2 },
+              { type: 'wall', points: [165, 20, 165, 210] },
+              { type: 'wall', points: [235, 20, 235, 210] },
+              { type: 'door', puzzle: 'p-etal', x1: 165, y1: 210, x2: 235, y2: 210 },
+              { type: 'cage', bouletId: 'b1', x: 200, y: 120, hp: 2 },
               { type: 'target', id: 'g-l', x: 90, y: 260, variant: 'glyph' },
-              { type: 'target', id: 'g-r', x: 310, y: 260, variant: 'glyph' },
+              ...lane('g-r', 310, 120, 240, 62, 'glyph', { deadlyTop: 44 }),
               { type: 'bumper', x: 150, y: 340, r: 18 },
               { type: 'bumper', x: 250, y: 340, r: 18 },
               { type: 'coins', path: [60, 420, 60, 180], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: 'Deux glyphes en 10 s', icon: 'timer' },
+              { type: 'hint', x: 200, y: 440, text: 'Deux glyphes en 12 s', icon: 'timer' },
             ],
           },
         ],
@@ -68,9 +69,9 @@ export function level4(): LevelDef {
             label: '2B',
             exit: { side: 'left', requires: 'p-cristaux' },
             elements: [
-              { type: 'target', id: 'cr-l', x: 110, y: 180, variant: 'crystal' },
-              { type: 'target', id: 'cr-r', x: 290, y: 180, variant: 'crystal' },
-              { type: 'bumper', x: 200, y: 260, r: 22 },
+              ...lane('cr-l', 112, 120, 240, 62, 'crystal'),
+              ...lane('cr-r', 298, 120, 240, 62, 'crystal', { deadlyTop: 44 }),
+              { type: 'bumper', x: 200, y: 280, r: 22 },
               { type: 'coins', path: [80, 330, 200, 300, 320, 330], n: 5 },
               { type: 'hint', x: 200, y: 440, text: 'Allume les 2 cristaux', icon: 'target' },
             ],
@@ -96,7 +97,7 @@ export function level4(): LevelDef {
         kind: 'sprint',
         ambience: 'blaze',
         checkpoint: true,
-        puzzles: [{ id: 'p-flammes', kind: 'timed', targets: ['fl-1', 'fl-2', 'fl-3', 'fl-4'], window: 16 }],
+        puzzles: [{ id: 'p-flammes', kind: 'timed', targets: ['fl-1', 'fl-2', 'fl-3', 'fl-4'], window: 18 }],
         rooms: [
           {
             id: '3',
@@ -105,15 +106,15 @@ export function level4(): LevelDef {
             elements: [
               { type: 'portal', x: 200, y: 75, requires: 'p-flammes' },
               { type: 'target', id: 'fl-1', x: 80, y: 230, variant: 'flame' },
-              { type: 'target', id: 'fl-2', x: 155, y: 150, variant: 'flame' },
-              { type: 'target', id: 'fl-3', x: 245, y: 150, variant: 'flame' },
+              ...lane('fl-2', 142, 130, 245, 62, 'flame', { deadlyTop: 44 }),
+              ...lane('fl-3', 258, 130, 245, 62, 'flame', { deadlyTop: 44 }),
               { type: 'target', id: 'fl-4', x: 320, y: 230, variant: 'flame' },
               { type: 'cage', bouletId: 'b4', x: 200, y: 300, hp: 3 },
               { type: 'bumper', x: 130, y: 380, r: 16 },
               { type: 'bumper', x: 270, y: 380, r: 16 },
-              { type: 'jar', x: 200, y: 215, coins: 8 },
+              { type: 'jar', x: 340, y: 120, coins: 8 },
               { type: 'coins', path: [60, 420, 60, 300], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: '4 flammes en 16 s', icon: 'timer' },
+              { type: 'hint', x: 200, y: 440, text: '4 flammes en 18 s', icon: 'timer' },
             ],
           },
         ],

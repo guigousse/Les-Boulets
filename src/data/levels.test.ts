@@ -86,7 +86,7 @@ function validate(def: LevelDef): void {
   for (const s of def.sections) expect(s.rooms[0]!.spawn, `${s.id} : point d'apparition`).toBeDefined();
 }
 
-const ERA1_BASES = new Set<string>(['bumper', 'wall', 'target', 'cage', 'crackedWall', 'door', 'portal', 'boss', 'hint', 'coins', 'jar']);
+const ERA1_BASES = new Set<string>(['bumper', 'wall', 'hazard', 'target', 'cage', 'crackedWall', 'door', 'portal', 'boss', 'hint', 'coins', 'jar']);
 
 describe('Ère 1 — Ruines Aztèques (les bases)', () => {
   const era = WORLDS[0]!.levels;

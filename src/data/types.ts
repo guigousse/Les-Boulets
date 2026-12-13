@@ -76,6 +76,12 @@ export type ElementDef = ElementShape & {
 export type ElementShape =
   | { type: 'bumper'; x: number; y: number; r?: number }
   | { type: 'wall'; points: number[]; thickness?: number }
+  /**
+   * Paroi mortelle (ligne brisée x0, y0, x1, y1…) : lave, braises, pointes,
+   * vapeur brûlante ou laser selon l'ère. La toucher coûte la bille : il faut
+   * tirer droit pour passer à côté.
+   */
+  | { type: 'hazard'; points: number[] }
   /** Cible ; avec `dx`, elle va et vient de ±dx en `period` secondes. */
   | { type: 'target'; id: string; x: number; y: number; variant: TargetVariant; dx?: number; period?: number }
   /** Totem-Compteur : fragile, prolonge le timer de combo. */

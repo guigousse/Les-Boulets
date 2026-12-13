@@ -62,6 +62,7 @@ import { RedCoin, routeOf,
   Booster,
   ColossusBoss,
   WardenBoss,
+  Hazard,
 } from './entities';
 import type { AnyEntity } from './entities';
 import { PuzzleState } from './puzzles';
@@ -383,6 +384,9 @@ export class LevelRuntime {
           cage.life = this.lives.has(el.bouletId);
           this.entities.push(cage);
         }
+        break;
+      case 'hazard':
+        this.entities.push(new Hazard(i, el.points.map((v, k) => (k % 2 ? v + oy : v))));
         break;
       case 'crackedWall':
         this.entities.push(new CrackedWall(i, el.x1, el.y1 + oy, el.x2, el.y2 + oy, el.hp));

@@ -173,3 +173,27 @@ describe('mages', () => {
     expect(s.curse).toBeNull();
   });
 });
+
+describe('parois mortelles', () => {
+  it('toucher la lave coûte une vie, même avec l’ange gardien, et la bille repart du canon', () => {
+    const s = new GameSession(level([{ type: 'hazard', points: [100, 200, 300, 200] }], 'aztec'));
+    s.spawnTimer = 0;
+    s.cannon = null;
+    const b = s.ball;
+    Object.assign(b, { x: 200, y: 260, vx: 0, vy: -600, frozen: false });
+    const balls = s.run.balls;
+    for (let i = 0; i < 30 && s.run.drains === 0; i++) s.update(STEP, idle);
+    expect(s.run.drains).toBe(1);
+    expect(s.run.balls).toBe(balls - 1);
+    expect(s.awaitingLaunch).toBe(true);
+  });
+
+  it('sans contact, rien ne se passe', () => {
+    const s = new GameSession(level([{ type: 'hazard', points: [100, 200, 100, 300] }], 'aztec'));
+    s.spawnTimer = 0;
+    s.cannon = null;
+    Object.assign(s.ball, { x: 250, y: 250, vx: 0, vy: 0, frozen: false });
+    for (let i = 0; i < 60; i++) s.update(STEP, idle);
+    expect(s.run.drains).toBe(0);
+  });
+});

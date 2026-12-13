@@ -9,7 +9,7 @@ import { atLevel, KNIGHT_STATS, knightById } from '../data/knights';
 import { BALL_RADIUS } from '../core/physics';
 import type { Ball, Contact } from '../core/physics';
 import type { FxKind, Hooks, RampRoute, SfxName } from './entities';
-import { Mage, BonusCoin, SpilledCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, WallPipe, WALL_PIPE_EXIT, Train, Gear, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH } from './entities';
+import { Mage, BonusCoin, SpilledCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, GateButton, Jar, Sling, RedCoin, Crossbowman, Enemy, Guard, Jammer, KeyPickup, Mirror, Roamer, SideGate, Swordsman, MIRROR_RADIUS, SCARAB_MIRROR, Scarab, ShieldBearer, SunGlyph, SunSource, Target, Totem, Vortex, PipeMouth, WallPipe, WALL_PIPE_EXIT, Train, Gear, PIPE_RADIUS, Ramp, RAMP_MOUTH, RAIL_MOUTH, Hazard } from './entities';
 import type { AnyEntity } from './entities';
 import { levelCoinTotal } from '../data/coins';
 import { MAGNET_RADIUS } from '../data/shop';
@@ -278,6 +278,8 @@ export class GameSession {
   stun = 0;
   /** Répit après un coup : un même assaut ne punit qu'une fois. */
   private hitGrace = 0;
+  /** Le boulet a touché une paroi mortelle pendant ce pas. */
+  private burned: { x: number; y: number } | null = null;
   completion: CompletionBreakdown | null = null;
   /** Billes sorties du terrain (ne devrait jamais arriver : anti-tunneling). */
   escapes = 0;
@@ -435,6 +437,9 @@ export class GameSession {
       popup: (text, x, y, color) => this.popup(text, x, y, color),
       isHot: () => this.isHot(),
       heatBall: () => this.heatBall(),
+      killBall: (x, y) => {
+        if (!this.burned) this.burned = { x, y };
+      },
       enemyDamage: () => (this.knightPower === 'breaker' ? this.kstat(KNIGHT_STATS.breakerEnemy) : 1) * this.run.multiplier * (this.isHot() ? 2 : 1),
       openGate: (id) => {
         for (const e of this.runtime.entities) {
@@ -673,7 +678,8 @@ export class GameSession {
       for (const e of rt.entities)
         if (e instanceof Coin && e.alive && Math.abs(e.x - b.x) < 24 && Math.abs(e.y - b.y) < 24 && Math.hypot(e.x - b.x, e.y - b.y) < b.r + e.sensor.r)
           e.onHit({} as Contact, this.hooks);
-      const drained = room.isBase && b.y - room.originY > DRAIN_Y;
+      const burnt = rt.entities.some((e) => e instanceof Hazard && e.room === room.index && e.touches(b.x, b.y, b.r));
+      const drained = burnt || (room.isBase && b.y - room.originY > DRAIN_Y);
       const lost = !Number.isFinite(b.x) || !Number.isFinite(b.y) || b.x < -20 || b.x > ROOM_W + 20 || b.y > ROOM_H + 40;
       if (al.t > 0 && !drained && !lost && al.away < 1 && this.status === 'playing') {
         keep.push(al);
@@ -1674,7 +1680,18 @@ export class GameSession {
   private checkDrain(): void {
     const rt = this.runtime;
     const b = rt.world.ball;
+    const burned = this.burned;
+    this.burned = null;
     if (b.frozen) return;
+    // Paroi mortelle : le boulet est perdu, sans ange gardien ni bouclier.
+    if (burned && this.status === 'playing') {
+      this.sink.fx('spark', burned.x, burned.y, 24);
+      this.sink.fx('stone', burned.x, burned.y, 10);
+      this.popup('BRÛLÉ !', burned.x, burned.y - 30, '#ff6a3a');
+      this.hitstop = Math.max(this.hitstop, 0.08);
+      this.drain();
+      return;
+    }
     const room = rt.roomAt(b.y);
     const local = b.y - room.originY;
     const escaped =

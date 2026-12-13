@@ -1,11 +1,14 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
  * Ère 1 — Niveau 3 : « La Cascade d'Obsidienne ». Nouveautés : l'ascension
- * (salles empilées) et les parois fissurées.
+ * (salles empilées), les parois fissurées et la première lave (une paroi qui
+ * brûle le boulet).
  *   1A–1B  La Montée       grimper ; une paroi fissurée cache une cage
- *   2      La Grotte       3 glyphes, dont un derrière une paroi
- *   3A–3B  Le Sommet       grimper, puis 3 flammes en 15 s
+ *   2      La Grotte       3 glyphes : 2 en couloir, 1 muré
+ *   3A–3B  Le Sommet       grimper le long de la lave, puis 3 flammes en 20 s
+ *                          (celle du milieu au fond d'un couloir de lave)
  */
 export function level3(): LevelDef {
   return {
@@ -62,15 +65,16 @@ export function level3(): LevelDef {
             exit: { side: 'right', requires: 'p-glyphes' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'wall', points: [150, 20, 150, 160] },
-              { type: 'wall', points: [250, 20, 250, 160] },
-              { type: 'crackedWall', x1: 150, y1: 160, x2: 250, y2: 160, hp: 3 },
+              { type: 'wall', points: [170, 20, 170, 160] },
+              { type: 'wall', points: [230, 20, 230, 160] },
+              { type: 'crackedWall', x1: 170, y1: 160, x2: 230, y2: 160, hp: 3 },
               { type: 'target', id: 'g-3', x: 200, y: 95, variant: 'glyph' },
-              { type: 'target', id: 'g-1', x: 95, y: 230, variant: 'glyph' },
-              { type: 'target', id: 'g-2', x: 305, y: 230, variant: 'glyph' },
-              { type: 'cage', bouletId: 'b3', x: 75, y: 110, hp: 2 },
-              { type: 'bumper', x: 200, y: 290, r: 20 },
-              { type: 'coins', path: [100, 340, 200, 380, 300, 340], n: 5 },
+              ...lane('g-1', 96, 140, 250, 64),
+              ...lane('g-2', 304, 140, 250, 64),
+              { type: 'cage', bouletId: 'b3', x: 200, y: 215, hp: 2 },
+              { type: 'bumper', x: 200, y: 330, r: 18 },
+              { type: 'coins', path: [100, 340, 150, 380], n: 3 },
+              { type: 'coins', path: [250, 380, 300, 340], n: 3 },
               { type: 'hint', x: 200, y: 440, text: 'Un glyphe est muré', icon: 'target' },
             ],
           },
@@ -82,7 +86,7 @@ export function level3(): LevelDef {
         kind: 'ascent',
         ambience: 'blaze',
         checkpoint: true,
-        puzzles: [{ id: 'p-flammes', kind: 'timed', targets: ['fl-1', 'fl-2', 'fl-3'], window: 15 }],
+        puzzles: [{ id: 'p-flammes', kind: 'timed', targets: ['fl-1', 'fl-2', 'fl-3'], window: 20 }],
         rooms: [
           {
             id: '3A',
@@ -102,13 +106,14 @@ export function level3(): LevelDef {
             label: '3B',
             elements: [
               { type: 'portal', x: 200, y: 80, requires: 'p-flammes' },
-              { type: 'target', id: 'fl-1', x: 100, y: 220, variant: 'flame' },
-              { type: 'target', id: 'fl-2', x: 200, y: 165, variant: 'flame' },
-              { type: 'target', id: 'fl-3', x: 300, y: 220, variant: 'flame' },
-              { type: 'cage', bouletId: 'b4', x: 200, y: 285, hp: 3 },
+              { type: 'target', id: 'fl-1', x: 100, y: 230, variant: 'flame' },
+              // Première lave : le fond du couloir brûle, il faut y entrer bien droit.
+              ...lane('fl-2', 200, 130, 250, 62, 'flame', { deadlyTop: 60 }),
+              { type: 'target', id: 'fl-3', x: 300, y: 230, variant: 'flame' },
+              { type: 'cage', bouletId: 'b4', x: 75, y: 130, hp: 3 },
               { type: 'jar', x: 330, y: 100, coins: 8 },
               { type: 'coins', path: [120, 340, 280, 340], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: '3 flammes en 15 s', icon: 'timer' },
+              { type: 'hint', x: 200, y: 440, text: '3 flammes en 20 s', icon: 'timer' },
             ],
           },
         ],

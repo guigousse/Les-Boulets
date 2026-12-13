@@ -118,6 +118,8 @@ export interface Hooks {
   gravity(): number;
   /** Le boulet est-il dans cette salle ? (pour ne pas entendre les machines lointaines) */
   near(room: number): boolean;
+  /** Le boulet touche une paroi mortelle : il est perdu. */
+  killBall(x: number, y: number): void;
   /** Le boulet plonge dans un tube pneumatique. */
   enterPipe(p: PipeMouth): void;
   /** Le boulet se coince dans un creux d'engrenage. */
@@ -820,6 +822,52 @@ export class CrackedWall extends Entity {
     h.fx('stone', this.x, this.y, 30);
     h.shake(7);
     h.hitstop(0.07);
+  }
+}
+
+/**
+ * Paroi mortelle : une ligne brisée solide qui détruit le boulet au contact.
+ * Elle ne fait aucun cadeau : ni ange gardien ni bouclier.
+ */
+export class Hazard extends Entity {
+  readonly kind = 'hazard';
+  /** Segments en coordonnées monde : x0, y0, x1, y1 par segment. */
+  readonly segs: [number, number, number, number][] = [];
+  /** Lueur d'impact (s). */
+  burn = 0;
+  constructor(room: number, points: number[]) {
+    let sx = 0;
+    let sy = 0;
+    const n = Math.floor(points.length / 2);
+    for (let k = 0; k < n; k++) {
+      sx += points[2 * k]!;
+      sy += points[2 * k + 1]!;
+    }
+    super(room, sx / Math.max(1, n), sy / Math.max(1, n));
+    for (let k = 0; k + 3 < points.length; k += 2) {
+      const seg = points.slice(k, k + 4) as [number, number, number, number];
+      this.segs.push(seg);
+      this.own(segment(seg[0], seg[1], seg[2], seg[3], { thickness: 5, restitution: 0.2 }));
+    }
+  }
+  /** Le boulet (x, y, rayon r) touche-t-il la paroi ? */
+  touches(x: number, y: number, r: number): boolean {
+    for (const [ax, ay, bx, by] of this.segs) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < r + 6) return true;
+    }
+    return false;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    this.burn = Math.max(0, this.burn - dt);
+  }
+  override onHit(_c: Contact, h: Hooks): void {
+    this.burn = 0.6;
+    const b = h.ballPos();
+    h.killBall(b.x, b.y);
   }
 }
 
@@ -2577,6 +2625,7 @@ export class Block extends Entity {
 }
 
 export type AnyEntity =
+  | Hazard
   | Block
   | Ramp
   | RedCoin

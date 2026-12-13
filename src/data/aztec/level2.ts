@@ -1,10 +1,12 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
- * Ère 1 — Niveau 2 : « Les Jardins Suspendus ». Nouveauté : le chrono.
- *   1  L'Alcôve        2 glyphes ouvrent l'alcôve de la cage
- *   2  La Terrasse     3 flammes en 14 s ouvrent la sortie
- *   3  Le Belvédère    4 cristaux en 18 s ouvrent le portail
+ * Ère 1 — Niveau 2 : « Les Jardins Suspendus ». Nouveautés : le chrono et
+ * les couloirs de tir (larges) : une cible au fond d'un couloir se vise.
+ *   1  L'Alcôve        2 glyphes en couloir ouvrent l'alcôve et la sortie
+ *   2  La Terrasse     3 flammes en 16 s, dont une en couloir
+ *   3  Le Belvédère    4 cristaux en 20 s, deux en couloir
  */
 export function level2(): LevelDef {
   return {
@@ -22,20 +24,20 @@ export function level2(): LevelDef {
           {
             id: '1',
             label: '1',
-            exit: { side: 'right' },
+            exit: { side: 'right', requires: 'p-alcove' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'wall', points: [140, 80, 260, 80] },
-              { type: 'wall', points: [140, 80, 140, 210] },
-              { type: 'wall', points: [260, 80, 260, 210] },
-              { type: 'door', puzzle: 'p-alcove', x1: 140, y1: 210, x2: 260, y2: 210 },
-              { type: 'cage', bouletId: 'b1', x: 200, y: 145, hp: 2 },
-              { type: 'target', id: 'g-l', x: 80, y: 290, variant: 'glyph' },
-              { type: 'target', id: 'g-r', x: 320, y: 290, variant: 'glyph' },
-              { type: 'bumper', x: 200, y: 320, r: 20 },
-              { type: 'coins', path: [60, 420, 60, 200, 80, 90], n: 5 },
-              { type: 'coins', path: [340, 420, 340, 200], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: '2 glyphes, puis la cage', icon: 'target' },
+              ...lane('g-l', 112, 100, 235, 64),
+              ...lane('g-r', 275, 100, 235, 64),
+              // L'alcôve de la cage, entre les deux couloirs.
+              { type: 'wall', points: [155, 20, 155, 210] },
+              { type: 'wall', points: [235, 20, 235, 210] },
+              { type: 'door', puzzle: 'p-alcove', x1: 155, y1: 210, x2: 235, y2: 210 },
+              { type: 'cage', bouletId: 'b1', x: 195, y: 120, hp: 2 },
+              { type: 'bumper', x: 195, y: 325, r: 18 },
+              { type: 'coins', path: [345, 420, 345, 160], n: 5 },
+              { type: 'coins', path: [60, 400, 60, 300], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Vise les couloirs', icon: 'target' },
             ],
           },
         ],
@@ -46,7 +48,7 @@ export function level2(): LevelDef {
         kind: 'sprint',
         ambience: 'jungle',
         checkpoint: true,
-        puzzles: [{ id: 'p-flammes', kind: 'timed', targets: ['fl-1', 'fl-2', 'fl-3'], window: 14 }],
+        puzzles: [{ id: 'p-flammes', kind: 'timed', targets: ['fl-1', 'fl-2', 'fl-3'], window: 16 }],
         rooms: [
           {
             id: '2',
@@ -54,16 +56,16 @@ export function level2(): LevelDef {
             exit: { side: 'left', requires: 'p-flammes' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'target', id: 'fl-1', x: 100, y: 250, variant: 'flame' },
-              { type: 'target', id: 'fl-2', x: 200, y: 160, variant: 'flame' },
+              { type: 'target', id: 'fl-1', x: 110, y: 250, variant: 'flame' },
+              ...lane('fl-2', 200, 105, 230, 64, 'flame'),
               { type: 'target', id: 'fl-3', x: 300, y: 250, variant: 'flame' },
               { type: 'bumper', x: 150, y: 350, r: 18 },
               { type: 'bumper', x: 250, y: 350, r: 18 },
               { type: 'cage', bouletId: 'b2', x: 330, y: 110, hp: 2 },
               { type: 'jar', x: 70, y: 110, coins: 8 },
-              { type: 'coins', path: [200, 250, 200, 220], n: 2 },
+              { type: 'coins', path: [200, 320, 200, 280], n: 2 },
               { type: 'coins', path: [60, 420, 60, 220], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: '3 flammes en 14 s', icon: 'timer' },
+              { type: 'hint', x: 200, y: 440, text: '3 flammes en 16 s', icon: 'timer' },
             ],
           },
         ],
@@ -74,7 +76,7 @@ export function level2(): LevelDef {
         kind: 'sprint',
         ambience: 'blaze',
         checkpoint: true,
-        puzzles: [{ id: 'p-cristaux', kind: 'timed', targets: ['cr-1', 'cr-2', 'cr-3', 'cr-4'], window: 18 }],
+        puzzles: [{ id: 'p-cristaux', kind: 'timed', targets: ['cr-1', 'cr-2', 'cr-3', 'cr-4'], window: 20 }],
         rooms: [
           {
             id: '3',
@@ -82,16 +84,15 @@ export function level2(): LevelDef {
             spawn: { x: 200, y: 330 },
             elements: [
               { type: 'portal', x: 200, y: 75, requires: 'p-cristaux' },
-              { type: 'target', id: 'cr-1', x: 85, y: 215, variant: 'crystal' },
-              { type: 'target', id: 'cr-2', x: 155, y: 140, variant: 'crystal' },
-              { type: 'target', id: 'cr-3', x: 245, y: 140, variant: 'crystal' },
-              { type: 'target', id: 'cr-4', x: 315, y: 215, variant: 'crystal' },
-              { type: 'cage', bouletId: 'b3', x: 200, y: 255, hp: 3 },
-              { type: 'bumper', x: 120, y: 340, r: 18 },
-              { type: 'bumper', x: 280, y: 340, r: 18 },
-              { type: 'coins', path: [70, 300, 200, 330, 330, 300], n: 5 },
+              ...lane('cr-1', 104, 115, 245, 62, 'crystal'),
+              { type: 'target', id: 'cr-2', x: 160, y: 290, variant: 'crystal' },
+              { type: 'target', id: 'cr-3', x: 240, y: 290, variant: 'crystal' },
+              ...lane('cr-4', 296, 115, 245, 62, 'crystal'),
+              { type: 'cage', bouletId: 'b3', x: 200, y: 175, hp: 3 },
+              { type: 'bumper', x: 200, y: 360, r: 18 },
+              { type: 'coins', path: [150, 230, 200, 250, 250, 230], n: 5 },
               { type: 'coins', path: [340, 430, 340, 330], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: '4 cristaux en 18 s', icon: 'timer' },
+              { type: 'hint', x: 200, y: 440, text: '4 cristaux en 20 s', icon: 'timer' },
             ],
           },
         ],

@@ -3,6 +3,7 @@
  * courants d'eau, torches, entités sculptées, flippers en jade, bille et
  * effets. Lecture seule de l'état de jeu.
  */
+import { drawHazard } from './hazard';
 import { flipperTip } from '../core/physics';
 import type { Flipper } from '../core/physics';
 import { CEILING_Y, FLIPPER_Y, LANE_TOP, ROOM_H, ROOM_W } from '../data/geometry';
@@ -63,6 +64,7 @@ import { BOSS_PHASES, SLAM_RANGE, SLAM_WINDUP,
   Piston,
   Fan,
   AntiGrav,
+  Hazard,
   ForceField,
   Block,
   Booster,
@@ -737,6 +739,7 @@ export class WorldRenderer {
       this.glow(ctx, e.x, e.y, 60 * (1 - k), 'rgba(166,255,240,0.6)');
       return;
     }
+    if (e instanceof Hazard) return drawHazard(ctx, e, this.artEra, t);
     if (e instanceof Ramp) return drawRampMouth(ctx, e, this.kind, t, this.rampLocked(e, s.runtime));
     if (e instanceof Target && e.variant === 'secret') return drawSecret(ctx, e, pal, t);
     if (e instanceof Block) return drawBlock(ctx, e, pal, this.era ?? (this.egypt ? 'egypt' : this.castle ? 'medieval' : 'aztec'), t);

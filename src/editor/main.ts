@@ -1102,7 +1102,7 @@ function renderInspector(body: HTMLElement): void {
   const e = cur0;
   body.append(el('div', 'ed-head', describe(e)));
   if (linkKey(e)) body.append(linkPanel(index));
-  if (e.type !== 'wall' && e.type !== 'coins' && e.type !== 'hint' && e.type !== 'ramp' && e.type !== 'train') body.append(movePanel(index));
+  if (e.type !== 'wall' && e.type !== 'hazard' && e.type !== 'coins' && e.type !== 'hint' && e.type !== 'ramp' && e.type !== 'train') body.append(movePanel(index));
   const tid = triggerId(e) ?? (e.type === 'lever' ? e.id : null);
   if (tid) {
     const ref = curRef();
@@ -1186,20 +1186,20 @@ function renderInspector(body: HTMLElement): void {
       changed();
     }),
   );
-  if (e.type === 'wall' || e.type === 'coins') {
-    const pts = e.type === 'wall' ? e.points : e.path;
+  if (e.type === 'wall' || e.type === 'hazard' || e.type === 'coins') {
+    const pts = e.type === 'coins' ? e.path : e.points;
     row.append(
       btn('+ sommet', 'btn small', () => {
         const p = [...pts];
         p.push(p[p.length - 2]! + 30, p[p.length - 1]!);
-        setSelected(e.type === 'wall' ? { ...e, points: p } : { ...e, path: p });
+        setSelected(e.type === 'coins' ? { ...e, path: p } : { ...e, points: p });
       }),
     );
     if (pts.length > 4)
       row.append(
         btn('− sommet', 'btn small', () => {
           const p = pts.slice(0, -2);
-          setSelected(e.type === 'wall' ? { ...e, points: p } : { ...e, path: p });
+          setSelected(e.type === 'coins' ? { ...e, path: p } : { ...e, points: p });
         }),
       );
   }

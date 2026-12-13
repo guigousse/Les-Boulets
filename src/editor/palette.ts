@@ -110,6 +110,13 @@ export const PALETTE: PaletteItem[] = [
     eras: ALL,
     make: (_e, x, y) => [{ type: 'wall', points: [x - 40, y - 30, x, y + 20, x + 40, y - 30] }],
   },
+  {
+    key: 'hazard',
+    cat: 'static',
+    label: (e) => ({ aztec: 'Paroi de lave', egypt: 'Paroi de braises', medieval: 'Pointes', steam: 'Conduite brûlante', future: 'Laser' })[e],
+    eras: ALL,
+    make: (_e, x, y) => [{ type: 'hazard', points: [x, y - 60, x, y + 60] }],
+  },
   { key: 'bumper', cat: 'static', label: same('Bumper'), eras: ALL, make: (_e, x, y) => [{ type: 'bumper', x, y, r: 18 }] },
   {
     key: 'crackedWall',

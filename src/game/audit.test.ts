@@ -20,6 +20,8 @@ test.runIf(process.env.AUDIT)('audit', () => {
   for (const { level } of allLevels()) {
     if (!level.load || (process.env.AUDIT_LEVEL && !level.id.startsWith(process.env.AUDIT_LEVEL))) continue;
     let wins = 0, drains = 0, time = 0, deaths = 0, conts = 0;
+    const reached: number[] = [];
+    const where: string[] = [];
     const N = Number(process.env.AUDIT_N ?? 6);
     for (let k = 0; k < N; k++) {
       const rand = seeded(100 + k);
@@ -41,14 +43,19 @@ test.runIf(process.env.AUDIT)('audit', () => {
         if (hold.r > 0) right = --hold.r < 14;
         const launch = s.awaitingLaunch && s.cannon!.t > 0.5 && i % 2 === 0;
         const eject = ((!!s.spinning && s.spinning.t > 0.6 && Math.sin(s.spinning.aim) < -0.6) || (!!s.geared && s.geared.t > 0.4 && s.canEjectGear() && Math.sin(s.geared.g.slotAngle(s.geared.slot)) < -0.3)) && i % 2 === 0 && rand() < 0.3;
+        const d0 = s.run.drains, bx = b.x, by = ly, rm = s.currentRoom;
         s.update(STEP, { left, right, nudge: launch || eject || (!s.awaitingLaunch && !s.spinning && rand() < 0.002) });
+        if (process.env.AUDIT_WHERE && s.run.drains > d0) where.push(`${rm}:${Math.round(bx / 20) * 20},${Math.round(by / 20) * 20}`);
       }
       spy.mockRestore();
       if (s.status === 'complete') wins++;
+      reached.push(s.status === 'complete' ? 9 : s.currentSection);
+      if (process.env.AUDIT_WHERE && s.status !== 'complete') { const rr = s.runtime.rooms[s.currentRoom]!; const lit = s.runtime.entities.filter((e) => (e as { lit?: boolean }).lit).length; rows.push(`  fin salle ${s.currentRoom} boulet ${s.ball.x.toFixed(0)},${(s.ball.y - rr.originY).toFixed(0)} cibles allumées ${lit}`); }
       drains += s.run.drains;
       time += i * STEP;
     }
-    rows.push(`${level.id.padEnd(12)} win ${wins}/${N}  drains/run ${(drains / N).toFixed(1)}  gameovers/run ${(conts / N).toFixed(1)}  t ${(time / N).toFixed(0)}s  drains/min ${((drains / time) * 60).toFixed(2)}`);
+    rows.push(`${level.id.padEnd(12)} win ${wins}/${N}  drains/run ${(drains / N).toFixed(1)}  gameovers/run ${(conts / N).toFixed(1)}  t ${(time / N).toFixed(0)}s  drains/min ${((drains / time) * 60).toFixed(2)}  sections ${reached.join('')}`);
+    if (where.length) { const c: Record<string, number> = {}; for (const w of where) c[w] = (c[w] ?? 0) + 1; rows.push('  pertes ' + Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k}×${v}`).join(' ')); }
   }
   console.log(rows.join('\n'));
 }, 600_000);
