@@ -51,7 +51,7 @@ Les 25 niveaux ont été **refaits de zéro** (plan : [docs/refonte.md](docs/ref
 | 2. Désert des Pharaons | les miroirs (téléporteurs) | — | Le Sphinx |
 | 3. Citadelle Médiévale | les ennemis (garde, épéiste, arbalétrier) | miroirs | Le Dragon |
 | 4. Cité Vapeur | les tuyaux muraux (téléporteurs, cracheurs, aspirants), les automates souffleurs, quelques engrenages où le boulet se coince (ÉJECTER, seulement au-dessus du terrain ; certains à cheval sur les bords) et un train | miroirs, ennemis | Le Colosse |
-| 5. Néo-Orbite | les bulles de gravité | tuyaux, miroirs, ennemis | Le Gardien |
+| 5. Néo-Orbite (ère finale : 5 à 7 salles par niveau, aucune sortie libre) | les bulles de gravité, les champs de force, les anneaux d’accélération | tuyaux, miroirs, ennemis | Le Gardien |
 
 ## Architecture
 

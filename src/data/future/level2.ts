@@ -1,48 +1,62 @@
 import type { LevelDef } from '../types';
 
 /**
- * Ère 5 — Niveau 2 : « Les Serres Lunaires ». Bulles, ascension et parois.
- *   1A–1B  Les Tiges        flotter jusqu'en haut ; une paroi cache une cage
- *   2      La Pépinière     un nœud muré ; la bulle y ramène sans cesse
- *   3A–3B  La Coupole       grimper, puis 3 nœuds en 15 s
+ * Ère 5 — Niveau 2 : « Les Serres Lunaires ». Bulles, ascension, parois, et
+ * nouveauté : le champ de force, qui ne laisse passer qu'entre deux pulsations.
+ *   1A–1B  Les Tiges        un nœud derrière un champ ; puis un nœud mobile sous champ
+ *   2A–2B  La Pépinière     un nœud muré ; puis trois nœuds dans l'ordre
+ *   3A–3B  La Coupole       deux nœuds sous champ ; puis 4 nœuds en 20 s
  */
 export function future2(): LevelDef {
   return {
     id: 'future-2',
     name: 'Les Serres Lunaires',
-    parTime: 220,
+    parTime: 320,
     sections: [
       {
         id: 's1',
         name: 'Les Tiges',
         kind: 'ascent',
         ambience: 'greenhouse',
+        puzzles: [
+          { id: 'p-tige', kind: 'all', targets: ['n-1', 'n-2'] },
+          { id: 'p-cime', kind: 'all', targets: ['n-3', 'n-4'] },
+        ],
         rooms: [
           {
             id: '1A',
             label: '1A',
-            exit: { side: 'right' },
+            exit: { side: 'right', requires: 'p-tige' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'antigrav', x: 290, y: 60, w: 70, h: 390, period: 4.5, on: 2.8 },
-              { type: 'cage', bouletId: 'b1', x: 130, y: 170, hp: 2 },
-              { type: 'bumper', x: 140, y: 320, r: 20 },
-              { type: 'bumper', x: 220, y: 250, r: 18 },
-              { type: 'coins', path: [325, 420, 325, 150], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: 'Flotte jusqu’en haut', icon: 'float' },
+              // Le nœud n-1 est enfermé en haut à gauche, derrière un champ qui pulse.
+              { type: 'wall', points: [150, 20, 150, 175] },
+              { type: 'forceField', x1: 20, y1: 175, x2: 150, y2: 175, period: 3.6, on: 2 },
+              { type: 'target', id: 'n-1', x: 85, y: 110, variant: 'node' },
+              { type: 'antigrav', x: 40, y: 200, w: 90, h: 250, period: 4.5, on: 2.6 },
+              { type: 'target', id: 'n-2', x: 320, y: 130, variant: 'node' },
+              { type: 'antigrav', x: 290, y: 170, w: 70, h: 280, period: 4.5, on: 2.6, phase: 2.2 },
+              { type: 'cage', bouletId: 'b1', x: 220, y: 160, hp: 3 },
+              { type: 'bumper', x: 200, y: 310, r: 20 },
+              { type: 'coins', path: [85, 420, 85, 250], n: 4 },
+              { type: 'coins', path: [325, 420, 325, 230], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Entre deux pulsations', icon: 'float' },
             ],
           },
           {
             id: '1B',
             label: '1B',
-            exit: { side: 'left' },
+            exit: { side: 'left', requires: 'p-cime' },
             elements: [
               { type: 'wall', points: [280, 190, 380, 170] },
               { type: 'crackedWall', x1: 280, y1: 20, x2: 280, y2: 190, hp: 3 },
-              { type: 'cage', bouletId: 'b2', x: 332, y: 110, hp: 2 },
-              { type: 'antigrav', x: 40, y: 100, w: 80, h: 350, period: 4.5, on: 2.8 },
-              { type: 'bumper', x: 180, y: 300, r: 22 },
-              { type: 'coins', path: [80, 420, 80, 150], n: 5 },
+              { type: 'cage', bouletId: 'b2', x: 332, y: 110, hp: 3 },
+              { type: 'forceField', x1: 110, y1: 175, x2: 240, y2: 175, period: 3.4, on: 1.8, phase: 1 },
+              { type: 'target', id: 'n-3', x: 175, y: 100, variant: 'node', dx: 45, period: 3.4 },
+              { type: 'target', id: 'n-4', x: 95, y: 280, variant: 'node' },
+              { type: 'antigrav', x: 130, y: 200, w: 100, h: 250, period: 4.5, on: 2.6 },
+              { type: 'bumper', x: 260, y: 320, r: 20 },
+              { type: 'coins', path: [180, 420, 180, 260], n: 4 },
             ],
           },
         ],
@@ -53,25 +67,46 @@ export function future2(): LevelDef {
         kind: 'puzzle',
         ambience: 'greenhouse',
         checkpoint: true,
-        puzzles: [{ id: 'p-pepiniere', kind: 'all', targets: ['n-1', 'n-2', 'n-3'] }],
+        puzzles: [
+          { id: 'p-pepiniere', kind: 'all', targets: ['n-5', 'n-6', 'n-7'] },
+          { id: 'p-germoir', kind: 'sequence', targets: ['n-8', 'n-9', 'n-10'] },
+        ],
         rooms: [
           {
-            id: '2',
-            label: '2',
+            id: '2A',
+            label: '2A',
             exit: { side: 'right', requires: 'p-pepiniere' },
             spawn: { x: 200, y: 340 },
             elements: [
               { type: 'wall', points: [150, 20, 150, 160] },
               { type: 'wall', points: [250, 20, 250, 160] },
-              { type: 'crackedWall', x1: 150, y1: 160, x2: 250, y2: 160, hp: 3 },
-              { type: 'target', id: 'n-3', x: 200, y: 95, variant: 'node' },
-              { type: 'antigrav', x: 160, y: 180, w: 80, h: 270, period: 4.5, on: 2.8 },
-              { type: 'target', id: 'n-1', x: 90, y: 230, variant: 'node' },
-              { type: 'target', id: 'n-2', x: 310, y: 230, variant: 'node' },
-              { type: 'cage', bouletId: 'b3', x: 70, y: 110, hp: 2 },
+              { type: 'crackedWall', x1: 150, y1: 160, x2: 250, y2: 160, hp: 4 },
+              { type: 'target', id: 'n-7', x: 200, y: 95, variant: 'node' },
+              { type: 'antigrav', x: 160, y: 180, w: 80, h: 270, period: 4.5, on: 2.6 },
+              { type: 'target', id: 'n-5', x: 90, y: 230, variant: 'node' },
+              { type: 'target', id: 'n-6', x: 310, y: 230, variant: 'node' },
+              { type: 'cage', bouletId: 'b3', x: 80, y: 110, hp: 3 },
+              { type: 'bumper', x: 110, y: 340, r: 18 },
+              { type: 'bumper', x: 290, y: 340, r: 18 },
               { type: 'coins', path: [60, 420, 60, 300], n: 3 },
-              { type: 'coins', path: [340, 420, 340, 300], n: 3 },
               { type: 'hint', x: 200, y: 440, text: 'Un nœud est muré', icon: 'target' },
+            ],
+          },
+          {
+            id: '2B',
+            label: '2B',
+            exit: { side: 'left', requires: 'p-germoir' },
+            elements: [
+              { type: 'antigrav', x: 40, y: 160, w: 80, h: 290, period: 4.5, on: 2.6 },
+              { type: 'antigrav', x: 280, y: 160, w: 80, h: 290, period: 4.5, on: 2.6, phase: 2.2 },
+              { type: 'target', id: 'n-8', x: 200, y: 260, variant: 'node' },
+              { type: 'target', id: 'n-9', x: 320, y: 110, variant: 'node' },
+              { type: 'target', id: 'n-10', x: 80, y: 110, variant: 'node' },
+              { type: 'forceField', x1: 130, y1: 170, x2: 270, y2: 170, period: 3, on: 1.6 },
+              { type: 'bumper', x: 200, y: 100, r: 20 },
+              { type: 'bumper', x: 200, y: 370, r: 18 },
+              { type: 'coins', path: [320, 420, 320, 230], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Les nœuds, un à un', icon: 'sequence' },
             ],
           },
         ],
@@ -82,19 +117,29 @@ export function future2(): LevelDef {
         kind: 'ascent',
         ambience: 'neon',
         checkpoint: true,
-        puzzles: [{ id: 'p-coupole', kind: 'timed', targets: ['n-1', 'n-2', 'n-3'], window: 15 }],
+        puzzles: [
+          { id: 'p-serre', kind: 'all', targets: ['n-11', 'n-12'] },
+          { id: 'p-coupole', kind: 'timed', targets: ['n-13', 'n-14', 'n-15', 'n-16'], window: 20 },
+        ],
         rooms: [
           {
             id: '3A',
             label: '3A',
-            exit: { side: 'left' },
+            exit: { side: 'right', requires: 'p-serre' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'antigrav', x: 40, y: 120, w: 80, h: 330, period: 4.5, on: 2.8 },
-              { type: 'antigrav', x: 280, y: 120, w: 80, h: 330, period: 4.5, on: 2.8, phase: 2.2 },
-              { type: 'bumper', x: 200, y: 250, r: 22 },
-              { type: 'coins', path: [200, 420, 200, 330], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: 'Monte à gauche', icon: 'climb' },
+              { type: 'forceField', x1: 50, y1: 180, x2: 160, y2: 180, period: 3.6, on: 2 },
+              { type: 'forceField', x1: 240, y1: 180, x2: 350, y2: 180, period: 3.6, on: 2, phase: 1.8 },
+              { type: 'target', id: 'n-11', x: 105, y: 110, variant: 'node' },
+              { type: 'target', id: 'n-12', x: 295, y: 110, variant: 'node' },
+              { type: 'antigrav', x: 60, y: 200, w: 90, h: 250, period: 4.5, on: 2.6 },
+              { type: 'antigrav', x: 250, y: 200, w: 90, h: 250, period: 4.5, on: 2.6, phase: 2.2 },
+              { type: 'cage', bouletId: 'b4', x: 200, y: 140, hp: 3 },
+              { type: 'bumper', x: 200, y: 300, r: 22 },
+              { type: 'coins', path: [200, 420, 200, 360], n: 2 },
+              { type: 'coins', path: [105, 300, 105, 240], n: 2 },
+              { type: 'coins', path: [295, 300, 295, 240], n: 2 },
+              { type: 'hint', x: 200, y: 440, text: 'Deux nœuds sous champ', icon: 'target' },
             ],
           },
           {
@@ -102,14 +147,17 @@ export function future2(): LevelDef {
             label: '3B',
             elements: [
               { type: 'portal', x: 200, y: 70, requires: 'p-coupole' },
-              { type: 'antigrav', x: 150, y: 160, w: 100, h: 290, period: 4.5, on: 2.8 },
-              { type: 'target', id: 'n-1', x: 90, y: 200, variant: 'node' },
-              { type: 'target', id: 'n-2', x: 310, y: 200, variant: 'node' },
-              { type: 'target', id: 'n-3', x: 200, y: 135, variant: 'node' },
-              { type: 'cage', bouletId: 'b4', x: 320, y: 320, hp: 3 },
-              { type: 'jar', x: 60, y: 110, coins: 8 },
-              { type: 'coins', path: [100, 420, 100, 300], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: '3 nœuds en 15 s', icon: 'timer' },
+              { type: 'antigrav', x: 150, y: 170, w: 100, h: 280, period: 4.5, on: 2.4 },
+              { type: 'target', id: 'n-13', x: 90, y: 260, variant: 'node' },
+              { type: 'target', id: 'n-14', x: 310, y: 260, variant: 'node' },
+              { type: 'target', id: 'n-15', x: 90, y: 120, variant: 'node' },
+              { type: 'target', id: 'n-16', x: 310, y: 120, variant: 'node' },
+              { type: 'forceField', x1: 40, y1: 180, x2: 140, y2: 180, period: 3.2, on: 1.6 },
+              { type: 'forceField', x1: 260, y1: 180, x2: 360, y2: 180, period: 3.2, on: 1.6, phase: 1.6 },
+              { type: 'cage', bouletId: 'b5', x: 200, y: 340, hp: 3 },
+              { type: 'jar', x: 200, y: 140, coins: 8 },
+              { type: 'coins', path: [90, 420, 90, 330], n: 2 },
+              { type: 'hint', x: 200, y: 440, text: '4 nœuds en 20 s', icon: 'timer' },
             ],
           },
         ],

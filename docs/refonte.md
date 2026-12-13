@@ -13,7 +13,7 @@ visuels des tables) repart de zéro.
 | 2. Désert des Pharaons | les téléporteurs (miroirs jumeaux) | bases |
 | 3. Citadelle Médiévale | les ennemis à combattre | téléporteurs |
 | 4. Cité Vapeur | les tuyaux muraux et les automates souffleurs (engrenages et train, ponctuellement) | téléporteurs, ennemis |
-| 5. Néo-Orbite | la gravité variable | tout ce qui précède |
+| 5. Néo-Orbite | la gravité variable (bulles, champs de force, anneaux) | tout ce qui précède |
 
 Une ère n'introduit qu'**une** mécanique, en trois temps : seule (niveau 1),
 combinée aux bases (niveaux 2–3), maîtrisée (niveau 4), puis contre le boss.

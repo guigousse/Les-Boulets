@@ -153,7 +153,7 @@ const ERAS: { id: string; own: string[]; reprises: string[]; knight: string }[] 
   { id: 'egypt', own: ['mirror'], reprises: [], knight: 'tonnerre' },
   { id: 'medieval', own: ['guard', 'swordsman', 'crossbow'], reprises: ['mirror'], knight: 'aimant' },
   { id: 'steam', own: ['wallPipe', 'automaton', 'gear', 'train'], reprises: ['mirror', 'guard'], knight: 'vapeur' },
-  { id: 'future', own: ['antigrav'], reprises: ['mirror', 'guard', 'wallPipe'], knight: 'nova' },
+  { id: 'future', own: ['antigrav', 'forceField', 'booster'], reprises: ['mirror', 'guard', 'wallPipe'], knight: 'nova' },
 ];
 
 describe.each(ERAS)('ère $id : une mécanique, des reprises ponctuelles', (era) => {
@@ -184,5 +184,17 @@ describe.each(ERAS)('ère $id : une mécanique, des reprises ponctuelles', (era)
     for (const lvl of levels.slice(0, 4)) expect(lvl.load!().sections, lvl.id).toHaveLength(3);
     const boss = elements(levels[4]!.load!()).find((e) => e.type === 'boss');
     expect(boss?.type === 'boss' && boss.boss.rewardKnight).toBe(era.knight);
+  });
+});
+
+describe('ère finale : aucune salle ne se saute', () => {
+  const levels = WORLDS.find((w) => w.id === 'future')!.levels;
+
+  test.each(levels.slice(0, 4).map((l) => [l.id, l] as const))('%s : chaque sortie a son énigme, et le niveau est long', (_id, lvl) => {
+    const def = lvl.load!();
+    const rooms = def.sections.flatMap((s) => s.rooms);
+    // Une bulle sous une sortie libre porterait le boulet droit à la salle suivante.
+    for (const r of rooms) if (r.exit) expect(r.exit.requires, `${def.id} salle ${r.id} : sortie libre`).toBeDefined();
+    expect(rooms.length, def.id).toBeGreaterThanOrEqual(5);
   });
 });
