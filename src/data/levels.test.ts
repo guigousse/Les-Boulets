@@ -88,6 +88,9 @@ function validate(def: LevelDef): void {
 
 const ERA1_BASES = new Set<string>(['bumper', 'wall', 'hazard', 'target', 'cage', 'crackedWall', 'door', 'portal', 'boss', 'hint', 'coins', 'jar']);
 
+/** Blocs de construction : toutes les ères (leur aspect suit l'ère). */
+const SHAPES = ['block', 'phaseBlock'];
+
 describe('Ère 1 — Ruines Aztèques (les bases)', () => {
   const era = WORLDS[0]!.levels;
 
@@ -150,7 +153,7 @@ describe('registre des mondes', () => {
 const LEVEL1_REPRISES: Record<string, string[]> = { steam: ['guard'] };
 
 const ERAS: { id: string; own: string[]; reprises: string[]; knight: string }[] = [
-  { id: 'egypt', own: ['mirror'], reprises: [], knight: 'tonnerre' },
+  { id: 'egypt', own: ['mirror', 'guard', 'quicksand', 'vortex', 'sunbeam', 'scarab', 'sunGlyph', 'hourglass', 'sandGate'], reprises: [], knight: 'tonnerre' },
   { id: 'medieval', own: ['guard', 'swordsman', 'crossbow'], reprises: ['mirror'], knight: 'aimant' },
   { id: 'steam', own: ['wallPipe', 'automaton', 'gear', 'train'], reprises: ['mirror', 'guard'], knight: 'vapeur' },
   { id: 'future', own: ['antigrav', 'forceField', 'booster'], reprises: ['mirror', 'guard', 'wallPipe'], knight: 'nova' },
@@ -162,7 +165,7 @@ describe.each(ERAS)('ère $id : une mécanique, des reprises ponctuelles', (era)
   test.each(levels.map((l) => [l.id, l] as const))('%s : cohérent, rien hors de l’ère', (_id, lvl) => {
     const def = lvl.load!();
     validate(def);
-    const allowed = new Set([...ERA1_BASES, ...era.own, ...era.reprises]);
+    const allowed = new Set([...ERA1_BASES, ...SHAPES, ...era.own, ...era.reprises]);
     for (const e of elements(def)) expect(allowed, `${def.id} : ${e.type}`).toContain(e.type);
     // Une seule reprise par salle au plus.
     for (const r of def.sections.flatMap((s) => s.rooms)) {

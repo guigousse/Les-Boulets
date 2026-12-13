@@ -3,7 +3,7 @@ import { lane } from '../patterns';
 
 /**
  * Ère 2 — Niveau 5 (boss) : « Le Sphinx Mécanique ». Les ânkhs ouvrent sa garde.
- *   Phase 1 : les deux ânkhs du bas.
+ *   Phase 1 : la momie (qui se relève) et l'ânkh de droite.
  *   Phase 2 : l'ânkh de la niche (par le miroir) et celui de gauche, en 14 s.
  *   Phase 3 : les trois, dans l'ordre (un seul visible à la fois).
  * Vaincu, il libère le Chevalier Tonnerre.
@@ -20,7 +20,7 @@ export function egypt5Boss(): LevelDef {
         kind: 'boss',
         ambience: 'sunset',
         puzzles: [
-          { id: 'p-1', kind: 'timed', targets: ['ak-l', 'ak-r'], window: 20, rearmAfter: 8 },
+          { id: 'p-1', kind: 'timed', targets: ['mo', 'ak-r'], window: 20, rearmAfter: 8 },
           { id: 'p-2', kind: 'timed', targets: ['ak-n', 'ak-l'], window: 14, rearmAfter: 8 },
           { id: 'p-3', kind: 'sequence', targets: ['ak-r', 'ak-n', 'ak-l'], rearmAfter: 8 },
         ],
@@ -40,7 +40,7 @@ export function egypt5Boss(): LevelDef {
                   hp: 6,
                   vulnerableWhen: 'p-1',
                   phases: ['p-1', 'p-2', 'p-3'],
-                  phaseHints: ['', 'L’ânkh de la niche, par le miroir', 'Les ânkhs, un à un'],
+                  phaseHints: ['La momie et l’ânkh', 'L’ânkh de la niche, par le miroir', 'Les ânkhs, un à un'],
                   rewardKnight: 'tonnerre',
                   bouletId: 'kb2',
                   sweep: 100,
@@ -57,7 +57,7 @@ export function egypt5Boss(): LevelDef {
               { type: 'mirror', id: 'm-f', x: 222, y: 262, to: 'm-n' },
               { type: 'target', id: 'ak-l', x: 140, y: 330, variant: 'ankh' },
               ...lane('ak-r', 296, 222, 335, 62, 'ankh'),
-              { type: 'bumper', x: 200, y: 400, r: 16 },
+              { type: 'guard', id: 'mo', x: 200, y: 395, dx: 70, period: 5, hp: 2, respawn: 6 },
               { type: 'jar', x: 340, y: 120, coins: 8 },
               { type: 'coins', path: [60, 430, 60, 330], n: 3 },
               { type: 'coins', path: [350, 430, 350, 350], n: 3 },

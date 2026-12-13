@@ -90,9 +90,9 @@ export const WORLDS: WorldDef[] = [
       ['La Porte des Dunes', 'Les Greniers du Nil', 'La Chambre des Scarabées', 'L’Obélisque Brisé', 'Le Sphinx Mécanique'],
       {
         1: { load: egypt1, scoreGoal: 90000, introduces: 'Les miroirs jumeaux' },
-        2: { load: egypt2, scoreGoal: 130000, introduces: 'Miroirs entre les étages' },
-        3: { load: egypt3, scoreGoal: 140000, introduces: 'Deux paires de miroirs' },
-        4: { load: egypt4, scoreGoal: 170000, introduces: 'Les miroirs maîtrisés' },
+        2: { load: egypt2, scoreGoal: 130000, introduces: 'Les momies' },
+        3: { load: egypt3, scoreGoal: 140000, introduces: 'Le rayon de Râ et les scarabées' },
+        4: { load: egypt4, scoreGoal: 170000, introduces: 'Sabliers, tourbillons et sables mouvants' },
         5: { load: egypt5Boss, scoreGoal: 120000, introduces: 'Deuxième boss' },
       },
     ),

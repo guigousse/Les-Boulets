@@ -1,18 +1,21 @@
 import type { LevelDef } from '../types';
-import { lane } from '../patterns';
+import { mirrorLane } from '../patterns';
 
 /**
- * Ère 2 — Niveau 2 : « Les Greniers du Nil ». Les miroirs relient les étages.
- *   1A–1B  La Montée          un miroir fait monter dans la salle du dessus
- *   2      Le Silo            un ânkh dans une niche à miroir, un au fond
- *                             d'un couloir de braises
- *   3A–3B  Le Grand Grenier   grimper, puis 3 ânkhs en 18 s (deux en couloir)
+ * Ère 2 — Niveau 2 : « Les Greniers du Nil ». Nouveauté : les momies.
+ * Elles arpentent les greniers ; renversées (plusieurs coups), elles comptent
+ * comme une cible. Les miroirs du niveau 1 servent toujours à grimper.
+ *   1A–1B  La Montée          une momie garde la cage ; un miroir mène en haut
+ *   2      La Tombe           deux momies et l'ânkh posé sur le sarcophage
+ *   3A–3B  Le Grand Grenier   grimper entre les piliers, puis la momie (qui
+ *                             se relève) et deux ânkhs en 20 s : l'un sous un
+ *                             auvent, l'autre en niche (miroir au fond des braises)
  */
 export function egypt2(): LevelDef {
   return {
     id: 'egypt-2',
     name: 'Les Greniers du Nil',
-    parTime: 200,
+    parTime: 210,
     sections: [
       {
         id: 's1',
@@ -26,11 +29,12 @@ export function egypt2(): LevelDef {
             exit: { side: 'right' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'mirror', id: 'm-bas', x: 130, y: 330, to: 'm-haut' },
-              { type: 'bumper', x: 270, y: 300, r: 22 },
-              { type: 'cage', bouletId: 'b1', x: 200, y: 180, hp: 2 },
-              { type: 'coins', path: [335, 420, 335, 160], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: 'Le miroir mène plus haut', icon: 'climb' },
+              { type: 'guard', id: 'mo-1', x: 200, y: 235, dx: 70, period: 5, hp: 2 },
+              { type: 'cage', bouletId: 'b1', x: 200, y: 120, hp: 2 },
+              { type: 'mirror', id: 'm-bas', x: 105, y: 360, to: 'm-haut' },
+              { type: 'bumper', x: 295, y: 340, r: 20 },
+              { type: 'coins', path: [345, 420, 345, 160], n: 5 },
+              { type: 'hint', x: 200, y: 440, text: 'Renverse la momie', icon: 'guard' },
             ],
           },
           {
@@ -38,9 +42,12 @@ export function egypt2(): LevelDef {
             label: '1B',
             exit: { side: 'left' },
             elements: [
-              { type: 'mirror', id: 'm-haut', x: 250, y: 380, to: 'm-bas' },
-              { type: 'cage', bouletId: 'b2', x: 300, y: 110, hp: 2 },
-              { type: 'bumper', x: 150, y: 280, r: 22 },
+              { type: 'mirror', id: 'm-haut', x: 250, y: 390, to: 'm-bas' },
+              // Deux dalles inclinées renvoient le boulet vers la cage.
+              { type: 'block', shape: 'rect', x: 140, y: 250, w: 100, h: 18, angle: -25 },
+              { type: 'block', shape: 'rect', x: 290, y: 235, w: 70, h: 18, angle: -30 },
+              { type: 'cage', bouletId: 'b2', x: 270, y: 110, hp: 2 },
+              { type: 'bumper', x: 190, y: 330, r: 18 },
               { type: 'coins', path: [70, 420, 70, 160], n: 5 },
             ],
           },
@@ -48,28 +55,27 @@ export function egypt2(): LevelDef {
       },
       {
         id: 's2',
-        name: 'Le Silo',
+        name: 'La Tombe',
         kind: 'puzzle',
         ambience: 'tomb',
         checkpoint: true,
-        puzzles: [{ id: 'p-silo', kind: 'all', targets: ['a-1', 'a-2'] }],
+        puzzles: [{ id: 'p-tombe', kind: 'all', targets: ['mo-2', 'mo-3', 'a-1'] }],
         rooms: [
           {
             id: '2',
             label: '2',
-            exit: { side: 'right', requires: 'p-silo' },
+            exit: { side: 'right', requires: 'p-tombe' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'wall', points: [140, 20, 140, 170] },
-              { type: 'wall', points: [20, 140, 140, 175] },
-              { type: 'target', id: 'a-2', x: 60, y: 68, variant: 'ankh' },
-              { type: 'mirror', id: 'm-n', x: 116, y: 151, to: 'm-f' },
-              { type: 'mirror', id: 'm-f', x: 200, y: 300, to: 'm-n' },
-              ...lane('a-1', 292, 262, 370, 60, 'ankh', { deadlyTop: 40 }),
-              { type: 'cage', bouletId: 'b3', x: 120, y: 250, hp: 2 },
-              { type: 'bumper', x: 215, y: 180, r: 18 },
-              { type: 'coins', path: [362, 430, 362, 240], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: 'L’ânkh de la niche', icon: 'mirror' },
+              // Le sarcophage : on contourne la pierre pour toucher l'ânkh posé dessus.
+              { type: 'block', shape: 'rect', x: 200, y: 160, w: 120, h: 40 },
+              { type: 'target', id: 'a-1', x: 200, y: 80, variant: 'ankh' },
+              { type: 'guard', id: 'mo-2', x: 110, y: 270, dx: 45, period: 4, hp: 3 },
+              { type: 'guard', id: 'mo-3', x: 290, y: 270, dx: 45, period: 4.6, hp: 3 },
+              { type: 'cage', bouletId: 'b3', x: 330, y: 105, hp: 2 },
+              { type: 'bumper', x: 200, y: 395, r: 16 },
+              { type: 'coins', path: [50, 420, 50, 200], n: 5 },
+              { type: 'hint', x: 200, y: 440, text: 'Deux momies, un ânkh', icon: 'guard' },
             ],
           },
         ],
@@ -80,7 +86,7 @@ export function egypt2(): LevelDef {
         kind: 'ascent',
         ambience: 'sunset',
         checkpoint: true,
-        puzzles: [{ id: 'p-final', kind: 'timed', targets: ['a-4', 'a-5', 'a-6'], window: 18 }],
+        puzzles: [{ id: 'p-final', kind: 'timed', targets: ['mo-4', 'a-5', 'a-6'], window: 20 }],
         rooms: [
           {
             id: '3A',
@@ -88,11 +94,13 @@ export function egypt2(): LevelDef {
             exit: { side: 'left' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'bumper', x: 130, y: 300, r: 22 },
-              { type: 'bumper', x: 270, y: 300, r: 22 },
-              { type: 'bumper', x: 200, y: 200, r: 22 },
-              { type: 'coins', path: [65, 420, 65, 150], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: 'Monte à gauche', icon: 'climb' },
+              // Piliers de pierre : on grimpe entre eux.
+              { type: 'block', shape: 'circle', x: 115, y: 290, w: 44 },
+              { type: 'block', shape: 'circle', x: 285, y: 290, w: 44 },
+              { type: 'block', shape: 'circle', x: 200, y: 190, w: 44 },
+              { type: 'bumper', x: 200, y: 360, r: 16 },
+              { type: 'coins', path: [60, 420, 60, 150], n: 5 },
+              { type: 'hint', x: 200, y: 440, text: 'Monte entre les piliers', icon: 'climb' },
             ],
           },
           {
@@ -104,13 +112,15 @@ export function egypt2(): LevelDef {
               { type: 'wall', points: [270, 165, 380, 130] },
               { type: 'target', id: 'a-6', x: 332, y: 55, variant: 'ankh' },
               { type: 'mirror', id: 'm-n3', x: 294, y: 141, to: 'm-f3' },
-              { type: 'mirror', id: 'm-f3', x: 200, y: 390, to: 'm-n3' },
-              ...lane('a-4', 100, 170, 285, 60, 'ankh', { deadlyTop: 44 }),
-              ...lane('a-5', 300, 225, 330, 60, 'ankh', { deadlyTop: 44 }),
-              { type: 'cage', bouletId: 'b4', x: 200, y: 280, hp: 3 },
-              { type: 'jar', x: 60, y: 100, coins: 8 },
-              { type: 'coins', path: [160, 330, 240, 330], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: '3 ânkhs en 18 s', icon: 'timer' },
+              ...mirrorLane('m-f3', 'm-n3', 305, 262, 370, 60, { deadlyTop: 40 }),
+              { type: 'guard', id: 'mo-4', x: 170, y: 255, dx: 60, period: 4.5, hp: 2, respawn: 8 },
+              // L'ânkh de gauche est abrité sous un auvent : on le touche en biais.
+              { type: 'block', shape: 'triangle', x: 70, y: 110, w: 60, h: 60, angle: 90 },
+              { type: 'target', id: 'a-5', x: 75, y: 190, variant: 'ankh' },
+              { type: 'cage', bouletId: 'b4', x: 150, y: 360, hp: 3 },
+              { type: 'jar', x: 200, y: 160, coins: 8 },
+              { type: 'coins', path: [215, 330, 235, 300], n: 2 },
+              { type: 'hint', x: 200, y: 440, text: 'Momie et 2 ânkhs : 20 s', icon: 'timer' },
             ],
           },
         ],

@@ -1,26 +1,32 @@
 import type { LevelDef } from '../types';
-import { lane, mirrorLane } from '../patterns';
 
 /**
- * Ère 2 — Niveau 4 : « L'Obélisque Brisé ». Les miroirs maîtrisés.
- *   1         La Chapelle    une alcôve close : seul un miroir y mène ;
- *                            2 ânkhs en 12 s, un au fond des braises
- *   2A–2C     L'Obélisque    un miroir saute un étage ; 2 ânkhs en couloir
- *   3         Le Pyramidion  4 ânkhs en 18 s : un en couloir, un en niche
- *                            (son miroir au fond d'un couloir de braises)
+ * Ère 2 — Niveau 4 : « L'Obélisque Brisé ». Nouveautés : le sablier et le
+ * tourbillon de sable.
+ *  - Un coup retourne le sablier : la porte de sable s'enfonce tant que le
+ *    sable coule. Couchée, elle laisse toujours retomber le boulet.
+ *  - Le tourbillon happe le boulet et le fait tourner : on le relâche (bouton)
+ *    quand il vise la bonne direction.
+ *   1      La Chapelle    retourner le sablier, puis monter dans la chapelle
+ *                         avant que la porte ne se referme
+ *   2A–2C  L'Obélisque    viser avec le tourbillon ; deux ânkhs derrière des
+ *                         sables mouvants (il faut frapper fort) ; le miroir
+ *                         saute un étage
+ *   3      Le Pyramidion  sablier, tourbillon, momie et rayon de Râ : 4 cibles
+ *                         en 24 s
  */
 export function egypt4(): LevelDef {
   return {
     id: 'egypt-4',
     name: 'L’Obélisque Brisé',
-    parTime: 260,
+    parTime: 270,
     sections: [
       {
         id: 's1',
         name: 'La Chapelle',
-        kind: 'sprint',
+        kind: 'puzzle',
         ambience: 'desert',
-        puzzles: [{ id: 'p-chapelle', kind: 'timed', targets: ['a-1', 'a-2'], window: 12 }],
+        puzzles: [{ id: 'p-chapelle', kind: 'all', targets: ['a-1', 'a-2'] }],
         rooms: [
           {
             id: '1',
@@ -28,20 +34,20 @@ export function egypt4(): LevelDef {
             exit: { side: 'left', requires: 'p-chapelle' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'wall', points: [140, 70, 260, 70] },
-              { type: 'wall', points: [140, 70, 140, 192] },
-              { type: 'wall', points: [260, 70, 260, 192] },
-              { type: 'wall', points: [140, 192, 200, 215] },
-              { type: 'wall', points: [200, 215, 260, 192] },
-              { type: 'cage', bouletId: 'b1', x: 200, y: 112, hp: 2 },
-              { type: 'mirror', id: 'm-al', x: 200, y: 182, to: 'm-f' },
-              { type: 'mirror', id: 'm-f', x: 130, y: 310, to: 'm-al' },
-              { type: 'target', id: 'a-1', x: 80, y: 260, variant: 'ankh' },
-              ...lane('a-2', 300, 240, 345, 60, 'ankh', { deadlyTop: 44 }),
-              { type: 'bumper', x: 250, y: 395, r: 18 },
-              { type: 'coins', path: [60, 420, 60, 320], n: 3 },
-              { type: 'coins', path: [200, 420, 200, 280], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: '2 ânkhs en 12 s', icon: 'timer' },
+              // La chapelle : trois murs et une porte de sable au plancher.
+              { type: 'wall', points: [130, 60, 270, 60] },
+              { type: 'wall', points: [130, 60, 130, 200] },
+              { type: 'wall', points: [270, 60, 270, 200] },
+              { type: 'sandGate', id: 'sg-1', x1: 130, y1: 200, x2: 270, y2: 200 },
+              { type: 'target', id: 'a-1', x: 200, y: 125, variant: 'ankh' },
+              { type: 'hourglass', id: 'sg-1', x: 70, y: 300, time: 5 },
+              { type: 'target', id: 'a-2', x: 330, y: 150, variant: 'ankh' },
+              { type: 'cage', bouletId: 'b1', x: 320, y: 280, hp: 2 },
+              { type: 'bumper', x: 200, y: 330, r: 16 },
+              { type: 'coins', path: [60, 420, 60, 360], n: 2 },
+              { type: 'coins', path: [150, 420, 250, 420], n: 3 },
+              { type: 'coins', path: [60, 200, 60, 90], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Retourne le sablier', icon: 'hourglass' },
             ],
           },
         ],
@@ -60,11 +66,12 @@ export function egypt4(): LevelDef {
             exit: { side: 'right' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'mirror', id: 'm-exp', x: 120, y: 330, to: 'm-arr' },
-              { type: 'bumper', x: 260, y: 280, r: 22 },
-              { type: 'cage', bouletId: 'b2', x: 200, y: 160, hp: 2 },
-              { type: 'coins', path: [335, 420, 335, 180], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: 'Un miroir, deux étages', icon: 'climb' },
+              { type: 'vortex', x: 110, y: 330, out: -60 },
+              { type: 'cage', bouletId: 'b2', x: 300, y: 130, hp: 2 },
+              { type: 'mirror', id: 'm-exp', x: 290, y: 330, to: 'm-arr' },
+              { type: 'block', shape: 'triangle', x: 345, y: 240, w: 50, h: 50, angle: 180 },
+              { type: 'coins', path: [110, 260, 200, 180, 260, 130], n: 5 },
+              { type: 'hint', x: 200, y: 440, text: 'Vise avec le tourbillon', icon: 'vortex' },
             ],
           },
           {
@@ -72,10 +79,13 @@ export function egypt4(): LevelDef {
             label: '2B',
             exit: { side: 'left', requires: 'p-2b' },
             elements: [
-              ...lane('a-5', 112, 130, 245, 60, 'ankh', { deadlyTop: 44 }),
-              ...lane('a-6', 298, 130, 245, 60, 'ankh', { deadlyTop: 44 }),
-              { type: 'bumper', x: 200, y: 285, r: 22 },
-              { type: 'coins', path: [80, 330, 200, 300, 320, 330], n: 5 },
+              { type: 'target', id: 'a-5', x: 95, y: 130, variant: 'ankh' },
+              { type: 'target', id: 'a-6', x: 305, y: 130, variant: 'ankh' },
+              { type: 'quicksand', x: 50, y: 175, w: 90, h: 70 },
+              { type: 'quicksand', x: 260, y: 175, w: 90, h: 70 },
+              { type: 'block', shape: 'square', x: 200, y: 150, w: 40, angle: 45 },
+              { type: 'bumper', x: 200, y: 300, r: 22 },
+              { type: 'coins', path: [80, 330, 200, 270, 320, 330], n: 5 },
             ],
           },
           {
@@ -99,26 +109,30 @@ export function egypt4(): LevelDef {
         kind: 'sprint',
         ambience: 'sunset',
         checkpoint: true,
-        puzzles: [{ id: 'p-final', kind: 'timed', targets: ['a-7', 'a-8', 'a-9', 'a-10'], window: 18 }],
+        puzzles: [{ id: 'p-final', kind: 'timed', targets: ['a-7', 'g-8', 'mo-9', 'a-10'], window: 24 }],
         rooms: [
           {
             id: '3',
             label: '3',
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'portal', x: 200, y: 80, requires: 'p-final' },
-              { type: 'wall', points: [270, 20, 270, 150] },
-              { type: 'wall', points: [270, 165, 380, 130] },
-              { type: 'target', id: 'a-10', x: 335, y: 58, variant: 'ankh' },
-              { type: 'mirror', id: 'm-n', x: 332, y: 126, to: 'm-f3' },
-              ...mirrorLane('m-f3', 'm-n', 272, 262, 365, 60, { deadlyTop: 44 }),
-              ...lane('a-7', 100, 185, 295, 60, 'ankh', { deadlyTop: 44 }),
-              { type: 'target', id: 'a-8', x: 192, y: 150, variant: 'ankh' },
-              { type: 'target', id: 'a-9', x: 330, y: 230, variant: 'ankh' },
-              { type: 'cage', bouletId: 'b4', x: 175, y: 300, hp: 3 },
-              { type: 'jar', x: 60, y: 110, coins: 8 },
-              { type: 'coins', path: [150, 400, 250, 400], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: '4 ânkhs en 18 s', icon: 'timer' },
+              { type: 'portal', x: 200, y: 75, requires: 'p-final' },
+              // Le pyramidion : une chambre close par une porte de sable.
+              { type: 'wall', points: [280, 20, 280, 150] },
+              { type: 'sandGate', id: 'sg-3', x1: 280, y1: 150, x2: 380, y2: 150 },
+              { type: 'target', id: 'a-10', x: 330, y: 75, variant: 'ankh' },
+              { type: 'hourglass', id: 'sg-3', x: 335, y: 280, time: 6 },
+              { type: 'vortex', x: 80, y: 345, out: -40 },
+              // Le rayon traverse la salle au ras du plafond de gauche.
+              { type: 'sunbeam', x: 24, y: 160, angle: 0 },
+              { type: 'scarab', x: 135, y: 160, angles: [90, 135] },
+              { type: 'sunGlyph', id: 'g-8', x: 135, y: 100 },
+              { type: 'guard', id: 'mo-9', x: 200, y: 255, dx: 70, period: 5, hp: 2, respawn: 9 },
+              { type: 'target', id: 'a-7', x: 60, y: 95, variant: 'ankh' },
+              { type: 'cage', bouletId: 'b4', x: 215, y: 375, hp: 3 },
+              { type: 'jar', x: 245, y: 150, coins: 8 },
+              { type: 'coins', path: [40, 280, 40, 160], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: '4 cibles en 24 s', icon: 'timer' },
             ],
           },
         ],
