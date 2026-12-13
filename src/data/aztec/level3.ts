@@ -94,9 +94,11 @@ export function level3(): LevelDef {
             exit: { side: 'left' },
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'bumper', x: 130, y: 300, r: 22 },
-              { type: 'bumper', x: 270, y: 300, r: 22 },
-              { type: 'bumper', x: 200, y: 200, r: 22 },
+              // La cascade : des blocs d'obsidienne en losange à contourner.
+              { type: 'block', shape: 'square', x: 200, y: 215, w: 56, angle: 45 },
+              { type: 'block', shape: 'square', x: 290, y: 130, w: 40, angle: 45 },
+              { type: 'bumper', x: 130, y: 310, r: 22 },
+              { type: 'bumper', x: 270, y: 310, r: 22 },
               { type: 'coins', path: [65, 420, 65, 150], n: 5 },
               { type: 'hint', x: 200, y: 440, text: 'Monte encore, à gauche', icon: 'climb' },
             ],

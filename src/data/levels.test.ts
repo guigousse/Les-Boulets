@@ -90,14 +90,24 @@ const ERA1_BASES = new Set<string>(['bumper', 'wall', 'hazard', 'target', 'cage'
 
 /** Blocs de construction : toutes les ères (leur aspect suit l'ère). */
 const SHAPES = ['block', 'phaseBlock'];
+/** Jouets aztèques ajoutés aux bases, par niveau (2, 3, 4, boss). */
+const AZTEC_TOYS: string[][] = [[], ['current', 'sluice'], [], ['lever', 'diverter']];
 
 describe('Ère 1 — Ruines Aztèques (les bases)', () => {
   const era = WORLDS[0]!.levels;
 
-  test.each(era.map((l) => [l.id, l] as const))('%s : cohérent, et rien d’autre que les bases', (_id, lvl) => {
+  test.each(era.map((l, i) => [l.id, l, i] as const))('%s : cohérent ; les bases, puis un jouet par niveau', (_id, lvl, i) => {
     const def = lvl.load!();
     validate(def);
-    for (const e of elements(def)) expect(ERA1_BASES, `${def.id} : ${e.type}`).toContain(e.type);
+    // Niveau 1 : les bases seules. Ensuite, chaque niveau ajoute son jouet.
+    const allowed = new Set<string>([...ERA1_BASES, ...(i > 0 ? SHAPES : []), ...AZTEC_TOYS.slice(0, i + 1).flat()]);
+    for (const e of elements(def)) expect(allowed, `${def.id} : ${e.type}`).toContain(e.type);
+  });
+
+  test('les jouets aztèques arrivent un par un : canal (2), lave (3), aiguillage (4)', () => {
+    const types = (i: number) => new Set<string>(elements(era[i]!.load!()).map((e) => e.type));
+    expect(types(1).has('current') && types(1).has('sluice')).toBe(true);
+    expect(types(3).has('lever') && types(3).has('diverter')).toBe(true);
   });
 
   test('3 sections par niveau (une arène pour le boss), checkpoint à chaque section suivante', () => {

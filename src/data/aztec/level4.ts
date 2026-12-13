@@ -2,11 +2,12 @@ import type { LevelDef } from '../types';
 import { lane } from '../patterns';
 
 /**
- * Ère 1 — Niveau 4 : « Le Marché des Plumes ». Toutes les bases, ensemble,
- * et les couloirs de lave : le fond brûle, il faut y entrer bien droit.
+ * Ère 1 — Niveau 4 : « Le Marché des Plumes ». Nouveauté : le levier
+ * à plume et sa planche à bascule. Toutes les bases ensemble, et les couloirs de lave : le fond brûle, il faut y entrer bien droit.
  *   1         L'Étal          2 glyphes en 12 s (un en couloir de lave)
- *   2A–2C     Les Galeries    paroi à briser, 2 cristaux en couloir, niche
- *   3         La Pyramide     4 flammes en 18 s, deux au fond de la lave
+ *   2A–2C     Les Galeries    paroi à briser ; un cristal sur un étal que le
+ *                             levier à plume ouvre, l'autre en couloir ; niche
+ *   3         La Pyramide     4 flammes en 22 s, deux au fond de la lave
  */
 export function level4(): LevelDef {
   return {
@@ -69,11 +70,16 @@ export function level4(): LevelDef {
             label: '2B',
             exit: { side: 'left', requires: 'p-cristaux' },
             elements: [
-              ...lane('cr-l', 112, 120, 240, 62, 'crystal'),
+              // L'étal de gauche : son plancher est une planche à bascule ;
+              // le levier à plume la rabat et ouvre l'accès au cristal.
+              { type: 'wall', points: [130, 20, 130, 170] },
+              { type: 'diverter', id: 'lv', x: 130, y: 170, len: 108, a: 180, b: 95 },
+              { type: 'lever', id: 'lv', x: 205, y: 205 },
+              { type: 'target', id: 'cr-l', x: 75, y: 95, variant: 'crystal' },
               ...lane('cr-r', 298, 120, 240, 62, 'crystal', { deadlyTop: 44 }),
-              { type: 'bumper', x: 200, y: 280, r: 22 },
-              { type: 'coins', path: [80, 330, 200, 300, 320, 330], n: 5 },
-              { type: 'hint', x: 200, y: 440, text: 'Allume les 2 cristaux', icon: 'target' },
+              { type: 'bumper', x: 185, y: 320, r: 20 },
+              { type: 'coins', path: [80, 330, 200, 270, 320, 330], n: 5 },
+              { type: 'hint', x: 200, y: 440, text: 'Le levier ouvre l’étal', icon: 'switch' },
             ],
           },
           {
@@ -97,7 +103,7 @@ export function level4(): LevelDef {
         kind: 'sprint',
         ambience: 'blaze',
         checkpoint: true,
-        puzzles: [{ id: 'p-flammes', kind: 'timed', targets: ['fl-1', 'fl-2', 'fl-3', 'fl-4'], window: 18 }],
+        puzzles: [{ id: 'p-flammes', kind: 'timed', targets: ['fl-1', 'fl-2', 'fl-3', 'fl-4'], window: 22 }],
         rooms: [
           {
             id: '3',
@@ -114,7 +120,7 @@ export function level4(): LevelDef {
               { type: 'bumper', x: 270, y: 380, r: 16 },
               { type: 'jar', x: 340, y: 120, coins: 8 },
               { type: 'coins', path: [60, 420, 60, 300], n: 3 },
-              { type: 'hint', x: 200, y: 440, text: '4 flammes en 18 s', icon: 'timer' },
+              { type: 'hint', x: 200, y: 440, text: '4 flammes en 22 s', icon: 'timer' },
             ],
           },
         ],
