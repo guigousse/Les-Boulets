@@ -25,9 +25,17 @@ function seeded(seed: number): () => number {
   };
 }
 
-function bot(s: GameSession, seconds: number, rand: () => number): void {
+/**
+ * Rend la main à la boucle d'événements de temps en temps : une longue partie
+ * synchrone prive le worker de vitest de ses échanges (« Timeout calling
+ * onTaskUpdate » sur les runners lents de la CI).
+ */
+const breathe = () => new Promise<void>((r) => setImmediate(r));
+
+async function bot(s: GameSession, seconds: number, rand: () => number): Promise<void> {
   const hold = { l: 0, r: 0 };
   for (let i = 0; i < seconds / STEP && s.status === 'playing'; i++) {
+    if (i % 2000 === 0) await breathe();
     const b = s.ball;
     const room = s.runtime.rooms[s.currentRoom]!;
     if (b.y - room.originY > 520 && b.vy > -50) {
@@ -107,14 +115,14 @@ describe('pièces', () => {
 
   test.each(playable.filter((l) => !l.isBoss).map((l) => [l.id, l] as const))(
     '%s : le bot ramasse la plupart des pièces au fil des parties',
-    (_id, lvl) => {
+    async (_id, lvl) => {
       const got = new Set<string>();
       let entries = 0;
       for (const seed of [3, 8, 13, 21]) {
         const spy = vi.spyOn(Math, 'random').mockImplementation(seeded(seed * 5 + 2));
         const s = new GameSession(lvl.load!());
         s.run.balls = 40;
-        bot(s, 400, seeded(seed));
+        await bot(s, 400, seeded(seed));
         for (const id of s.run.coinIds) got.add(id);
         // Une jarre compte pour une seule entrée mais plusieurs pièces.
         entries = s.runtime.entities.filter((e) => (e instanceof Coin && !(e instanceof BonusCoin)) || e instanceof Jar).length;
