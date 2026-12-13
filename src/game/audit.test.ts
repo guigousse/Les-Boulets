@@ -50,7 +50,7 @@ test.runIf(process.env.AUDIT)('audit', () => {
       spy.mockRestore();
       if (s.status === 'complete') wins++;
       reached.push(s.status === 'complete' ? 9 : s.currentSection);
-      if (process.env.AUDIT_WHERE && s.status !== 'complete') { const rr = s.runtime.rooms[s.currentRoom]!; const lit = s.runtime.entities.filter((e) => (e as { lit?: boolean }).lit).length; rows.push(`  fin salle ${s.currentRoom} boulet ${s.ball.x.toFixed(0)},${(s.ball.y - rr.originY).toFixed(0)} cibles allumées ${lit}`); }
+      if (process.env.AUDIT_WHERE && s.status !== 'complete') { const rr = s.runtime.rooms[s.currentRoom]!; const lit = s.runtime.entities.filter((e) => (e as { lit?: boolean }).lit).length; rows.push(`  fin salle ${s.currentRoom} boulet ${s.ball.x.toFixed(0)},${(s.ball.y - rr.originY).toFixed(0)} v ${s.ball.vx.toFixed(0)},${s.ball.vy.toFixed(0)} cibles allumées ${lit} frozen ${s.ball.frozen} launch ${s.awaitingLaunch} spin ${!!s.spinning}`); }
       drains += s.run.drains;
       time += i * STEP;
     }

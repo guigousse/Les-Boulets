@@ -1,10 +1,13 @@
 import type { LevelDef } from '../types';
+import { lane, mirrorLane } from '../patterns';
 
 /**
  * Ère 2 — Niveau 4 : « L'Obélisque Brisé ». Les miroirs maîtrisés.
- *   1         La Chapelle    une alcôve close : seul un miroir y mène
- *   2A–2C     L'Obélisque    un miroir saute un étage ; parois et ânkhs
- *   3         Le Pyramidion  4 ânkhs en 18 s, dont un en niche
+ *   1         La Chapelle    une alcôve close : seul un miroir y mène ;
+ *                            2 ânkhs en 12 s, un au fond des braises
+ *   2A–2C     L'Obélisque    un miroir saute un étage ; 2 ânkhs en couloir
+ *   3         Le Pyramidion  4 ânkhs en 18 s : un en couloir, un en niche
+ *                            (son miroir au fond d'un couloir de braises)
  */
 export function egypt4(): LevelDef {
   return {
@@ -17,7 +20,7 @@ export function egypt4(): LevelDef {
         name: 'La Chapelle',
         kind: 'sprint',
         ambience: 'desert',
-        puzzles: [{ id: 'p-chapelle', kind: 'timed', targets: ['a-1', 'a-2'], window: 10 }],
+        puzzles: [{ id: 'p-chapelle', kind: 'timed', targets: ['a-1', 'a-2'], window: 12 }],
         rooms: [
           {
             id: '1',
@@ -32,13 +35,13 @@ export function egypt4(): LevelDef {
               { type: 'wall', points: [200, 215, 260, 192] },
               { type: 'cage', bouletId: 'b1', x: 200, y: 112, hp: 2 },
               { type: 'mirror', id: 'm-al', x: 200, y: 182, to: 'm-f' },
-              { type: 'mirror', id: 'm-f', x: 300, y: 330, to: 'm-al' },
+              { type: 'mirror', id: 'm-f', x: 130, y: 310, to: 'm-al' },
               { type: 'target', id: 'a-1', x: 80, y: 260, variant: 'ankh' },
-              { type: 'target', id: 'a-2', x: 320, y: 240, variant: 'ankh' },
-              { type: 'bumper', x: 130, y: 340, r: 18 },
+              ...lane('a-2', 300, 240, 345, 60, 'ankh', { deadlyTop: 44 }),
+              { type: 'bumper', x: 250, y: 395, r: 18 },
               { type: 'coins', path: [60, 420, 60, 320], n: 3 },
               { type: 'coins', path: [200, 420, 200, 280], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: '2 ânkhs en 10 s', icon: 'timer' },
+              { type: 'hint', x: 200, y: 440, text: '2 ânkhs en 12 s', icon: 'timer' },
             ],
           },
         ],
@@ -49,7 +52,7 @@ export function egypt4(): LevelDef {
         kind: 'ascent',
         ambience: 'nile',
         checkpoint: true,
-        puzzles: [{ id: 'p-2b', kind: 'all', targets: ['a-1', 'a-2'] }],
+        puzzles: [{ id: 'p-2b', kind: 'all', targets: ['a-5', 'a-6'] }],
         rooms: [
           {
             id: '2A',
@@ -69,9 +72,9 @@ export function egypt4(): LevelDef {
             label: '2B',
             exit: { side: 'left', requires: 'p-2b' },
             elements: [
-              { type: 'target', id: 'a-1', x: 110, y: 190, variant: 'ankh' },
-              { type: 'target', id: 'a-2', x: 290, y: 190, variant: 'ankh' },
-              { type: 'bumper', x: 200, y: 270, r: 22 },
+              ...lane('a-5', 112, 130, 245, 60, 'ankh', { deadlyTop: 44 }),
+              ...lane('a-6', 298, 130, 245, 60, 'ankh', { deadlyTop: 44 }),
+              { type: 'bumper', x: 200, y: 285, r: 22 },
               { type: 'coins', path: [80, 330, 200, 300, 320, 330], n: 5 },
             ],
           },
@@ -96,7 +99,7 @@ export function egypt4(): LevelDef {
         kind: 'sprint',
         ambience: 'sunset',
         checkpoint: true,
-        puzzles: [{ id: 'p-final', kind: 'timed', targets: ['a-1', 'a-2', 'a-3', 'a-4'], window: 18 }],
+        puzzles: [{ id: 'p-final', kind: 'timed', targets: ['a-7', 'a-8', 'a-9', 'a-10'], window: 18 }],
         rooms: [
           {
             id: '3',
@@ -106,13 +109,13 @@ export function egypt4(): LevelDef {
               { type: 'portal', x: 200, y: 80, requires: 'p-final' },
               { type: 'wall', points: [270, 20, 270, 150] },
               { type: 'wall', points: [270, 165, 380, 130] },
-              { type: 'target', id: 'a-4', x: 335, y: 58, variant: 'ankh' },
-              { type: 'mirror', id: 'm-n', x: 294, y: 141, to: 'm-f3' },
-              { type: 'mirror', id: 'm-f3', x: 100, y: 330, to: 'm-n' },
-              { type: 'target', id: 'a-1', x: 90, y: 215, variant: 'ankh' },
-              { type: 'target', id: 'a-2', x: 170, y: 155, variant: 'ankh' },
-              { type: 'target', id: 'a-3', x: 255, y: 215, variant: 'ankh' },
-              { type: 'cage', bouletId: 'b4', x: 210, y: 295, hp: 3 },
+              { type: 'target', id: 'a-10', x: 335, y: 58, variant: 'ankh' },
+              { type: 'mirror', id: 'm-n', x: 332, y: 126, to: 'm-f3' },
+              ...mirrorLane('m-f3', 'm-n', 272, 262, 365, 60, { deadlyTop: 44 }),
+              ...lane('a-7', 100, 185, 295, 60, 'ankh', { deadlyTop: 44 }),
+              { type: 'target', id: 'a-8', x: 192, y: 150, variant: 'ankh' },
+              { type: 'target', id: 'a-9', x: 330, y: 230, variant: 'ankh' },
+              { type: 'cage', bouletId: 'b4', x: 175, y: 300, hp: 3 },
               { type: 'jar', x: 60, y: 110, coins: 8 },
               { type: 'coins', path: [150, 400, 250, 400], n: 3 },
               { type: 'hint', x: 200, y: 440, text: '4 ânkhs en 18 s', icon: 'timer' },

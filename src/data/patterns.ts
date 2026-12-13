@@ -22,17 +22,29 @@ export interface LaneOptions {
  * entre ; la cible renvoie la bille dans l'axe, vers les flippers.
  */
 export function lane(id: string, x: number, top: number, bottom: number, w: number, variant: TargetVariant = 'glyph', opts: LaneOptions = {}): ElementDef[] {
+  return [...laneWalls(x, top, bottom, w, opts), { type: 'target', id, x, y: top + 24, variant }];
+}
+
+/** Couloir dont le fond est un miroir (Égypte) : on vise le miroir. */
+export function mirrorLane(id: string, to: string, x: number, top: number, bottom: number, w: number, opts: LaneOptions = {}): ElementDef[] {
+  return [...laneWalls(x, top, bottom, w, opts), { type: 'mirror', id, to, x, y: top + 26 }];
+}
+
+/** Les parois d'un couloir de tir, sans rien au fond. */
+export function laneWalls(x: number, top: number, bottom: number, w: number, opts: LaneOptions = {}): ElementDef[] {
   const a = x - w / 2;
   const b = x + w / 2;
   // La lave brûle côté couloir ; côté extérieur, un muret la protège : seul un
   // tir qui entre de travers dans le couloir se fait brûler.
   const side = (sx: number, out: number): ElementDef[] => {
     const guard = (y0: number, y1: number): ElementDef => ({ type: 'wall', points: [sx + out * 8, y0, sx + out * 8, y1] });
-    if (opts.deadly) return [{ type: 'hazard', points: [sx, bottom, sx, top] }, guard(bottom, top)];
+    // La lave commence sous le toit : son bout arrondi ne dépasse pas.
+    if (opts.deadly) return [{ type: 'hazard', points: [sx, bottom, sx, top + 8] }, guard(bottom, top), { type: 'wall', points: [sx, top + 8, sx, top] }];
     if (opts.deadlyTop) {
       const m = top + opts.deadlyTop;
       return [
-        { type: 'hazard', points: [sx, m, sx, top] },
+        { type: 'hazard', points: [sx, m, sx, top + 8] },
+        { type: 'wall', points: [sx, top + 8, sx, top] },
         guard(m, top),
         { type: 'wall', points: [sx, bottom, sx, m] },
       ];
@@ -40,5 +52,5 @@ export function lane(id: string, x: number, top: number, bottom: number, w: numb
     return [{ type: 'wall', points: [sx, bottom, sx, top] }];
   };
   const e = opts.deadly || opts.deadlyTop ? 8 : 0;
-  return [...side(a, -1), ...side(b, 1), { type: 'wall', points: [a - e, top, x, top - 32, b + e, top] }, { type: 'target', id, x, y: top + 24, variant }];
+  return [...side(a, -1), ...side(b, 1), { type: 'wall', points: [a - e, top, x, top - 32, b + e, top] }];
 }
