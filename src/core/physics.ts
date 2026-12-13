@@ -11,6 +11,8 @@ import { approach, clamp, closestOnSegment, lerp } from './vec';
 
 export const GRAVITY = 1250;
 export const MAX_SPEED = 2500;
+/** Sous cette vitesse d'impact (px/s), la bille ne rebondit plus sur un flipper : elle roule. */
+export const FLIPPER_ROLL = 160;
 export const BALL_RADIUS = 13;
 
 export interface Ball {
@@ -357,7 +359,9 @@ export class PhysicsWorld {
     const rvy = b.vy - svy;
     const vn = rvx * nx + rvy * ny;
     if (vn < 0) {
-      const e = 0.28;
+      // Contact lent : la bille colle et roule le long du flipper (pas de
+      // micro-rebonds), sinon la visée dépendrait du hasard d'un rebond.
+      const e = vn > -FLIPPER_ROLL ? 0 : 0.28;
       let nvx = rvx - (1 + e) * vn * nx;
       let nvy = rvy - (1 + e) * vn * ny;
       const tn = nvx * -ny + nvy * nx;

@@ -1,34 +1,38 @@
 import type { LevelDef } from '../types';
+import { lane } from '../patterns';
 
 /**
- * Ère 1 — Niveau 1 : « Le Temple des Lierres ». Les bases, une à une :
- *   1  Le Parvis       flippers et bumpers ; briser une cage ; viser la sortie
- *   2  La Cour         les cibles : 3 soleils ouvrent la sortie
- *   3  Le Sanctuaire   2 flammes ouvrent le portail
+ * Ère 1 — Niveau 1 : « Le Temple des Lierres ». On apprend à viser :
+ * les cibles sont au fond de couloirs, que seul un tir franc atteint.
+ *   1  Le Parvis       un couloir à gauche ouvre la sortie
+ *   2  La Cour         deux couloirs de soleils ; la cage au fond du troisième
+ *   3  Le Sanctuaire   deux couloirs étroits, sur les bords
  */
 export function level1(): LevelDef {
   return {
     id: 'aztec-1',
     name: 'Le Temple des Lierres',
-    parTime: 150,
+    parTime: 180,
     sections: [
       {
         id: 's1',
         name: 'Le Parvis',
         kind: 'puzzle',
         ambience: 'dawn',
+        puzzles: [{ id: 'p-parvis', kind: 'all', targets: ['sol-0'] }],
         rooms: [
           {
             id: '1',
             label: '1',
-            exit: { side: 'right' },
+            exit: { side: 'right', requires: 'p-parvis' },
             spawn: { x: 200, y: 300 },
             elements: [
-              { type: 'cage', bouletId: 'b1', x: 200, y: 160, hp: 2 },
-              { type: 'bumper', x: 130, y: 300, r: 24 },
-              { type: 'bumper', x: 270, y: 300, r: 24 },
-              { type: 'coins', path: [90, 420, 110, 250, 200, 100, 290, 250, 310, 420], n: 7 },
-              { type: 'hint', x: 200, y: 440, text: 'Libère le boulet', icon: 'cage' },
+              ...lane('sol-0', 110, 95, 235, 64),
+              { type: 'cage', bouletId: 'b1', x: 230, y: 150, hp: 2 },
+              { type: 'bumper', x: 250, y: 290, r: 22 },
+              { type: 'coins', path: [110, 330, 110, 270], n: 3 },
+              { type: 'coins', path: [330, 420, 330, 240], n: 4 },
+              { type: 'hint', x: 200, y: 440, text: 'Garde le flipper, vise !', icon: 'up' },
             ],
           },
         ],
@@ -39,7 +43,7 @@ export function level1(): LevelDef {
         kind: 'puzzle',
         ambience: 'dawn',
         checkpoint: true,
-        puzzles: [{ id: 'p-soleils', kind: 'all', targets: ['sol-1', 'sol-2', 'sol-3'] }],
+        puzzles: [{ id: 'p-soleils', kind: 'all', targets: ['sol-1', 'sol-2'] }],
         rooms: [
           {
             id: '2',
@@ -47,14 +51,16 @@ export function level1(): LevelDef {
             exit: { side: 'left', requires: 'p-soleils' },
             spawn: { x: 200, y: 320 },
             elements: [
-              { type: 'target', id: 'sol-1', x: 110, y: 220, variant: 'glyph' },
-              { type: 'target', id: 'sol-2', x: 200, y: 140, variant: 'glyph' },
-              { type: 'target', id: 'sol-3', x: 290, y: 220, variant: 'glyph' },
-              { type: 'bumper', x: 200, y: 280, r: 20 },
-              { type: 'cage', bouletId: 'b2', x: 320, y: 100, hp: 2 },
-              { type: 'coins', path: [65, 420, 65, 300, 80, 160], n: 5 },
-              { type: 'coins', path: [335, 420, 335, 200], n: 4 },
-              { type: 'hint', x: 200, y: 440, text: 'Allume les 3 soleils', icon: 'target' },
+              ...lane('sol-1', 125, 100, 235, 62),
+              ...lane('sol-2', 292, 100, 235, 62),
+              // Le couloir du milieu garde la cage : il faut y entrer deux fois.
+              { type: 'wall', points: [174, 235, 174, 90] },
+              { type: 'wall', points: [240, 235, 240, 90] },
+              { type: 'wall', points: [174, 90, 207, 74, 240, 90] },
+              { type: 'cage', bouletId: 'b2', x: 207, y: 128, hp: 2 },
+              { type: 'coins', path: [65, 420, 65, 300], n: 4 },
+              { type: 'coins', path: [207, 330, 207, 270], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: '2 soleils au fond', icon: 'target' },
             ],
           },
         ],
@@ -72,14 +78,14 @@ export function level1(): LevelDef {
             label: '3',
             spawn: { x: 200, y: 330 },
             elements: [
-              { type: 'portal', x: 200, y: 85, requires: 'p-flammes' },
-              { type: 'target', id: 'fl-1', x: 100, y: 240, variant: 'flame' },
-              { type: 'target', id: 'fl-2', x: 300, y: 240, variant: 'flame' },
+              { type: 'portal', x: 200, y: 80, requires: 'p-flammes' },
+              ...lane('fl-1', 95, 110, 250, 60, 'flame'),
+              ...lane('fl-2', 280, 110, 250, 60, 'flame'),
               { type: 'cage', bouletId: 'b3', x: 200, y: 235, hp: 2 },
-              { type: 'bumper', x: 145, y: 360, r: 18 },
-              { type: 'bumper', x: 255, y: 360, r: 18 },
-              { type: 'jar', x: 60, y: 110, coins: 8 },
-              { type: 'coins', path: [95, 170, 150, 150, 250, 150, 305, 170], n: 6 },
+              { type: 'jar', x: 200, y: 150, coins: 8 },
+              { type: 'coins', path: [150, 330, 250, 330], n: 4 },
+              { type: 'coins', path: [95, 320, 95, 290], n: 2 },
+              { type: 'coins', path: [280, 320, 280, 290], n: 2 },
               { type: 'hint', x: 200, y: 440, text: 'Allume les 2 flammes', icon: 'target' },
             ],
           },

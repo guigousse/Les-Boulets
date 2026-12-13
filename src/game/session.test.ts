@@ -99,6 +99,9 @@ describe('simulation de partie', () => {
     b.vy = 0;
     for (let i = 0; i < 30; i++) s.update(STEP, { left: false, right: false, nudge: false });
     expect(s.run.freed.has('b1')).toBe(true);
+    // La sortie s'ouvre avec le couloir du Parvis.
+    s.runtime.puzzles.get('p-parvis')!.forceSolve();
+    for (let i = 0; i < 60; i++) s.update(STEP, { left: false, right: false, nudge: false });
     b.x = 360;
     b.y = 200;
     b.vx = 0;
