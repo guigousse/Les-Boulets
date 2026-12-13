@@ -7,18 +7,22 @@ visuels des tables) repart de zéro.
 
 ## Une mécanique par ère
 
-| Ère | Mécanique apprise | Reprises ponctuelles |
-|---|---|---|
-| 1. Ruines Aztèques | les bases : flippers, bumpers, cibles, chrono, cages, parois fissurées, ascension | — |
-| 2. Désert des Pharaons | les téléporteurs (miroirs jumeaux) | bases |
-| 3. Citadelle Médiévale | les ennemis à combattre | téléporteurs |
-| 4. Cité Vapeur | les tuyaux muraux et les automates souffleurs (engrenages et train, ponctuellement) | téléporteurs, ennemis |
-| 5. Néo-Orbite | la gravité variable (bulles, champs de force, anneaux) | tout ce qui précède |
+| Ère | Mécanique apprise | Un jouet par niveau (2, 3, 4) | Reprises ponctuelles |
+|---|---|---|---|
+| 1. Ruines Aztèques | les bases : flippers, bumpers, cibles, chrono, cages, parois fissurées, ascension | canal et vanne · lave · levier à plume et sa planche | — |
+| 2. Désert des Pharaons | les téléporteurs (miroirs jumeaux) | momies · rayon de Râ, scarabées et yeux solaires · sablier, porte de sable, tourbillon, sables mouvants | bases |
+| 3. Citadelle Médiévale | les ennemis à combattre | forge et braseros · mages · herse, bouton et geôlier | téléporteurs |
+| 4. Cité Vapeur | les tuyaux muraux et le train | engrenage et rampe · automates, jet de vapeur et piston · tube pneumatique et soufflerie | téléporteurs, ennemis |
+| 5. Néo-Orbite | la gravité variable (bulles, champs de force, anneaux) | champs de force · anneaux · boucliers holographiques | tout ce qui précède |
 
-Une ère n'introduit qu'**une** mécanique, en trois temps : seule (niveau 1),
-combinée aux bases (niveaux 2–3), maîtrisée (niveau 4), puis contre le boss.
-Les mécaniques acquises reviennent par petites touches dans les ères
-suivantes, jamais plus d'une par salle.
+Une ère apprend sa mécanique en trois temps : seule (niveau 1), combinée aux
+bases (niveaux 2–3), maîtrisée (niveau 4), puis contre le boss. Chaque niveau
+suivant le premier ajoute **un** jouet nouveau, présenté seul dans une salle
+(la plaque l'annonce) avant d'être mêlé au reste. Les blocs de forme (dalles,
+piliers, losanges, auvents, sarcophage, créneaux) varient la géométrie des
+salles dans toutes les ères, pour sortir du motif « cible au fond d'un
+couloir ». Les mécaniques acquises reviennent par petites touches dans les
+ères suivantes, jamais plus d'une par salle.
 
 ## Règles de level design
 

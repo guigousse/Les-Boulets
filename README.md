@@ -41,19 +41,21 @@ Les 25 niveaux ont été **refaits de zéro** (plan : [docs/refonte.md](docs/ref
 | Niveau | Nouveauté | Sections |
 |---|---|---|
 | 1. Le Temple des Lierres | flippers, bumpers, cages, cibles | Parvis · Cour des Soleils · Sanctuaire |
-| 2. Les Jardins Suspendus | le chrono, les portes d'alcôve, les couloirs de tir (une cible qui se vise) | Alcôve · Terrasse · Belvédère |
+| 2. Les Jardins Suspendus | le canal et sa vanne, le chrono, les couloirs de tir (une cible qui se vise) | Canal · Terrasse · Belvédère |
 | 3. La Cascade d'Obsidienne | l'ascension (salles empilées), les parois fissurées, la première lave (une paroi qui brûle le boulet) | Montée · Grotte · Sommet |
-| 4. Le Marché des Plumes | toutes les bases ensemble, les couloirs de lave | Étal · Galeries · Pyramide |
+| 4. Le Marché des Plumes | le levier à plume et sa planche, les couloirs de lave | Étal · Galeries · Pyramide |
 | 5. Le Serpent de Jade | premier boss : une garde différente à chaque phase | Arène |
 
 Chaque ère suivante reprend l'adresse dès son niveau 1 (couloirs de tir, plus étroits d'ère en ère) et ses parois mortelles dès le niveau 2 : braises, pointes, conduites brûlantes, lasers.
 
-| Ère | Mécanique | Reprises | Boss |
-|---|---|---|---|
-| 2. Désert des Pharaons | les miroirs (téléporteurs) | — | Le Sphinx |
-| 3. Citadelle Médiévale | les ennemis (garde, épéiste, arbalétrier) | miroirs | Le Dragon |
-| 4. Cité Vapeur | les tuyaux muraux (téléporteurs, cracheurs, aspirants), les automates souffleurs, quelques engrenages où le boulet se coince (ÉJECTER, seulement au-dessus du terrain ; certains à cheval sur les bords) et un train | miroirs, ennemis | Le Colosse |
-| 5. Néo-Orbite (ère finale : 5 à 7 salles par niveau, aucune sortie libre) | les bulles de gravité, les champs de force, les anneaux d’accélération | tuyaux, miroirs, ennemis | Le Gardien |
+| Ère | Mécanique | Un jouet par niveau (2 → 4) | Reprises | Boss |
+|---|---|---|---|---|
+| 2. Désert des Pharaons | les miroirs (téléporteurs) | momies ; rayon de Râ, scarabées et yeux solaires ; sablier, porte de sable, tourbillon et sables mouvants | — | Le Sphinx (et sa momie) |
+| 3. Citadelle Médiévale | les ennemis (garde, épéiste, arbalétrier) | forge et braseros ; mage ; herse, bouton et geôlier à clé | miroirs | Le Dragon |
+| 4. Cité Vapeur | les tuyaux muraux (téléporteurs, cracheurs, aspirants), les automates souffleurs, quelques engrenages où le boulet se coince (ÉJECTER, seulement au-dessus du terrain ; certains à cheval sur les bords) et un train | rampe ; jet de vapeur et piston ; tube pneumatique et soufflerie | miroirs, ennemis | Le Colosse |
+| 5. Néo-Orbite (ère finale : 5 à 7 salles par niveau, aucune sortie libre) | les bulles de gravité, les champs de force, les anneaux d’accélération | boucliers holographiques (niveau 4) | tuyaux, miroirs, ennemis | Le Gardien |
+
+Côté aztèque, le niveau 2 apporte le canal (courant d'eau inversé par une vanne) et le niveau 4 le levier à plume. Les blocs de forme (dalles, piliers, losanges, auvents) varient la géométrie des salles dans toutes les ères.
 
 ## Architecture
 

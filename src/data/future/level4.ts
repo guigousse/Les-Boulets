@@ -5,7 +5,9 @@ import { lane, mirrorLane } from '../patterns';
  * Ère 5 — Niveau 4 : « La Ville Néon ». La gravité maîtrisée, avec un peu de
  * tout ce qui précède. Le plus long niveau de l'ère : sept salles, aucune
  * sortie libre.
- *   1A–1B     L'Avenue       trois nœuds dans l'ordre, deux au fond de couloirs ;
+ *   1A–1B     L'Avenue       nouveauté : les boucliers holographiques. Trois
+ *                            nœuds dans l'ordre, deux derrière un bouclier qui
+ *                            s'éclipse ;
  *                            puis 3 nœuds en 14 s sous le drone
  *   2A–2C     Les Tours      tuyau, miroir (au fond d'un couloir laser ; nœuds
  *                            dans l'ordre), paroi : monter étage par étage
@@ -35,8 +37,12 @@ export function future4(): LevelDef {
             elements: [
               { type: 'antigrav', x: 130, y: 190, w: 140, h: 260, period: 4.5, on: 2.6 },
               { type: 'forceField', x1: 130, y1: 175, x2: 270, y2: 175, period: 3.4, on: 1.8 },
-              ...lane('n-1', 98, 208, 312, 52, 'node'),
-              ...lane('n-2', 302, 208, 312, 52, 'node'),
+              // Boucliers holographiques : ils s'éclipsent tour à tour ; on
+              // tire sur le nœud quand le sien est éteint.
+              { type: 'target', id: 'n-1', x: 90, y: 255, variant: 'node' },
+              { type: 'phaseBlock', shape: 'rect', x: 90, y: 300, w: 96, h: 16, period: 3.2, on: 1.8 },
+              { type: 'target', id: 'n-2', x: 310, y: 255, variant: 'node' },
+              { type: 'phaseBlock', shape: 'rect', x: 310, y: 300, w: 96, h: 16, period: 3.2, on: 1.8, phase: 0.5 },
               { type: 'target', id: 'n-3', x: 200, y: 110, variant: 'node', dx: 50, period: 3.4 },
               { type: 'cage', bouletId: 'b1', x: 320, y: 120, hp: 3 },
               { type: 'bumper', x: 200, y: 360, r: 18 },
