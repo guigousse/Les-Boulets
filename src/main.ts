@@ -66,6 +66,8 @@ const input = new Input(canvas);
 
 let mode: Mode = 'menu';
 let session: GameSession | null = null;
+// Mode ?dev : la partie en cours est accessible depuis la console (tests visuels).
+if (dev) (window as unknown as { __session: () => GameSession | null }).__session = () => session;
 let current: { level: LevelEntry; world: WorldDef } | null = null;
 let cssW = 0;
 let cssH = 0;

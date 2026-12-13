@@ -1996,7 +1996,15 @@ export class WorldRenderer {
     ctx.beginPath();
     ctx.ellipse(c.x + 3, c.y + 24, 22, 6, 0, 0, TAU);
     ctx.fill();
-    // La cage, le captif devant son fond, puis les barreaux en transparence par-dessus.
+    // Cage dessinée avec son captif (ou son cœur) dedans, quand l'ère en a les images.
+    const near = Math.hypot(dx, dy) < 120;
+    const whole = c.life ? 'cage.heart' : c.flash > 0 ? 'cage.hit' : near ? 'cage.happy' : 'cage.captive';
+    if (sprite(this.artEra, 'cage.captive')) {
+      this.drawArt(ctx, { ...f, id: sprite(this.artEra, whole) ? whole : 'cage.captive', x: f.x + shake });
+      this.drawCageState(ctx, c);
+      return;
+    }
+    // Sinon : la cage, le captif devant son fond, puis les barreaux en transparence par-dessus.
     this.drawArt(ctx, { ...f, x: f.x + shake });
     if (c.life) drawHeart(ctx, c.x + shake + 2, c.y + 4 + Math.sin(this.time * 3 + c.x) * 1.5, 11, true);
     else
@@ -2009,7 +2017,11 @@ export class WorldRenderer {
       });
     const sp = sprite(this.artEra, f.id);
     if (sp) drawSprite(ctx, sp, f.x + shake, f.y, { alpha: 0.45 });
-    // Solidité : des crans dorés sous la cage, qui s'éteignent un à un.
+    this.drawCageState(ctx, c);
+  }
+
+  /** Solidité de la cage (crans dorés qui s'éteignent un à un) et « ! » clignotant. */
+  private drawCageState(ctx: CanvasRenderingContext2D, c: Cage): void {
     const n = Math.min(8, c.maxHp);
     const on = Math.ceil((c.hp / c.maxHp) * n);
     for (let i = 0; i < n; i++) {
@@ -3803,12 +3815,84 @@ export class WorldRenderer {
     const sp = sprite(this.artEra, f.id);
     if (!sp) return;
     const o = { flip: f.flip, scale: f.scale };
-    drawSprite(ctx, sp, f.x, f.y, o);
+    if (f.anim) this.drawAnimatedArt(ctx, sp, f);
+    else drawSprite(ctx, sp, f.x, f.y, o);
     if (f.flash) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       drawSprite(ctx, sp, f.x, f.y, { ...o, alpha: f.flash * 0.55 });
       ctx.restore();
+    }
+  }
+
+  /** Image fixe animée par le rendu : tourbillon, flamme, pièce qui tourne, balancement. */
+  private drawAnimatedArt(ctx: CanvasRenderingContext2D, sp: NonNullable<ReturnType<typeof sprite>>, f: ArtFrame): void {
+    const k = f.scale ?? 1;
+    const w = sp.w * k;
+    const h = sp.h * k;
+    const t = this.time + f.x * 0.013;
+    // Centre de l'image (les images « feet » ont leur ancre en bas).
+    const cy = sp.anchor === 'feet' ? f.y - h / 2 : f.y;
+    const o = { flip: f.flip, scale: f.scale };
+    switch (f.anim) {
+      case 'coin': {
+        // La pièce tourne sur elle-même : elle s'amincit puis se retourne.
+        const turn = Math.max(0.2, Math.abs(Math.cos(t * 4)));
+        ctx.save();
+        ctx.translate(f.x, f.y + Math.sin(t * 3) * 1.5);
+        ctx.scale(turn, 1);
+        drawSprite(ctx, sp, 0, 0, o);
+        ctx.restore();
+        return;
+      }
+      case 'swing': {
+        // Se balance depuis son point d'attache, en haut.
+        ctx.save();
+        ctx.translate(f.x, cy - h / 2);
+        ctx.rotate(Math.sin(t * 7) * 0.22);
+        drawSprite(ctx, sp, 0, h / 2 + (sp.anchor === 'feet' ? h / 2 : 0), o);
+        ctx.restore();
+        return;
+      }
+      case 'swirl': {
+        // Le cadre reste immobile, le centre tourbillonne et respire.
+        drawSprite(ctx, sp, f.x, f.y, o);
+        const r = Math.min(w, h) * 0.27;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(f.x, cy, r, 0, TAU);
+        ctx.clip();
+        ctx.translate(f.x, cy);
+        ctx.rotate(t * 1.6);
+        ctx.scale(1 + Math.sin(t * 2.4) * 0.04, 1 + Math.sin(t * 2.4) * 0.04);
+        drawSprite(ctx, sp, 0, sp.anchor === 'feet' ? h / 2 : 0, o);
+        ctx.restore();
+        return;
+      }
+      case 'flame': {
+        // Le foyer (bas) reste fixe ; la flamme (haut) vacille, s'étire et ondule.
+        const top = cy - h / 2;
+        const cut = top + h * 0.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(f.x - w, cut, w * 2, h);
+        ctx.clip();
+        drawSprite(ctx, sp, f.x, f.y, o);
+        ctx.restore();
+        const sy = 1 + Math.sin(t * 13) * 0.07 + Math.sin(t * 21) * 0.04;
+        const sx = 1 - (sy - 1) * 0.6;
+        const skew = Math.sin(t * 9) * 0.08;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(f.x - w, top - h, w * 2, cut - top + h);
+        ctx.clip();
+        ctx.translate(f.x, cut);
+        ctx.transform(sx, 0, skew, sy, 0, 0);
+        drawSprite(ctx, sp, 0, f.y - cut, o);
+        ctx.restore();
+        this.glow(ctx, f.x, top + h * 0.3, w * (0.7 + Math.sin(t * 17) * 0.08), 'rgba(255,150,50,0.28)');
+        return;
+      }
     }
   }
 

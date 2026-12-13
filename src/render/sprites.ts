@@ -77,25 +77,40 @@ export interface ArtFrame {
   scale?: number;
   /** Éclair blanc d'un coup reçu (0..1). */
   flash?: number;
+  /**
+   * Animation posée sur l'image fixe : `swirl` (le centre tourne : portail,
+   * miroir), `flame` (la flamme vacille au-dessus du foyer), `coin` (la pièce
+   * tourne sur elle-même), `swing` (se balance depuis son point d'attache).
+   */
+  anim?: 'swirl' | 'flame' | 'coin' | 'swing';
 }
 
 const cycle = (t: number, fps: number, n: number) => Math.floor(t * fps) % n;
 
+/**
+ * Bumper : seulement l'image simplifiée (`bumper.simple`) ; les premières,
+ * trop chargées, ne se lisaient pas en petit : le dessin en code en attendant.
+ */
+function bumperFrame(e: Bumper): ArtFrame {
+  return { id: e.flash > 0 ? 'bumper.simple.lit' : 'bumper.simple', x: e.x, y: e.y, scale: e.r / 22 };
+}
+
 /** Image médiévale d'une entité (null : pas d'image prévue, dessin en code). */
 export function medievalFrame(e: Entity, t: number): ArtFrame | null {
   const flash = e.flash > 0 ? Math.min(1, e.flash / 0.2) : 0;
-  if (e instanceof Bumper) return { id: e.flash > 0 ? 'bumper.lit' : 'bumper', x: e.x, y: e.y, scale: e.r / 22 };
+  if (e instanceof Bumper) return bumperFrame(e);
   if (e instanceof Target) {
     if (e.variant !== 'crest' && e.variant !== 'bell' && e.variant !== 'brazier') return null;
-    return { id: e.lit ? `${e.variant}.lit` : e.variant, x: e.x, y: e.y + (e.variant === 'brazier' ? 16 : 0), flash };
+    const anim = !e.lit ? undefined : e.variant === 'brazier' ? 'flame' : e.variant === 'bell' ? 'swing' : undefined;
+    return { id: e.lit ? `${e.variant}.lit` : e.variant, x: e.x, y: e.y + (e.variant === 'brazier' ? 16 : 0), flash, anim };
   }
   if (e instanceof Lever) return { id: e.tilt > 0 ? 'lever.right' : 'lever.left', x: e.x, y: e.y, flash };
   if (e instanceof Jar) return { id: 'jar', x: e.x, y: e.y, flash };
   if (e instanceof Cage) return { id: 'cage', x: e.x, y: e.y, flash };
-  if (e instanceof Portal) return { id: e.active ? 'portal' : 'portal.off', x: e.x, y: e.y };
+  if (e instanceof Portal) return { id: e.active ? 'portal' : 'portal.off', x: e.x, y: e.y, anim: e.active ? 'swirl' : undefined };
   // Les pièces éphémères (pluie, pièces lâchées) gardent leur dessin animé.
-  if (e instanceof Coin) return e instanceof BonusCoin ? null : { id: 'coin', x: e.x, y: e.y };
-  if (e instanceof Mirror) return { id: 'mirror', x: e.x, y: e.y, flash };
+  if (e instanceof Coin) return e instanceof BonusCoin ? null : { id: 'coin', x: e.x, y: e.y, anim: 'coin' };
+  if (e instanceof Mirror) return { id: 'mirror', x: e.x, y: e.y, flash, anim: 'swirl' };
   // Ennemis : pieds au bas du corps ; images tournées vers la droite.
   if (e instanceof Guard) return { id: e.hurt > 0 ? 'guard.hurt' : `guard.walk.${cycle(t, 7, 4)}`, x: e.x, y: e.y + 22, flip: e.dir < 0, flash };
   if (e instanceof Swordsman) {
@@ -121,17 +136,17 @@ export function medievalFrame(e: Entity, t: number): ArtFrame | null {
 export function artFrame(era: string, e: Entity, t: number): ArtFrame | null {
   if (era === 'medieval') return medievalFrame(e, t);
   const flash = e.flash > 0 ? Math.min(1, e.flash / 0.2) : 0;
-  if (e instanceof Bumper) return { id: e.flash > 0 ? 'bumper.lit' : 'bumper', x: e.x, y: e.y, scale: e.r / 22 };
+  if (e instanceof Bumper) return bumperFrame(e);
   if (e instanceof Jar) return { id: 'jar', x: e.x, y: e.y, flash };
   if (e instanceof Cage) return { id: 'cage', x: e.x, y: e.y, flash };
-  if (e instanceof Portal) return { id: e.active ? 'portal' : 'portal.off', x: e.x, y: e.y };
-  if (e instanceof Coin) return e instanceof BonusCoin ? null : { id: 'coin', x: e.x, y: e.y };
-  if (e instanceof Mirror) return { id: 'mirror', x: e.x, y: e.y, flash };
+  if (e instanceof Portal) return { id: e.active ? 'portal' : 'portal.off', x: e.x, y: e.y, anim: e.active ? 'swirl' : undefined };
+  if (e instanceof Coin) return e instanceof BonusCoin ? null : { id: 'coin', x: e.x, y: e.y, anim: 'coin' };
+  if (e instanceof Mirror) return { id: 'mirror', x: e.x, y: e.y, flash, anim: 'swirl' };
   if (e instanceof Target) {
     const v = e.variant;
     const own = era === 'aztec' ? ['crystal', 'flame', 'glyph'] : era === 'egypt' ? ['ankh'] : era === 'steam' ? ['gauge'] : [];
     if (!own.includes(v)) return null;
-    return { id: e.lit ? `${v}.lit` : v, x: e.x, y: e.y + (v === 'flame' ? 16 : 0), flash };
+    return { id: e.lit ? `${v}.lit` : v, x: e.x, y: e.y + (v === 'flame' ? 16 : 0), flash, anim: e.lit && v === 'flame' ? 'flame' : undefined };
   }
   if (e instanceof Guard) {
     if (era === 'egypt') return { id: e.hurt > 0 ? 'mummy.hurt' : `mummy.walk.${cycle(t, 6, 5)}`, x: e.x, y: e.y + 22, flip: e.dir < 0, flash };

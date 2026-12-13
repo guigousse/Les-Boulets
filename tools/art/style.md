@@ -32,3 +32,34 @@ GEMINI_API_KEY=… python3 tools/art/gen.py medieval            # toutes les pla
 python3 tools/art/gen.py medieval --sheet enemies              # une planche
 python3 tools/art/gen.py medieval --cut-only                   # re-découpe les planches déjà générées
 ```
+
+## Planches : options
+
+- `ref` : planche de style de la même ère ; `refs` : `[{"style": "medieval-props"}]`
+  (planche d'une autre ère) ou `[{"design": "tools/art/raw/x.png"}]` (apparence
+  d'un personnage à garder).
+- `character` (ère ou planche) : description du personnage, ajoutée au prompt.
+- `group` + `frames` (boulets) : une planche par personnage sur un modèle commun
+  de 12 expressions.
+- Case `{"id": "…", "skip": true}` : le modèle a dessiné une case en trop ;
+  on l'ignore au découpage pour garder les suivantes alignées.
+
+Les images restent fixes ; le jeu anime certaines d'entre elles (`anim` dans
+`src/render/sprites.ts`) : centre des portails et miroirs qui tourbillonne,
+flammes qui vacillent au-dessus du foyer, pièces qui tournent, cloche qui se
+balance.
+
+## À générer (en attente de crédits Gemini)
+
+```
+for e in aztec egypt medieval steam future; do python3 tools/art/gen.py $e --sheet cages; done
+python3 tools/art/gen.py boulets --sheet skin-k-aimant --sheet skin-k-vapeur --sheet skin-k-nova \
+  --sheet skin-jade --sheet skin-ice --sheet skin-copper --sheet skin-lava --sheet skin-holo \
+  --sheet skin-gold --sheet skin-cosmic
+```
+
+- `cages` : bumpers simplifiés (les premiers, trop chargés, ne se lisaient pas ;
+  le jeu garde le dessin en code tant que `bumper.simple` manque) et cages qui
+  intègrent leur captif ou le cœur (triste, content, touchée).
+- Boulets : apparences à refaire avec la consigne « tenue sur les 12 images » ;
+  certaines images « furieux » des chevaliers et captifs perdent aussi leur casque.

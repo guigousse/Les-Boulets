@@ -105,6 +105,56 @@
      "desc": "the exact same turret just after firing, barrel recoiling, small flash"
     }
    ]
+  },
+  {
+   "id": "cages",
+   "cols": 3,
+   "rows": 2,
+   "ref": "props",
+   "refs": [
+    {
+     "design": "tools/art/raw/boulets-captive-future.png"
+    }
+   ],
+   "note": "Bumpers simplifiés (les premiers, trop chargés, ne se lisaient pas en petit) et cages qui intègrent leur captif ou le cœur d'une vie bonus.",
+   "cells": [
+    {
+     "id": "bumper.simple",
+     "size": 50,
+     "anchor": "center",
+     "desc": "very simple round pinball bumper seen from above, readable when tiny on a phone: a thick bold dark-blue ring around a plain flat cyan glowing dome with one single soft highlight and a simple star in the middle; almost no detail, flat bold colors, thick dark outline"
+    },
+    {
+     "id": "bumper.simple.lit",
+     "size": 50,
+     "anchor": "center",
+     "desc": "the exact same simple bumper, lit up: brighter, the dome glowing white-yellow in the center"
+    },
+    {
+     "id": "cage.captive",
+     "size": 58,
+     "anchor": "center",
+     "desc": "the same cage as the cage in attached image 1, with the captive Boulet of attached image 2 (same character, same outfit), small round furball, clearly visible between the bars inside, sad and hopeful, big shiny eyes looking up"
+    },
+    {
+     "id": "cage.happy",
+     "size": 58,
+     "anchor": "center",
+     "desc": "the same cage as the cage in attached image 1, with the same captive Boulet inside, overjoyed and laughing, about to be freed"
+    },
+    {
+     "id": "cage.heart",
+     "size": 58,
+     "anchor": "center",
+     "desc": "the same cage as the cage in attached image 1, with a big shiny red cartoon heart floating inside instead of a captive"
+    },
+    {
+     "id": "cage.hit",
+     "size": 58,
+     "anchor": "center",
+     "desc": "the same cage as the cage in attached image 1 being hit: shaking, a few bars bent, small impact sparks, the same captive Boulet inside surprised"
+    }
+   ]
   }
  ]
 }
