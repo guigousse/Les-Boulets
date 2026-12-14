@@ -9,8 +9,10 @@ import { lane, mirrorLane } from '../patterns';
  *                            nœuds dans l'ordre, deux derrière un bouclier qui
  *                            s'éclipse ;
  *                            puis 3 nœuds en 14 s sous le drone
- *   2A–2C     Les Tours      tuyau, miroir (au fond d'un couloir laser ; nœuds
- *                            dans l'ordre), paroi : monter étage par étage
+ *   2A–2C     Les Tours      tuyau (il remonte au plafond, vers un nœud),
+ *                            miroir (au fond d'un large couloir central ; nœuds
+ *                            dans l'ordre), niche au propulseur : monter étage
+ *                            par étage
  *   3A–3B     Le Belvédère   trois nœuds sous champ ; puis 5 nœuds en 24 s
  */
 export function future4(): LevelDef {
@@ -86,11 +88,12 @@ export function future4(): LevelDef {
             exit: { side: 'left', requires: 'p-tour' },
             spawn: { x: 200, y: 340 },
             elements: [
-              { type: 'wallPipe', id: 't-in', side: 'right', y: 300, mode: 'open', to: 't-out' },
-              { type: 'wallPipe', id: 't-out', side: 'left', y: 210, mode: 'open' },
-              { type: 'target', id: 'n-7', x: 75, y: 110, variant: 'node' },
-              { type: 'antigrav', x: 280, y: 60, w: 80, h: 200, period: 4.5, on: 2.6 },
-              { type: 'target', id: 'n-8', x: 320, y: 290, variant: 'node' },
+              // Le tuyau remonte le boulet en haut à droite et le crache vers n-7.
+              // Ses deux bouches sont à droite : la sortie, à gauche, reste dégagée.
+              { type: 'wallPipe', id: 't-in', side: 'right', y: 340, mode: 'open', to: 't-out' },
+              { type: 'wallPipe', id: 't-out', side: 'right', y: 150, mode: 'open' },
+              { type: 'target', id: 'n-7', x: 120, y: 125, variant: 'node' },
+              { type: 'target', id: 'n-8', x: 300, y: 230, variant: 'node' },
               { type: 'cage', bouletId: 'b2', x: 200, y: 160, hp: 3 },
               { type: 'bumper', x: 170, y: 320, r: 20 },
               { type: 'coins', path: [200, 420, 200, 240], n: 3 },
@@ -105,13 +108,15 @@ export function future4(): LevelDef {
               // Le nœud mobile d'abord ; puis n-9 surgit dans la niche (avec la sortie) : seul le miroir y mène.
               { type: 'wall', points: [260, 20, 260, 160] },
               { type: 'wall', points: [260, 165, 380, 130] },
-              { type: 'target', id: 'n-9', x: 330, y: 62, variant: 'node' },
+              { type: 'target', id: 'n-9', x: 296, y: 64, variant: 'node' },
               { type: 'mirror', id: 'm-n', x: 322, y: 128, to: 'm-f' },
-              ...mirrorLane('m-f', 'm-n', 100, 262, 365, 54, { deadlyTop: 30 }),
-              { type: 'target', id: 'n-10', x: 160, y: 110, variant: 'node', dx: 45, period: 3 },
-              { type: 'antigrav', x: 120, y: 170, w: 90, h: 280, period: 4.5, on: 2.4 },
-              { type: 'bumper', x: 250, y: 260, r: 22 },
-              { type: 'coins', path: [80, 250, 165, 230, 250, 200], n: 3 },
+              // Le miroir attend au fond d'un large couloir, au centre, là où montent les tirs.
+              ...mirrorLane('m-f', 'm-n', 200, 280, 380, 80),
+              { type: 'target', id: 'n-10', x: 130, y: 120, variant: 'node', dx: 40, period: 3 },
+              { type: 'antigrav', x: 40, y: 170, w: 80, h: 280, period: 4.5, on: 2.4 },
+              { type: 'bumper', x: 300, y: 300, r: 22 },
+              { type: 'coins', path: [80, 250, 130, 220, 180, 200], n: 3 },
+              { type: 'hint', x: 200, y: 440, text: 'Visez le miroir', icon: 'mirror' },
             ],
           },
           {
@@ -119,13 +124,13 @@ export function future4(): LevelDef {
             label: '2C',
             exit: { side: 'left', requires: 'p-paroi' },
             elements: [
+              // Niche ouverte par le bas : le propulseur y envoie le boulet sur n-11.
               { type: 'wall', points: [290, 20, 290, 200] },
-              { type: 'crackedWall', x1: 290, y1: 200, x2: 380, y2: 200, hp: 4 },
-              { type: 'cage', bouletId: 'b3', x: 335, y: 90, hp: 3 },
-              { type: 'target', id: 'n-11', x: 335, y: 155, variant: 'node' },
+              { type: 'cage', bouletId: 'b3', x: 120, y: 260, hp: 3 },
+              { type: 'target', id: 'n-11', x: 335, y: 110, variant: 'node' },
               { type: 'booster', x: 320, y: 330, angle: -90, power: 1400 },
               { type: 'antigrav', x: 40, y: 200, w: 80, h: 250, period: 4.5, on: 2.6 },
-              { type: 'forceField', x1: 120, y1: 190, x2: 250, y2: 190, period: 3.4, on: 1.8 },
+              { type: 'forceField', x1: 140, y1: 190, x2: 230, y2: 190, period: 3.4, on: 1.4 },
               { type: 'target', id: 'n-12', x: 185, y: 110, variant: 'node' },
               { type: 'bumper', x: 180, y: 300, r: 20 },
               { type: 'coins', path: [80, 420, 80, 280], n: 3 },
