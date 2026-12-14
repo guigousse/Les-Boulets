@@ -1,38 +1,17 @@
 /**
  * Panorama de l'aventure : une enfilade de salles, une par écran portrait
- * (le Repaire, puis une par ère), séparées par un mur commun percé d'une
- * porte. On les fait défiler du doigt, en boucle (après la dernière ère
- * revient le Repaire) ; au lâcher, le panorama se cale sur la salle la plus
- * proche. Le boulet du joueur roule sur le sol, de salle en salle. Au fond de
- * chaque ère, le portail est peint sur son propre calque : cadre fixe,
- * tourbillon qui tourne.
+ * (le Repaire, puis une par ère), reliées par des portes qui laissent voir la
+ * salle voisine. On les fait défiler du doigt, en boucle (après la dernière
+ * ère revient le Repaire) ; au lâcher, le panorama se cale sur la salle la
+ * plus proche. Le boulet du joueur roule sur le sol, de salle en salle. Au
+ * fond de chaque ère, le portail : touché, le boulet y plonge.
  *
- * Les salles peintes (images Gemini) sont montées en 3D (CSS) : mur du fond,
- * murs latéraux, sol et plafond, comme un décor de théâtre vu de face. Quand
- * on glisse, la caméra se déplace de côté : les murs latéraux pivotent en
- * perspective et, par le trou de la porte, on voit la vraie salle voisine.
- * Chaque salle a sa propre scène (son propre point de fuite) ; la plus proche
- * de la caméra passe devant, ses portes laissent voir celle d'à côté.
+ * Les salles sont en 3D (./rooms3d : WebGL, faces peintes par Gemini, mur
+ * commun percé d'une porte entre deux salles). Sans WebGL, ou si des faces
+ * manquent, elles sont peintes à plat (images Gemini) ou dessinées en SVG.
  */
-import {
-  ART_H,
-  ART_W,
-  backImage,
-  EYE,
-  PAINTED_H,
-  PAINTED_Y,
-  PANEL_ART,
-  PANEL_TINT,
-  paintedPortal,
-  paintedProp,
-  paintedRoom,
-  PLATFORM_Y,
-  portalCenter,
-  portalSvg,
-  REPAIRE_PROPS,
-  roomVolume,
-  type RoomVolume,
-} from './panorama-art';
+import { ART_H, ART_W, PANEL_ART, PANEL_TINT, paintedPortal, paintedProp, paintedRoom, PLATFORM_Y, portalCenter, portalSvg, REPAIRE_PROPS, VORTEX } from './panorama-art';
+import { Rooms3D } from './rooms3d';
 
 /** Diamètre du boulet, dans le repère des salles. */
 const BALL = 58;
@@ -40,20 +19,6 @@ const BALL = 58;
 const DRAG_SLOP = 8;
 /** Durée du calage sur un lieu (ms). */
 const SNAP_MS = 420;
-/** Épaisseur du mur entre deux salles (repère des salles). */
-const WALL = 18;
-
-/** Une salle et ses plans. */
-interface Room {
-  panel: HTMLElement;
-  room: HTMLElement;
-  /** Ce qui est sur le plan de l'écran (devant tout le reste de la salle), hors de la scène 3D. */
-  fore: HTMLElement;
-  back: HTMLElement;
-  art: SVGSVGElement;
-  vol: RoomVolume | null;
-  planes: Record<string, HTMLElement>;
-}
 
 export interface PanoramaPlace {
   /** `repaire`, ou l'identifiant d'une ère. */
@@ -86,7 +51,14 @@ export class Panorama {
   private readonly ball: HTMLElement;
   private readonly ballImg: HTMLImageElement;
   private readonly portals: (SVGGElement | null)[] = [];
-  private readonly rooms: Room[] = [];
+  private readonly panels: HTMLElement[] = [];
+  /** Les salles en 3D (null : salles à plat). */
+  private readonly gl: Rooms3D | null = null;
+  /** Écriteaux des meubles du Repaire (salles en 3D). */
+  private readonly labels: { el: HTMLElement; kind: string }[] = [];
+  private height = 1;
+  /** Hauteur du centre du boulet (px, depuis le haut). */
+  private ballY = 0;
   /**
    * Décalage courant (px), sans bornes : le panorama est une boucle, la salle
    * `slot` (modulo le nombre de salles) est au centre au repos.
@@ -95,9 +67,6 @@ export class Panorama {
   /** Position visée, en salles, sans bornes (index = slot modulo le nombre de salles). */
   private slot = 0;
   private width = 1;
-  private height = 1;
-  /** Pas entre deux salles (px) : la salle et son mur. */
-  private step = 1;
   private scale = 1;
   private anim = 0;
   private drag: { x0: number; off0: number; moved: boolean; id: number; t: number; vx: number; lastX: number } | null = null;
@@ -122,12 +91,39 @@ export class Panorama {
     this.el.className = 'pano';
     this.track = document.createElement('div');
     this.track.className = 'pano-track';
-    places.forEach((p, i) => {
-      const room = this.panel(p, i);
-      this.rooms.push(room);
-      this.track.append(room.panel);
-    });
-    this.el.append(this.track);
+    if (Rooms3D.ready(places)) {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'pano-gl';
+      this.gl = Rooms3D.create(
+        canvas,
+        places.map((p) => ({ id: p.id, open: !!p.open, vortex: VORTEX[p.id] })),
+      );
+      if (this.gl) {
+        this.el.append(canvas);
+        for (const def of REPAIRE_PROPS) {
+          const el = document.createElement('div');
+          el.className = 'pano-label';
+          el.textContent = def.label;
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!this.interactive || this.drag?.moved) return;
+            if (def.hook === 'wardrobe') this.hooks.onWardrobe();
+            else this.hooks.onLibrary();
+          });
+          this.labels.push({ el, kind: def.hook === 'wardrobe' ? 'wardrobe' : 'library' });
+          this.el.append(el);
+        }
+        this.el.addEventListener('click', (e) => this.tap(e));
+      }
+    }
+    if (!this.gl) {
+      places.forEach((p, i) => {
+        const panel = this.panel(p, i);
+        this.panels.push(panel);
+        this.track.append(panel);
+      });
+      this.el.append(this.track);
+    }
 
     this.ball = document.createElement('div');
     this.ball.className = 'pano-ball';
@@ -148,6 +144,7 @@ export class Panorama {
 
   destroy(): void {
     cancelAnimationFrame(this.anim);
+    this.gl?.destroy();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onKey);
   }
@@ -169,27 +166,21 @@ export class Panorama {
     this.ball.style.removeProperty('--dive-y');
   }
 
-  private panel(p: PanoramaPlace, i: number): Room {
+  private panel(p: PanoramaPlace, i: number): HTMLElement {
     const panel = document.createElement('section');
     panel.className = `pano-panel pano-${p.id}`;
-    const room = document.createElement('div');
-    room.className = 'pano-room';
-    const back = document.createElement('div');
-    back.className = 'pano-plane pano-back';
+    panel.style.background = PANEL_TINT[p.id] ?? '#000';
     const art = document.createElementNS(SVG_NS, 'svg');
     art.setAttribute('class', 'pano-art');
     art.setAttribute('viewBox', `0 0 ${ART_W} ${ART_H}`);
-    art.setAttribute('preserveAspectRatio', 'none');
-    // Salle peinte découpée en plans (tools/art/menu.py), sinon salle peinte à plat, sinon dessinée en SVG.
-    const vol = roomVolume(p.id);
+    art.setAttribute('preserveAspectRatio', 'xMidYMax slice');
+    // Salle peinte s'il y en a une (tools/art/menu.py), sinon dessinée en SVG.
     const painted = paintedRoom(p.id);
-    const image = vol ? scopeIds(backImage(vol), `p${i}b`) : (painted?.image ?? '');
-    if (!vol) back.style.background = PANEL_TINT[p.id] ?? '#000';
     art.innerHTML = painted ? '' : scopeIds(PANEL_ART[p.id]?.() ?? '', `p${i}`);
 
     if (p.id === 'repaire') {
       // Deux meubles à toucher : l'armoire (Vestiaire) et la bibliothèque (Talents).
-      if (painted) art.innerHTML = image;
+      if (painted) art.innerHTML = painted.image;
       for (const def of REPAIRE_PROPS) {
         const onTap = () => (def.hook === 'wardrobe' ? this.hooks.onWardrobe() : this.hooks.onLibrary());
         const spot = painted ? paintedProp(def.cls) : null;
@@ -197,97 +188,12 @@ export class Panorama {
       }
       this.portals.push(null);
     } else {
-      const g = this.portal(p.id, !!p.open, i, painted?.meta.hole ? { image, hole: painted.meta.hole } : null);
+      const g = this.portal(p.id, !!p.open, i, painted?.meta.hole ? painted : null);
       art.append(g);
       this.portals.push(g);
     }
-    back.append(art);
-    room.append(back);
-
-    const fore = document.createElement('div');
-    fore.className = 'pano-fore';
-    const planes: Record<string, HTMLElement> = {};
-    const plane = (k: string, bg: string, layer = room) => {
-      const el = document.createElement('div');
-      el.className = `pano-plane pano-${k}`;
-      el.style.backgroundImage = bg;
-      layer.append(el);
-      planes[k] = el;
-    };
-    if (vol) {
-      plane('left', `url("${vol.tex.l}")`);
-      plane('right', `url("${vol.tex.r}")`);
-      plane('floor', `url("${vol.tex.f}")`);
-      plane('ceil', `url("${vol.tex.c}")`);
-      // Ce qui dépasse du volume (le devant du sol, le haut) reste sur le plan de l'écran.
-      // Ils ne sont dans la scène 3D : toujours devant le reste de leur salle, ils
-      // en sortent (le tri des plans du navigateur les rognait sinon).
-      if (vol.floor < ART_H) plane('front', `url("${vol.url}")`, fore);
-      if (vol.ceil > PAINTED_Y) plane('top', `url("${vol.url}")`, fore);
-    }
-    // Le chant du mur qui sépare cette salle de la suivante.
-    plane('wall', '', fore);
-    panel.append(room, fore);
-    return { panel, room, fore, back, art, vol, planes };
-  }
-
-  /** Place les plans d'une salle pour la taille d'écran courante. */
-  private layoutRoom(R: Room): void {
-    const s = this.scale;
-    const W = ART_W * s;
-    const H = ART_H * s;
-    const oy = this.height - H;
-    const v = R.vol;
-    const vy = v ? v.box.vy : ART_H / 2;
-    for (const el of [R.room, R.fore]) {
-      el.style.left = `${(this.width - W) / 2}px`;
-      el.style.top = `${oy}px`;
-      el.style.width = `${W}px`;
-      el.style.height = `${H}px`;
-    }
-    R.panel.style.perspective = `${EYE * s}px`;
-    R.panel.style.perspectiveOrigin = `${this.width / 2}px ${oy + vy * s}px`;
-    const place = (k: string, x: number, y: number, w: number, h: number, transform = '') => {
-      const el = R.planes[k];
-      if (!el) return;
-      el.style.left = `${x}px`;
-      el.style.top = `${y}px`;
-      el.style.width = `${Math.max(0, w)}px`;
-      el.style.height = `${Math.max(0, h)}px`;
-      el.style.transform = transform;
-    };
-    place('wall', W, 0, WALL * s, H);
-    if (!v) return;
-    const E = EYE * s;
-    const D = (v.r - 1) * E;
-    // Le mur du fond recule de D et grandit d'autant : vu de face, il ne bouge pas.
-    // Le plan se limite au mur (le dessin du repère entier y est décalé) : un plan
-    // plus grand toucherait le sol et les murs, ce qui trouble le tri des plans.
-    const b = v.box;
-    Object.assign(R.back.style, {
-      left: `${b.x0 * s}px`,
-      top: `${b.y0 * s}px`,
-      width: `${(b.x1 - b.x0) * s}px`,
-      height: `${(b.y1 - b.y0) * s}px`,
-      transformOrigin: `${(ART_W / 2 - b.x0) * s}px ${(vy - b.y0) * s}px`,
-      transform: `translateZ(${-D}px) scale(${v.r})`,
-    });
-    Object.assign(R.art.style, { left: `${-b.x0 * s}px`, top: `${-b.y0 * s}px`, width: `${W}px`, height: `${H}px` });
-    const wallH = (v.floor - v.ceil) * s;
-    place('left', 0, v.ceil * s, D, wallH, 'rotateY(90deg)');
-    place('right', W, v.ceil * s, D, wallH, `translateZ(${-D}px) rotateY(-90deg)`);
-    place('floor', 0, v.floor * s, W, D - v.zf * E, `translateZ(${-D}px) rotateX(90deg)`);
-    place('ceil', 0, v.ceil * s, W, D - v.zc * E, `translateZ(${-v.zc * E}px) rotateX(-90deg)`);
-    const bg = (k: string, y: number) => {
-      const el = R.planes[k];
-      if (!el) return;
-      el.style.backgroundSize = `${W}px ${PAINTED_H * s}px`;
-      el.style.backgroundPosition = `0 ${-(y - PAINTED_Y) * s}px`;
-    };
-    place('front', 0, v.floor * s, W, (ART_H - v.floor) * s);
-    bg('front', v.floor);
-    place('top', 0, PAINTED_Y * s, W, (v.ceil - PAINTED_Y) * s);
-    bg('top', PAINTED_Y);
+    panel.append(art);
+    return panel;
   }
 
   /** Meuble du Repaire, avec son écriteau. */
@@ -308,34 +214,56 @@ export class Panorama {
   }
 
   /** Calque du portail : halo, tourbillon qui tourne et cadre (fermé : grille et cadenas). */
-  private portal(era: string, open: boolean, i: number, painted: { image: string; hole: NonNullable<NonNullable<ReturnType<typeof paintedRoom>>['meta']['hole']> } | null): SVGGElement {
+  private portal(era: string, open: boolean, i: number, painted: ReturnType<typeof paintedRoom>): SVGGElement {
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('class', `pano-portal ${open ? 'open' : 'locked'}`);
     // Salle peinte : l'image fait partie du calque (le tourbillon tourne derrière son ouverture).
-    g.innerHTML = scopeIds(painted ? paintedPortal(era, open, painted.image, painted.hole) : portalSvg(era, open), `p${i}q`);
+    const hole = painted?.meta.hole;
+    g.innerHTML = scopeIds(painted && hole ? paintedPortal(era, open, painted.image, hole) : portalSvg(era, open), `p${i}q`);
     g.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!this.interactive || this.busy || this.drag?.moved) return;
-      if (i !== this.index) return this.goTo(i);
-      if (!open) {
+      if (i === this.index && !open) {
         g.classList.remove('shake');
         void g.getBoundingClientRect();
         g.classList.add('shake');
-        this.hooks.onPortal(i);
-        return;
       }
-      this.dive(i);
+      this.portalTap(i);
     });
     return g;
+  }
+
+  /** Un portail est touché : celui d'une autre salle y mène ; fermé, il tremble ; ouvert, le boulet y plonge. */
+  private portalTap(i: number): void {
+    if (i !== this.index) return this.goTo(i);
+    if (!this.places[i]?.open) {
+      this.gl?.shake(i);
+      this.hooks.onPortal(i);
+      return;
+    }
+    this.dive(i);
+  }
+
+  /** Toucher dans les salles en 3D : on cherche le portail ou le meuble sous le doigt. */
+  private tap(e: MouseEvent): void {
+    if (!this.gl || !this.interactive || this.busy || this.drag?.moved) return;
+    const r = this.el.getBoundingClientRect();
+    const hit = this.gl.pick(e.clientX - r.left, e.clientY - r.top);
+    if (!hit) return;
+    if (hit.kind === 'portal') return this.portalTap(hit.room);
+    if (hit.room !== this.index) return this.goTo(hit.room);
+    if (hit.kind === 'wardrobe') this.hooks.onWardrobe();
+    else this.hooks.onLibrary();
   }
 
   /** Le boulet bondit dans le portail, puis la liste des niveaux s'ouvre. */
   private dive(i: number): void {
     this.busy = true;
     const h = this.el.clientHeight;
-    const portalY = h - (ART_H - portalCenter(this.places[i]?.id ?? '')[1]) * this.scale;
-    const ballY = h - (ART_H - PLATFORM_Y) * this.scale - (BALL * this.scale) / 2;
-    this.ball.style.setProperty('--dive-y', `${portalY - ballY}px`);
+    const portalY = this.gl
+      ? this.gl.project(i, ...this.gl.portalCenter(i)).y
+      : h - (ART_H - portalCenter(this.places[i]?.id ?? '')[1]) * this.scale;
+    this.ball.style.setProperty('--dive-y', `${portalY - this.ballY}px`);
     this.ball.classList.add('dive');
     window.setTimeout(() => this.hooks.onPortal(i), 480);
   }
@@ -344,29 +272,59 @@ export class Panorama {
   private layout(): void {
     this.width = this.el.clientWidth || window.innerWidth;
     const h = (this.height = this.el.clientHeight || window.innerHeight);
-    // Le repère des salles couvre l'écran, calé en bas (comme « xMidYMax slice »).
+    // Même mise à l'échelle que le SVG (« slice », calé en bas).
     this.scale = Math.max(this.width / ART_W, h / ART_H);
-    this.step = (ART_W + WALL) * this.scale;
-    this.rooms.forEach((R) => this.layoutRoom(R));
     const size = BALL * this.scale;
     this.ball.style.width = this.ball.style.height = `${size}px`;
     this.ball.style.bottom = `${(ART_H - PLATFORM_Y) * this.scale - size * 0.06}px`;
+    this.ballY = h - (ART_H - PLATFORM_Y) * this.scale - size / 2;
+    if (this.gl) {
+      // Le boulet est posé sur le sol, juste devant l'ouverture de la salle.
+      this.gl.resize(this.width, h);
+      const a = this.gl.project(0, -BALL / 2, 0, 40);
+      const b = this.gl.project(0, BALL / 2, 0, 40);
+      const s = b.x - a.x;
+      this.ball.style.width = this.ball.style.height = `${s}px`;
+      this.ball.style.bottom = `${h - a.y - s * 0.06}px`;
+      this.ballY = a.y - s / 2;
+    }
     this.offset = this.slot * this.step;
     this.apply();
   }
 
+  /** Pas entre deux salles (px) : en 3D, la salle et son mur commun, à l'échelle de l'ouverture de la salle. */
+  private get step(): number {
+    return this.gl ? (this.width * Rooms3D.STEP) / Rooms3D.WIDTH : this.width;
+  }
+
   private apply(): void {
+    if (this.gl) {
+      this.gl.setOffset(this.offset / this.step);
+      // Les écriteaux suivent les meubles du Repaire.
+      // Vus d'une autre salle, les meubles sont cachés par le mur : les écriteaux s'effacent en la quittant.
+      const rep = this.places.findIndex((p) => p.id === 'repaire');
+      const n = this.places.length;
+      let dist = (((this.offset / this.step - rep) % n) + n) % n;
+      if (dist > n / 2) dist -= n;
+      const fade = rep < 0 ? 0 : Math.max(0, 1 - Math.abs(dist) * 2.5);
+      for (const { el, kind } of this.labels) {
+        const at = this.gl.project(rep, ...this.gl.propTop(kind));
+        el.style.display = fade > 0 ? '' : 'none';
+        el.style.opacity = String(fade);
+        el.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
+      }
+      const r = (this.ball.clientWidth || BALL) / 2;
+      this.ballImg.style.transform = `rotate(${(this.offset / r) * (180 / Math.PI)}deg)`;
+      return;
+    }
     // Chaque salle se place au plus près de l'écran, de part et d'autre : la boucle n'a pas de bout.
-    const S = this.step;
-    const total = S * this.places.length;
-    const half = Math.floor(this.places.length / 2) * S;
-    this.rooms.forEach((R, k) => {
-      const x = ((((k * S - this.offset + half) % total) + total) % total) - half;
-      R.room.style.transform = R.fore.style.transform = `translate3d(${x}px,0,0)`;
-      // Seules la salle de la caméra et ses voisines sont montées ; la plus proche passe devant.
-      const near = Math.abs(x) < S * 1.5;
-      R.panel.style.display = near ? '' : 'none';
-      R.panel.style.zIndex = String(1000 - Math.round((Math.abs(x) / S) * 100));
+    const W = this.width;
+    const total = W * this.places.length;
+    const half = Math.floor(this.places.length / 2) * W;
+    this.panels.forEach((panel, k) => {
+      const x = ((((k * W - this.offset + half) % total) + total) % total) - half;
+      panel.style.transform = `translate3d(${x}px,0,0)`;
+      panel.style.visibility = Math.abs(x) < W ? '' : 'hidden';
     });
     // Le boulet roule : un tour de roue pour chaque périmètre parcouru.
     const r = (BALL * this.scale) / 2;

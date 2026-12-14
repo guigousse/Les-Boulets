@@ -166,7 +166,16 @@ def prompt(place: str, note: str) -> str:
     return "\n\n".join(x for x in [STYLE, refs, room["theme"], layout, note] if x)
 
 
-def call_gemini(parts: list[dict]) -> Image.Image:
+def generate(place: str, note: str) -> Image.Image:
+    refs = [RAW / "menu-ref-room.jpg", RAW / "menu-ref-strip.jpg"]
+    # La première salle générée fixe le cadrage des autres.
+    if place != FIRST and (RAW / f"menu-{FIRST}.png").exists():
+        refs.append(RAW / f"menu-{FIRST}.png")
+    parts: list[dict] = []
+    for p in refs:
+        mime = "image/png" if p.suffix == ".png" else "image/jpeg"
+        parts.append({"inlineData": {"mimeType": mime, "data": base64.b64encode(p.read_bytes()).decode()}})
+    parts.append({"text": prompt(place, note)})
     body = {
         "contents": [{"parts": parts}],
         "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": "9:16", "imageSize": SIZE}},
@@ -185,36 +194,6 @@ def call_gemini(parts: list[dict]) -> Image.Image:
         if "inlineData" in p:
             return Image.open(io.BytesIO(base64.b64decode(p["inlineData"]["data"]))).convert("RGB")
     sys.exit(f"Gemini n'a pas renvoyé d'image : {json.dumps(data)[:600]}")
-
-
-def image_part(p: Path) -> dict:
-    mime = "image/png" if p.suffix == ".png" else "image/jpeg"
-    return {"inlineData": {"mimeType": mime, "data": base64.b64encode(p.read_bytes()).decode()}}
-
-
-def generate(place: str, note: str) -> Image.Image:
-    refs = [RAW / "menu-ref-room.jpg", RAW / "menu-ref-strip.jpg"]
-    # La première salle générée fixe le cadrage des autres.
-    if place != FIRST and (RAW / f"menu-{FIRST}.png").exists():
-        refs.append(RAW / f"menu-{FIRST}.png")
-    return call_gemini([*(image_part(p) for p in refs), {"text": prompt(place, note)}])
-
-
-DOORS_PROMPT = (
-    "Edit this image. Keep EVERYTHING exactly the same (same composition, same pixels, same colors, same details), "
-    "except inside the {which}: repaint only the opening of {it} (the empty space you can see through, inside the door frame, "
-    "from the threshold on the floor up to the top of the opening) with a perfectly flat, uniform, pure magenta color #FF00FF: "
-    "no texture, no gradient, no light, sharp clean edges following the inner edge of the door frame. "
-    "Keep the door frames themselves, the walls and everything else unchanged.{green}"
-)
-
-
-def paint_doors(place: str) -> Image.Image:
-    """Repeint en magenta l'intérieur des portes latérales (le jeu y montrera la vraie salle voisine)."""
-    which = "doorway on the far left and the doorway on the far right of the room"
-    green = "" if place == "repaire" else " The flat green #00FF00 portal opening in the center stays exactly as it is."
-    text = DOORS_PROMPT.format(which=which, it="both doorways", green=green)
-    return call_gemini([image_part(RAW / f"menu-{place}.png"), {"text": text}])
 
 
 def cut_portal(img: Image.Image) -> tuple[Image.Image, list[float] | None]:
@@ -263,128 +242,6 @@ def cut_portal(img: Image.Image) -> tuple[Image.Image, list[float] | None]:
     return Image.fromarray(out.astype(np.uint8), "RGBA"), box
 
 
-# Volume de chaque salle, relevé à l'œil sur l'image brute ramenée à 600 × 1075 :
-# mur du fond (x0, x1, y0 haut, y1 pied) et hauteur du point de fuite (au milieu
-# de l'image en largeur). Les murs latéraux vont du mur du fond aux bords de
-# l'image ; le jeu en fait des plans en 3D (voir src/ui/panorama.ts).
-BOX = {
-    "aztec": (80, 520, 170, 775, 720),
-    "repaire": (120, 480, 150, 600, 510),
-    "egypt": (130, 470, 130, 690, 644),
-    "medieval": (140, 460, 30, 630, 578),
-    "steam": (120, 480, 210, 660, 600),
-    "future": (100, 500, 100, 670, 570),
-}
-#: Recul de l'œil (repère 400 × 800) : n'importe quelle valeur donne le même rendu, il fixe seulement l'unité des profondeurs.
-EYE = 600.0
-WALLS = OUT / "walls"
-
-
-def key_doors(img: Image.Image, x0: float, x1: float) -> Image.Image:
-    """Rend transparent l'intérieur des portes latérales, peint en magenta (seulement de part et d'autre du mur du fond)."""
-    a = np.asarray(img).astype(np.int32)
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    h, w = g.shape
-    key = (r > 170) & (b > 170) & (g < 110) & (np.minimum(r, b) - g > 110)
-    side = np.zeros_like(key)
-    side[:, : int(x0)] = True
-    side[:, int(x1) :] = True
-    key &= side
-    # Garde les grandes taches (les portes), pas les reflets roses du décor.
-    mask = Image.fromarray((key * 255).astype(np.uint8), "L").filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(5))
-    big = np.zeros((h, w), bool)
-    m = np.asarray(mask).copy()
-    ys, xs = np.nonzero(m)
-    seen = Image.fromarray(m).copy()
-    for y, x in zip(ys[::997], xs[::997]):
-        if seen.getpixel((int(x), int(y))) != 255:
-            continue
-        ImageDraw.floodfill(seen, (int(x), int(y)), 100)
-        comp = np.asarray(seen) == 100
-        if comp.sum() > h * w * 0.002:
-            big |= comp
-        seen = Image.fromarray(np.where(comp, 50, np.asarray(seen)).astype(np.uint8)).copy()
-    hole = Image.fromarray((big * 255).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.5))
-    out = a.copy()
-    out[..., 3] = np.minimum(out[..., 3], 255 - np.asarray(hole).astype(np.int32))
-    # Le liseré rosé autour du trou.
-    ring = np.asarray(Image.fromarray((big * 255).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(21))) > 0
-    pink = ring & (np.minimum(out[..., 0], out[..., 2]) > out[..., 1] + 30)
-    out[..., 0] = np.where(pink, np.minimum(out[..., 0], out[..., 1] + 30), out[..., 0])
-    out[..., 2] = np.where(pink, np.minimum(out[..., 2], out[..., 1] + 30), out[..., 2])
-    return Image.fromarray(out.astype(np.uint8), "RGBA")
-
-
-def homography(src: list[tuple[float, float]], dst: list[tuple[float, float]]) -> list[float]:
-    """Coefficients PIL (PERSPECTIVE) qui envoient chaque point de src (texture) sur dst (image)."""
-    rows, rhs = [], []
-    for (x, y), (u, v) in zip(src, dst):
-        rows.append([x, y, 1, 0, 0, 0, -u * x, -u * y])
-        rows.append([0, 0, 0, x, y, 1, -v * x, -v * y])
-        rhs += [u, v]
-    return [float(c) for c in np.linalg.solve(np.array(rows, float), np.array(rhs, float))]
-
-
-def room_geometry(box: tuple, w: float, h: float) -> dict:
-    """Volume d'une salle dans le repère d'une image w × h (mêmes formules que src/ui/panorama.ts)."""
-    x0, x1, y0, y1, vy = box
-    r = w / (x1 - x0)
-    floor = vy + (y1 - vy) * r
-    ceil = vy + (y0 - vy) * r
-    return {
-        "r": r,
-        "floor": floor,
-        "ceil": ceil,
-        # Profondeur (en reculs de l'œil) du bord visible le plus proche du sol et du plafond.
-        "zf": max(0.0, (floor - vy) / (h - vy) - 1) if floor > h else 0.0,
-        "zc": max(0.0, (vy - ceil) / vy - 1) if ceil < 0 else 0.0,
-    }
-
-
-def unwrap(img: Image.Image, size: tuple[int, int], quad: list[tuple[float, float]]) -> Image.Image:
-    """Redresse le quadrilatère `quad` (coins haut-gauche, haut-droit, bas-droit, bas-gauche) en texture rectangulaire."""
-    pad = img.height
-    big = Image.fromarray(np.pad(np.asarray(img), ((pad, pad), (pad, pad), (0, 0)), mode="edge"))
-    tw, th = size
-    dst = [(x + pad, y + pad) for x, y in quad]
-    k = homography([(0, 0), (tw, 0), (tw, th), (0, th)], dst)
-    return big.transform(size, Image.PERSPECTIVE, k, Image.BICUBIC)
-
-
-def extract_walls(place: str, img: Image.Image, raw_h: int, crop_top: int) -> tuple[Image.Image, dict]:
-    """Découpe une salle en plans (murs, sol, plafond) ; renvoie l'image aux portes transparentes et la boîte (repère des salles)."""
-    w, h = img.size
-    bx0, bx1, by0, by1, vy = BOX[place]
-    sx = w / 600
-    fy = lambda y: y / 1075 * raw_h - crop_top  # noqa: E731
-    x0, x1, y0, y1, vy = bx0 * sx, bx1 * sx, fy(by0), fy(by1), fy(vy)
-    img = key_doors(img, x0, x1)
-    g = room_geometry((x0, x1, y0, y1, vy), w, h)
-    vx, r = w / 2, g["r"]
-    at = lambda x, y, z: (vx + (x - vx) / (1 + z), vy + (y - vy) / (1 + z))  # noqa: E731 — point à z reculs de l'œil
-    D = r - 1
-    WALLS.mkdir(parents=True, exist_ok=True)
-    walls = {
-        # gauche : u = 0 devant (bord de l'image), u = 1 au fond
-        "l": ((512, 1280), [at(0, g["ceil"], 0), at(0, g["ceil"], D), at(0, g["floor"], D), at(0, g["floor"], 0)]),
-        # droite : u = 0 au fond, u = 1 devant
-        "r": ((512, 1280), [at(w, g["ceil"], D), at(w, g["ceil"], 0), at(w, g["floor"], 0), at(w, g["floor"], D)]),
-        # sol : haut = fond
-        "f": ((1024, 512), [at(0, g["floor"], D), at(w, g["floor"], D), at(w, g["floor"], g["zf"]), at(0, g["floor"], g["zf"])]),
-        # plafond : haut = devant
-        "c": ((1024, 512), [at(0, g["ceil"], g["zc"]), at(w, g["ceil"], g["zc"]), at(w, g["ceil"], D), at(0, g["ceil"], D)]),
-    }
-    for k, (size, quad) in walls.items():
-        tex = unwrap(img, size, quad)
-        if k in "fc":
-            tex = tex.convert("RGB")
-        tex.save(WALLS / f"{place}-{k}.webp", "WEBP", quality=80, method=6)
-    ih = ART_W * 16 / 9
-    top = ART_H - ih
-    f = lambda y: round(float(top + y / h * ih), 1)  # noqa: E731
-    return img, {"x0": round(x0 / w * ART_W, 1), "x1": round(x1 / w * ART_W, 1), "y0": f(y0), "y1": f(y1), "vy": f(vy)}
-
-
 def to_room(box: list[float]) -> dict:
     """Boîte en fractions de l'image → repère 400 × 800 des salles (image 9:16 calée en bas)."""
     ih = ART_W * 16 / 9
@@ -399,7 +256,6 @@ def main() -> None:
     ap.add_argument("--cut-only", action="store_true")
     ap.add_argument("--note", default="")
     ap.add_argument("--prompts", action="store_true")
-    ap.add_argument("--doors", action="store_true", help="repeint en magenta l'intérieur des portes latérales des images déjà générées")
     args = ap.parse_args()
     if args.prompts:
         for place in args.places:
@@ -412,33 +268,22 @@ def main() -> None:
         if place not in ROOMS:
             sys.exit(f"lieu inconnu : {place}")
         raw = RAW / f"menu-{place}.png"
-        if args.doors:
-            print(f"… portes de {place}", flush=True)
-            paint_doors(place).save(raw)
-            continue
         if not args.cut_only:
             print(f"… {place}", flush=True)
             generate(place, args.note).save(raw)
         img = Image.open(raw).convert("RGB")
-        raw_h, crop_top = img.height, 0
         if abs(img.width / img.height - 9 / 16) > 0.01:
             # Recadre au 9:16, en gardant le bas.
             th = round(img.width * 16 / 9)
             if th <= img.height:
-                crop_top = img.height - th
                 img = img.crop((0, img.height - th, img.width, img.height))
             else:
                 tw = round(img.height * 9 / 16)
                 img = img.crop(((img.width - tw) // 2, 0, (img.width + tw) // 2, img.height))
         rgba, box = cut_portal(img) if place != "repaire" else (img.convert("RGBA"), None)
-        box3d = None
-        if place in BOX:
-            rgba, box3d = extract_walls(place, rgba, raw_h, crop_top)
         rgba = rgba.resize((OUT_W, round(OUT_W * 16 / 9)), Image.LANCZOS)
         rgba.save(OUT / f"{place}.webp", "WEBP", quality=84, method=6)
         entry = dict(meta.get(place, {}))
-        if box3d:
-            entry["box"] = box3d
         if box:
             entry["hole"] = to_room(box)
         elif place != "repaire":

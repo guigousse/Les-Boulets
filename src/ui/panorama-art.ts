@@ -617,7 +617,7 @@ const PORTAL_SHAPE: Record<string, PortalShape> = {
 };
 
 /** Couleurs du tourbillon : fond, bras, éclats. */
-const VORTEX: Record<string, [string, string, string]> = {
+export const VORTEX: Record<string, [string, string, string]> = {
   aztec: ['#10306a', '#4fc8ff', '#c8f4ff'],
   egypt: ['#6a3a08', '#ffb040', '#fff2b8'],
   medieval: ['#240a50', '#a85cff', '#f0caff'],
@@ -754,82 +754,17 @@ interface Box {
   x1: number;
   y1: number;
 }
-/** Mur du fond d'une salle peinte et hauteur du point de fuite (repère des salles). */
-interface RoomBox extends Box {
-  vy: number;
-}
 interface RoomMeta {
   hole?: Box;
   props?: Record<string, Box>;
-  box?: RoomBox;
 }
 
 const ROOM_URLS = import.meta.glob('../assets/menu/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const ROOM_META = (Object.values(import.meta.glob('../assets/menu/rooms.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, RoomMeta>;
 
-const WALL_URLS = import.meta.glob('../assets/menu/walls/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-
 /** Hauteur d'une salle peinte (9:16) et son haut dans le repère des salles. */
-export const PAINTED_H = (ART_W * 16) / 9;
-export const PAINTED_Y = ART_H - PAINTED_H;
-
-/**
- * Recul de l'œil (repère des salles). Toute valeur donne la même image : il
- * fixe seulement l'unité des profondeurs (les salles sont mesurées en reculs).
- */
-export const EYE = 600;
-
-/**
- * Volume d'une salle peinte, découpée en plans par tools/art/menu.py : le mur
- * du fond, deux murs latéraux (portes transparentes), le sol et le plafond.
- * Les murs latéraux vont du mur du fond jusqu'aux bords de l'image, sur le
- * plan de l'écran ; vue de face, la salle redonne exactement l'image peinte.
- * Profondeurs en reculs de l'œil.
- */
-export interface RoomVolume {
-  box: RoomBox;
-  /** Image entière (le mur du fond et les bandeaux de devant en sont découpés). */
-  url: string;
-  /** Rapport de taille entre l'ouverture de la salle et son mur du fond (= 1 + profondeur). */
-  r: number;
-  /** Hauteur du sol et du plafond sur le plan de l'écran. */
-  floor: number;
-  ceil: number;
-  /** Profondeur du bord visible le plus proche du sol et du plafond. */
-  zf: number;
-  zc: number;
-  tex: { l: string; r: string; f: string; c: string };
-}
-
-/** Le volume d'une salle peinte, si elle a été découpée en plans. */
-export function roomVolume(place: string): RoomVolume | null {
-  const url = ROOM_URLS[`../assets/menu/${place}.webp`];
-  const box = ROOM_META[place]?.box;
-  const tex = (k: string) => WALL_URLS[`../assets/menu/walls/${place}-${k}.webp`];
-  const [l, rt, f, c] = ['l', 'r', 'f', 'c'].map(tex);
-  if (!url || !box || !l || !rt || !f || !c) return null;
-  // Mêmes formules que room_geometry (tools/art/menu.py).
-  const r = ART_W / (box.x1 - box.x0);
-  const floor = box.vy + (box.y1 - box.vy) * r;
-  const ceil = box.vy + (box.y0 - box.vy) * r;
-  return {
-    box,
-    url,
-    r,
-    floor,
-    ceil,
-    zf: floor > ART_H ? Math.max(0, (floor - box.vy) / (ART_H - box.vy) - 1) : 0,
-    zc: ceil < PAINTED_Y ? Math.max(0, (box.vy - ceil) / (box.vy - PAINTED_Y) - 1) : 0,
-    tex: { l, r: rt, f, c },
-  };
-}
-
-/** L'image d'une salle peinte, réduite à son mur du fond. */
-export function backImage(v: RoomVolume): string {
-  const b = v.box;
-  return `<defs><clipPath id="bwall"><rect x="${n(b.x0)}" y="${n(b.y0)}" width="${n(b.x1 - b.x0)}" height="${n(b.y1 - b.y0)}"/></clipPath></defs>
-    <image href="${v.url}" x="0" y="${n(PAINTED_Y)}" width="${ART_W}" height="${n(PAINTED_H)}" preserveAspectRatio="none" pointer-events="none" clip-path="url(#bwall)"/>`;
-}
+const PAINTED_H = (ART_W * 16) / 9;
+const PAINTED_Y = ART_H - PAINTED_H;
 
 /**
  * Le boulet est posé à cette hauteur : sur le devant du sol des salles peintes

@@ -671,16 +671,12 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .adventure { position: fixed; inset: 0; overflow: hidden; background: #08060a; }
 .pano { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
 #ui .pano.idle { pointer-events: none; }
-.pano-track { position: absolute; inset: 0; z-index: 0; background: #0b0807; }
-/* Une scène par salle (son point de fuite) ; la salle et ses plans y sont en 3D. */
-.pano-panel { position: absolute; inset: 0; pointer-events: none; }
-.pano-room { position: absolute; transform-style: preserve-3d; will-change: transform; }
-.pano-fore { position: absolute; will-change: transform; }
-.pano-plane { position: absolute; will-change: transform; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-size: 100% 100%; background-repeat: no-repeat; }
-.pano-front, .pano-top { background-size: auto; }
-.pano-back { overflow: hidden; }
-/* Le chant du mur commun : de la pierre sombre, éclairée par le milieu. */
-.pano-wall { background: linear-gradient(90deg, #050403, #2a211c 22%, #3b302a 50%, #2a211c 78%, #050403); box-shadow: 0 0 18px 6px rgba(0,0,0,.55); }
+.pano-track { position: absolute; inset: 0; }
+/* Salles en 3D (WebGL) : le canvas remplit l'écran ; écriteaux des meubles du Repaire par-dessus. */
+.pano-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#ui .pano-label { position: absolute; left: 0; top: 0; padding: 4px 14px; border-radius: 99px; background: #2a1608; border: 2px solid #ffd45c; color: #ffd45c; font: 800 15px var(--display); letter-spacing: .5px; white-space: nowrap; cursor: pointer; pointer-events: auto; will-change: transform; }
+#ui .pano-label:active { filter: brightness(1.25); }
+.pano-panel { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; will-change: transform; }
 /* Une salle par écran, côte à côte : les portes latérales laissent voir la voisine. */
 .pano-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 /* Seuls le portail et les meubles captent les taps (le glisser est géré par .pano). */

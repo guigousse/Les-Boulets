@@ -68,6 +68,8 @@ GREY = (128, 128, 128)
 THEMES = {
     "aztec": {
         "name": "an Aztec jungle temple",
+        "portal": "arch",
+        "light": "a torch",
         "back": "carved Aztec stone blocks with turquoise inlays, a golden sun disc high above the portal, an ornate stepped stone arch with jade mosaic framing the portal opening, three stone steps at its foot, torches, small idols and fire bowls on each side, hanging vines and moss",
         "wall": "carved Aztec stone blocks with greek-key friezes, turquoise inlays, vines and moss, a torch; a massive carved stone door frame with jade inlays around the doorway opening",
         "floor": "large worn sandstone flagstones with moss in the joints, a few fallen leaves",
@@ -75,7 +77,96 @@ THEMES = {
         # Mur du fond de la salle peinte (fractions de l'image) : référence de matière.
         "ref": (0.13, 0.15, 0.87, 0.72),
     },
+    "repaire": {
+        "name": "the hero's cozy wooden hideout, an attic room",
+        "portal": None,
+        "light": "a small brass wall lantern with a warm glow",
+        "back": "warm wooden plank wall with carved beams, a round window high up in the middle showing a starry night sky, a stone fireplace with a crackling fire in the middle at the bottom, a mantelpiece with little golden trophies, shelves with potted plants",
+        "wall": "warm wooden plank wall with carved beams, a shelf with books and a potted plant, a small brass wall lantern; a carved wooden door frame around the doorway opening",
+        "floor": "warm polished wooden floorboards running from back to front, with a round red rug in the middle",
+        "ceil": "wooden roof planks with thick wooden beams running across, a hanging lantern",
+        "ref": (0.2, 0.14, 0.8, 0.56),
+    },
+    "egypt": {
+        "name": "an Egyptian pharaoh temple",
+        "portal": "rect",
+        "light": "a golden standing torch bowl with a flame",
+        "back": "golden sandstone blocks covered with painted hieroglyphs and Egyptian gods, a winged sun disc above the portal, a tall rectangular temple gate with a carved lintel framing the portal opening, lotus columns on each side, two black cat statues on pedestals at the foot of the gate, torches",
+        "wall": "golden sandstone blocks with painted hieroglyph friezes and a painted pharaoh procession, a torch; a carved sandstone door frame with blue and gold lotus columns around the doorway opening",
+        "floor": "large golden sandstone floor slabs, with a little blown sand in the joints",
+        "ceil": "a deep blue painted ceiling covered with golden stars, between sandstone beams",
+        "ref": (0.22, 0.12, 0.78, 0.64),
+    },
+    "medieval": {
+        "name": "a medieval castle great hall",
+        "portal": "pointed",
+        "light": "an iron wall torch with a flame",
+        "back": "grey castle stone blocks, a heraldic shield with crossed swords high above the portal, red and blue banners with golden lions, a gothic pointed stone arch framing the portal opening, two knight armor statues on each side, wall torches",
+        "wall": "grey castle stone blocks, a red banner with a golden lion, an iron wall torch, a tall stained-glass window high up; a carved gothic stone door frame around the doorway opening",
+        "floor": "grey stone floor slabs with a long red carpet with golden borders running from back to front in the middle",
+        "ceil": "a gothic ribbed stone vault seen from below, with an iron chandelier with candles",
+        "ref": (0.23, 0.03, 0.77, 0.59),
+    },
+    "steam": {
+        "name": "a steampunk engine room",
+        "portal": "round",
+        "light": "a brass gas lamp with a warm glowing bulb",
+        "back": "riveted copper and brass panels, pipes and valves, pressure gauges, a huge round riveted brass porthole door with glowing blue bolts framing the round portal opening, small boilers on each side, gas lamps",
+        "wall": "riveted copper panels with pipes, valves and pressure gauges, a brass gas lamp; a riveted brass door frame around the doorway opening",
+        "floor": "riveted steel and copper floor plates with a metal grate in the middle",
+        "ceil": "large brass gears, copper pipes and riveted beams seen from below",
+        "ref": (0.2, 0.2, 0.8, 0.61),
+    },
+    "future": {
+        "name": "a futuristic space station",
+        "portal": "round",
+        "light": "a glowing cyan neon wall lamp",
+        "back": "dark blue-grey metal panels with glowing cyan and magenta neon strips, holographic screens on each side; the round portal opening is framed by a thin glowing cyan metal ring that follows exactly the edge of the green circle, at the same height as the green circle",
+        "wall": "dark blue-grey metal panels with glowing cyan and magenta neon strips, a holographic screen, a cyan neon wall lamp; a sleek metal door frame with neon edges around the doorway opening",
+        "floor": "dark glossy metal floor panels with glowing neon lines running from back to front",
+        "ceil": "dark metal ceiling panels with long glowing neon light tubes",
+        "ref": (0.17, 0.09, 0.83, 0.62),
+    },
 }
+
+#: Repaire : place des meubles à toucher sur le mur du fond (x centré, y depuis le sol).
+PROPS = {"library": [-185, 0, -85, 300], "wardrobe": [85, 0, 185, 330]}
+#: Repères des lampes (le jeu y met ses lumières) : sur le mur latéral (profondeur, hauteur) et sur le mur du fond (±x, hauteur).
+LIGHTS = {"wall": [75, 300], "back": [148, 265]}
+YELLOW = (255, 255, 0)
+PROP_COLORS = {"library": (120, 200, 255), "wardrobe": (255, 170, 90)}
+
+
+def portal_poly(shape: str, grow: float) -> list[tuple[float, float]]:
+    """Ouverture du portail (grow = 0) ou contour de son cadre (grow > 0), dans le repère du mur du fond :
+    x depuis le milieu, y depuis le sol. Le cadre descend jusqu'au sol, sauf autour d'un hublot rond."""
+    P = BOX["portal"]
+    r = P["w"] / 2
+    y0 = 0 if grow else P["y0"]
+    pts: list[tuple[float, float]] = []
+    if shape == "rect":
+        return [(-r - grow, y0), (r + grow, y0), (r + grow, P["y1"] + grow), (-r - grow, P["y1"] + grow)]
+    if shape == "arch":
+        top = P["y1"] - r
+        pts = [(-r - grow, y0), (r + grow, y0)]
+        pts += [((r + grow) * np.cos(a), top + (r + grow) * np.sin(a)) for a in np.linspace(0, np.pi, 33)]
+        return pts
+    if shape == "pointed":
+        # Ogive : deux arcs de rayon 2r centrés de part et d'autre.
+        ys = P["y1"] - np.sqrt(3) * r
+        R = 2 * r + grow
+        apex = np.arcsin(r / R)  # angle (depuis l'horizontale du centre opposé) où les arcs se rejoignent
+        right = [(-r + R * np.cos(a), ys + R * np.sin(a)) for a in np.linspace(0, np.pi / 2 - apex, 16)]
+        left = [(r - R * np.cos(a), ys + R * np.sin(a)) for a in np.linspace(np.pi / 2 - apex, 0, 16)]
+        return [(-r - grow, y0), (r + grow, y0)] + right[1:] + left[1:-1] + [(-r - grow, ys)]
+    if shape == "round":
+        R, cy = 105 + grow, 225
+        return [(R * np.cos(a), cy + R * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 64, endpoint=False)]
+    raise ValueError(shape)
+
+
+FRAME_GROW = {"arch": 40, "rect": 38, "pointed": 36, "round": 34}
+
 
 STYLE = (
     "Painted 2D mobile game texture, polished cartoon fantasy style like the reference room image: "
@@ -94,15 +185,9 @@ def face_size(face: str) -> tuple[float, float, str]:
     }[face]
 
 
-def portal_shape(draw: ImageDraw.ImageDraw, sx: float, sy: float, h: float, fill) -> None:
-    """Arche du portail sur le mur du fond (y vers le haut dans le monde)."""
-    p = BOX["portal"]
-    x0 = (BOX["w"] - p["w"]) / 2
-    x1 = x0 + p["w"]
-    r = p["w"] / 2
-    top = p["y1"] - r
-    draw.rectangle([x0 * sx, (h - top) * sy, x1 * sx, (h - p["y0"]) * sy], fill=fill)
-    draw.ellipse([x0 * sx, (h - p["y1"]) * sy, x1 * sx, (h - p["y1"] + 2 * r) * sy], fill=fill)
+def portal_shape(draw: ImageDraw.ImageDraw, sx: float, sy: float, h: float, fill, shape: str = "arch") -> None:
+    """Ouverture du portail sur le mur du fond (y vers le haut dans le monde)."""
+    draw.polygon([((x + BOX["w"] / 2) * sx, (h - y) * sy) for x, y in portal_poly(shape, 0)], fill=fill)
 
 
 def door_box(sx: float, sy: float) -> list[float]:
@@ -112,15 +197,25 @@ def door_box(sx: float, sy: float) -> list[float]:
     return [d["z0"] * sx, (h - d["h"]) * sy, d["z1"] * sx, h * sy]
 
 
-def template(face: str, size: tuple[int, int]) -> Image.Image:
+def template(place: str, face: str, size: tuple[int, int]) -> Image.Image:
     w, h, _ = face_size(face)
     img = Image.new("RGB", size, GREY)
     dr = ImageDraw.Draw(img)
     sx, sy = size[0] / w, size[1] / h
+    dot = lambda x, y: dr.ellipse([(x - 12) * sx, (h - y - 12) * sy, (x + 12) * sx, (h - y + 12) * sy], fill=YELLOW)  # noqa: E731
+    shape = THEMES[place]["portal"]
     if face == "back":
-        portal_shape(dr, sx, sy, h, GREEN)
+        if shape:
+            portal_shape(dr, sx, sy, h, GREEN, shape)
+            for side in (-1, 1):
+                dot(w / 2 + side * LIGHTS["back"][0], LIGHTS["back"][1])
+        else:
+            for k, (x0, y0, x1, y1) in PROPS.items():
+                dr.rectangle([(x0 + w / 2) * sx, (h - y1) * sy, (x1 + w / 2) * sx, (h - y0) * sy], fill=PROP_COLORS[k])
     elif face == "wall":
         dr.rectangle(door_box(sx, sy), fill=MAGENTA)
+        if place != "aztec":
+            dot(*LIGHTS["wall"])
     elif face == "floor":
         # Le trait marque l'ouverture de la salle (le reste, en bas, est le devant de la scène).
         y = BOX["d"] * sy
@@ -139,16 +234,26 @@ def prompt(place: str, face: str) -> str:
         "no side walls, no foreground objects, no plants in front; it fills the whole image edge to edge. "
         f"{STYLE} No text, no letters, no characters, no frame or border."
     )
-    if face == "back":
+    light = (
+        f" Each small yellow dot of the template marks where {t['light']} hangs on the wall: paint it exactly there, in place of the dot."
+    )
+    if face == "back" and not t["portal"]:
         return (
             f"{common}\nThis is the BACK WALL of the room, seen straight from the front: {t['back']}. "
+            "The light-blue rectangle of the template is exactly where a tall wooden bookcase full of books stands against the wall, "
+            "the light-orange rectangle is exactly where a wooden wardrobe stands: paint them flat against the wall, filling those rectangles. "
+            "Everything else is wall, down to the bottom edge, where the wall meets the floor."
+        )
+    if face == "back":
+        return (
+            f"{common}{light}\nThis is the BACK WALL of the room, seen straight from the front: {t['back']}. "
             "The bright green shape (#00FF00) in the template is the portal opening: keep it EXACTLY as it is "
-            "(same position, same size, same shape, flat pure green #00FF00, nothing painted over it) and paint the portal frame tightly around it. "
+            "(same position, same size, same shape, flat pure green #00FF00, nothing painted over it; do NOT move it up or down) and paint the portal frame tightly around it, centered on it. "
             "Everything else is wall, down to the bottom edge, where the wall meets the floor (no floor visible, no steps in front of the wall)."
         )
     if face == "wall":
         return (
-            f"{common}\nThis is a SIDE WALL of the room, seen straight from the front: {t['wall']}. "
+            f"{common}{light if place != 'aztec' else ''}\nThis is a SIDE WALL of the room, seen straight from the front: {t['wall']}. "
             "The magenta rectangle (#FF00FF) in the template is a doorway opening that leads to the next room: keep it EXACTLY as it is "
             "(same position, same size, flat pure magenta #FF00FF, nothing painted over it) and paint a door frame tightly around it, "
             "with no step and no threshold. The bottom edge of the image is where the wall meets the floor, the top edge is where it meets the ceiling."
@@ -200,9 +305,25 @@ def paint(place: str, face: str) -> None:
     ref = Image.open(RAW / f"menu-{place}.png").convert("RGB")
     x0, y0, x1, y1 = THEMES[place]["ref"]
     ref = ref.crop((int(x0 * ref.width), int(y0 * ref.height), int(x1 * ref.width), int(y1 * ref.height)))
-    out = call_gemini([jpeg_part(template(face, (tw, th))), jpeg_part(ref), {"text": prompt(place, face)}], aspect)
-    out.save(RAW / f"menu3d-{place}-{face}.png")
-    print(f"  {place}/{face} peint ({out.width} × {out.height})", flush=True)
+    tpl = template(place, face, (tw, th))
+    best, score = None, -1.0
+    # L'ouverture du portail doit rester où le gabarit la met (la 3D compte dessus) : sinon, on recommence.
+    for attempt in range(6 if face == "back" and THEMES[place]["portal"] else 1):
+        out = call_gemini([jpeg_part(tpl), jpeg_part(ref), {"text": prompt(place, face)}], aspect)
+        if not (face == "back" and THEMES[place]["portal"]):
+            best = out
+            break
+        a = np.asarray(out.resize((tw, th))).astype(np.int32)
+        got = (a[..., 1] > 150) & (a[..., 1] - np.maximum(a[..., 0], a[..., 2]) > 90)
+        want = np.all(np.asarray(tpl) == GREEN, axis=-1)
+        iou = (got & want).sum() / max(1, (got | want).sum())
+        print(f"  {place}/{face} essai {attempt + 1} : recouvrement du portail {iou:.2f}", flush=True)
+        if iou > score:
+            best, score = out, iou
+        if iou > 0.88:
+            break
+    best.save(RAW / f"menu3d-{place}-{face}.png")
+    print(f"  {place}/{face} peint ({best.width} × {best.height})", flush=True)
 
 
 def normal_map(img: Image.Image, strength: float = 7.0) -> Image.Image:
@@ -223,13 +344,14 @@ def cut(place: str, face: str) -> None:
     img = img.resize(size, Image.LANCZOS)
     rgba = img.convert("RGBA")
     sx, sy = size[0] / w, size[1] / h
-    if face in ("back", "wall"):
+    if face == "wall" or (face == "back" and THEMES[place]["portal"]):
         # Le trou exact vient du gabarit (la 3D compte dessus) ; ce que Gemini a
         # laissé de la couleur réservée autour est aussi effacé.
         mask = Image.new("L", size, 0)
         md = ImageDraw.Draw(mask)
         if face == "back":
-            portal_shape(md, sx, sy, h, 255)
+            if THEMES[place]["portal"]:
+                portal_shape(md, sx, sy, h, 255, THEMES[place]["portal"])
         else:
             md.rectangle(door_box(sx, sy), fill=255)
         a = np.asarray(img).astype(np.int32)
@@ -268,13 +390,19 @@ def main() -> None:
     ap.add_argument("--cut-only", action="store_true")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "box.json").write_text(json.dumps(BOX, indent=1) + "\n")
+    rnd = lambda pts: [[round(float(x), 1), round(float(y), 1)] for x, y in pts]  # noqa: E731
+    shapes = {p: t["portal"] for p, t in THEMES.items()}
+    out = dict(BOX, lights=LIGHTS, props=PROPS, shapes=shapes)
+    out["portals"] = {
+        k: {"hole": rnd(portal_poly(k, 0)), "frame": rnd(portal_poly(k, FRAME_GROW[k]))} for k in sorted({v for v in shapes.values() if v})
+    }
+    (OUT / "box.json").write_text(json.dumps(out) + "\n")
     jobs = [(p, f) for p in args.places for f in args.faces]
     for p, _ in jobs:
         if p not in THEMES:
             sys.exit(f"lieu inconnu : {p}")
     if not args.cut_only:
-        with ThreadPoolExecutor(4) as ex:
+        with ThreadPoolExecutor(6) as ex:
             list(ex.map(lambda j: paint(*j), jobs))
     for j in jobs:
         cut(*j)

@@ -8,7 +8,9 @@
   // Essai des salles 3D (npx vite, puis /tools/art/menu3d-test.html) : glisser pour changer de salle.
   import { Rooms3D } from '/src/ui/rooms3d.ts';
   const c = document.getElementById('c');
-  const r = new Rooms3D(c, [{ id: 'repaire', tint: '#7a4a2a' }, { id: 'aztec', tint: '#8a8a70' }, { id: 'egypt', tint: '#c9a160' }]);
+  import { VORTEX } from '/src/ui/panorama-art.ts';
+  const places = ['repaire', 'aztec', 'egypt', 'medieval', 'steam', 'future'].map((id, i) => ({ id, open: i < 4, vortex: VORTEX[id] }));
+  const r = Rooms3D.create(c, places);
   const fit = () => r.resize(innerWidth, innerHeight);
   addEventListener('resize', fit); fit();
   let off = Number(new URLSearchParams(location.search).get('o') ?? 1), x0 = null, o0 = 0;

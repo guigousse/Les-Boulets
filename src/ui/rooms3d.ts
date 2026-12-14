@@ -7,9 +7,13 @@
  *
  * Relief : les faces peintes à plat par Gemini (tools/art/menu3d.py) ont une
  * carte de normales (le relief des pierres accroche la lumière) ; le cadre du
- * portail et ceux des portes sont en saillie, avec des marches et des piliers ; des torches qui vacillent et la lueur du portail
- * éclairent la salle ; les angles s'assombrissent (occlusion ambiante).
- * Une salle qui n'a pas encore ses faces est montée en aplats de couleur.
+ * portail et ceux des portes sont en saillie, avec des marches et des piliers ;
+ * des torches qui vacillent et la lueur du portail éclairent la salle ; les
+ * angles s'assombrissent (occlusion ambiante).
+ *
+ * Au fond de chaque ère, le portail : un tourbillon aux couleurs de l'ère qui
+ * tourne derrière l'ouverture, ou une grille et un cadenas si l'ère est fermée.
+ * Au fond du Repaire, la cheminée, la bibliothèque et l'armoire (à toucher).
  */
 import * as THREE from 'three';
 import BOX from '../assets/menu3d/box.json';
@@ -18,18 +22,36 @@ const TEX = import.meta.glob('../assets/menu3d/*.webp', { eager: true, query: '?
 
 /** Angle de vue vertical (degrés). */
 const FOV = 50;
-/** Largeur du cadre du portail et de celui des portes (unités du monde, d'après les faces peintes). */
-const PORTAL_FRAME = 40;
-const DOOR_FRAME = 55;
-const DOOR_LINTEL = 110;
-
-export interface Room3DPlace {
-  id: string;
-  /** Teinte des aplats si la salle n'a pas de faces peintes. */
-  tint: string;
-}
+/** Lumières par salle (torches, portail ou feu) ; seules les trois salles les plus proches sont éclairées. */
+const LIGHTS_PER_ROOM = 4;
+const LIT_ROOMS = 3;
+/** Couleur des torches de chaque lieu. */
+const TORCH: Record<string, string> = {
+  repaire: '#ffa050',
+  aztec: '#ff9a40',
+  egypt: '#ffb050',
+  medieval: '#ff9040',
+  steam: '#ffb060',
+  future: '#5fe0ff',
+};
 
 type Face = 'back' | 'wall' | 'floor' | 'ceil';
+type Pts = number[][];
+type Shapes = Record<string, string | null>;
+const PORTALS = BOX.portals as Record<string, { hole: Pts; frame: Pts }>;
+const PROPS = BOX.props as Record<string, number[]>;
+
+export interface Room3DPlace {
+  /** `repaire`, ou l'identifiant d'une ère. */
+  id: string;
+  /** Le portail est-il ouvert (ères) ? */
+  open?: boolean;
+  /** Couleurs du tourbillon : fond, bras, cœur. */
+  vortex?: [string, string, string];
+}
+
+/** Ce que le doigt a touché. */
+export type Room3DHit = { room: number; kind: 'portal' | 'library' | 'wardrobe' };
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -38,56 +60,7 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
   return [c, c.getContext('2d')!];
 }
 
-/** Arche du portail (repère du mur du fond : x centré, y depuis le sol), agrandie de `grow`. */
-function archPath(p: THREE.Path, grow: number, bottom: number): void {
-  const P = BOX.portal;
-  const r = P.w / 2 + grow;
-  const top = P.y1 - P.w / 2;
-  p.moveTo(-r, bottom);
-  p.lineTo(r, bottom);
-  p.lineTo(r, top);
-  p.absarc(0, top, r, 0, Math.PI, false);
-  p.lineTo(-r, bottom);
-}
-
-/** Texture d'aplat : couleur, joints de pierre, et les ouvertures en transparence. */
-function flatTexture(face: Face, tint: string): THREE.CanvasTexture {
-  const [w, h] = face === 'wall' ? [480, 640] : [360, 640];
-  const [c, g] = canvas(w, h);
-  g.fillStyle = tint;
-  g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(0,0,0,.25)';
-  g.lineWidth = 3;
-  for (let y = 0; y < h; y += 48) {
-    g.beginPath();
-    g.moveTo(0, y);
-    g.lineTo(w, y);
-    g.stroke();
-    for (let x = (y / 48) % 2 ? 0 : 40; x < w; x += 80) {
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x, y + 48);
-      g.stroke();
-    }
-  }
-  g.globalCompositeOperation = 'destination-out';
-  if (face === 'back') {
-    const P = BOX.portal;
-    const sx = w / BOX.w;
-    const sy = h / BOX.h;
-    const r = (P.w / 2) * sx;
-    const cx = w / 2;
-    g.beginPath();
-    g.moveTo(cx - r, h - P.y0 * sy);
-    g.lineTo(cx - r, h - P.y1 * sy + r);
-    g.arc(cx, h - P.y1 * sy + r, r, Math.PI, 0);
-    g.lineTo(cx + r, h - P.y0 * sy);
-    g.fill();
-  } else if (face === 'wall') {
-    const d = BOX.door;
-    g.fillRect((d.z0 / BOX.d) * w, h - (d.h / BOX.h) * h, ((d.z1 - d.z0) / BOX.d) * w, (d.h / BOX.h) * h);
-  }
-  const t = new THREE.CanvasTexture(c);
+function srgb(t: THREE.Texture): THREE.Texture {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -121,40 +94,78 @@ function aoTexture(edges: { side: 'top' | 'bottom' | 'left' | 'right'; size: num
   return new THREE.CanvasTexture(c);
 }
 
-/** Tourbillon du portail, dessiné une fois (le plan tourne). */
-function vortexTexture(): THREE.CanvasTexture {
+/** Tourbillon du portail aux couleurs de l'ère, dessiné une fois (le plan tourne). */
+function vortexTexture([deep, arm, core]: [string, string, string]): THREE.Texture {
   const s = 512;
   const [c, g] = canvas(s, s);
   const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  grd.addColorStop(0, '#dff8ff');
-  grd.addColorStop(0.25, '#4fc8ff');
-  grd.addColorStop(1, '#0a2a66');
+  grd.addColorStop(0, core);
+  grd.addColorStop(0.28, arm);
+  grd.addColorStop(1, deep);
   g.fillStyle = grd;
   g.fillRect(0, 0, s, s);
   g.translate(s / 2, s / 2);
-  for (let arm = 0; arm < 5; arm++) {
-    for (const [lw, a] of [
-      [26, 0.22],
-      [12, 0.45],
-      [4, 0.8],
+  for (let k = 0; k < 5; k++) {
+    for (const [lw, a, col] of [
+      [26, 0.22, '#ffffff'],
+      [12, 0.45, '#ffffff'],
+      [4, 0.8, core],
     ] as const) {
       g.beginPath();
-      for (let k = 0; k <= 60; k++) {
-        const t = k / 60;
+      for (let i = 0; i <= 60; i++) {
+        const t = i / 60;
         const r = (s / 2) * (0.08 + 0.92 * t);
-        const ang = (arm / 5) * Math.PI * 2 + t * Math.PI * 2.2;
-        if (k) g.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        const ang = (k / 5) * Math.PI * 2 + t * Math.PI * 2.2;
+        if (i) g.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
         else g.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
       }
-      g.strokeStyle = `rgba(230,250,255,${a})`;
+      g.globalAlpha = a;
+      g.strokeStyle = col;
       g.lineWidth = lw;
       g.stroke();
     }
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = srgb(new THREE.CanvasTexture(c));
   t.center.set(0.5, 0.5);
   return t;
+}
+
+/** Ère fermée : l'ouverture est sombre, barrée d'une grille, avec un cadenas. */
+function lockedTexture(): THREE.Texture {
+  const s = 512;
+  const [c, g] = canvas(s, s);
+  const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  grd.addColorStop(0, '#2a2630');
+  grd.addColorStop(1, '#0c0a10');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, s, s);
+  g.fillStyle = '#5a5560';
+  for (let x = 40; x < s; x += 72) g.fillRect(x, 0, 16, s);
+  g.fillRect(0, 150, s, 18);
+  g.fillRect(0, 360, s, 18);
+  // Cadenas.
+  g.translate(s / 2, s / 2 + 10);
+  g.strokeStyle = '#c8c0b0';
+  g.lineWidth = 16;
+  g.beginPath();
+  g.arc(0, -40, 40, Math.PI, 0);
+  g.lineTo(40, -10);
+  g.moveTo(-40, -40);
+  g.lineTo(-40, -10);
+  g.stroke();
+  g.fillStyle = '#8a7a5a';
+  g.strokeStyle = '#2a1b14';
+  g.lineWidth = 8;
+  g.beginPath();
+  g.rect(-62, -16, 124, 96);
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#2a1b14';
+  g.beginPath();
+  g.arc(0, 22, 12, 0, Math.PI * 2);
+  g.fill();
+  g.fillRect(-6, 22, 12, 30);
+  return srgb(new THREE.CanvasTexture(c));
 }
 
 /** Coordonnées de texture d'une extrusion : projection à plat sur la face d'où elle sort. */
@@ -174,24 +185,53 @@ function crop(t: THREE.Texture, u0: number, v0: number, u1: number, v1: number):
   return c;
 }
 
-interface Torch {
-  light: THREE.PointLight;
-  base: number;
+function shapeOf(pts: Pts): THREE.Shape {
+  return new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+}
+
+/** Boîte englobante d'un contour. */
+function bbox(pts: Pts): { x0: number; y0: number; x1: number; y1: number } {
+  const xs = pts.map((p) => p[0]!);
+  const ys = pts.map((p) => p[1]!);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/** Une lumière de salle : sa place (dans la salle), sa couleur et sa force. */
+interface LightSlot {
+  at: THREE.Vector3;
+  color: THREE.Color;
+  power: number;
+  range: number;
+  flicker: boolean;
   seed: number;
 }
+
+interface Room {
+  group: THREE.Group;
+  lights: LightSlot[];
+  /** Calque du portail (tourbillon ou grille), pour le faire tourner ou trembler. */
+  portal: THREE.Mesh | null;
+  spin: THREE.Texture | null;
+  shakeUntil: number;
+}
+
+type Textures = { map: THREE.Texture; normal?: THREE.Texture };
 
 export class Rooms3D {
   readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 10, 6000);
-  private readonly rooms: THREE.Group[] = [];
-  private readonly vortex: THREE.Texture[] = [];
-  private readonly torches: Torch[] = [];
-  /** Pas entre deux salles (la salle et son mur). */
-  readonly step = BOX.w + BOX.t;
+  private readonly rooms: Room[] = [];
+  private readonly pool: THREE.PointLight[] = [];
+  private readonly raycaster = new THREE.Raycaster();
+  /** Pas entre deux salles (la salle et son mur), et largeur d'une salle à son ouverture (elle remplit l'écran). */
+  static readonly STEP = BOX.w + BOX.t;
+  static readonly WIDTH = BOX.w;
   /** Position de la caméra (unités du monde, sans bornes : la boucle la ramène). */
   private camX = 0;
   private raf = 0;
+  private width = 1;
+  private height = 1;
   private readonly loader = new THREE.TextureLoader();
   private readonly ao = {
     back: aoTexture([
@@ -217,11 +257,25 @@ export class Rooms3D {
     ]),
   };
 
-  constructor(
+  /** Toutes les salles ont-elles leurs faces peintes ? */
+  static ready(places: { id: string }[]): boolean {
+    return places.every((p) => (['back', 'wall', 'floor', 'ceil'] as const).every((f) => TEX[`../assets/menu3d/${p.id}-${f}.webp`]));
+  }
+
+  /** La scène, ou null si l'appareil n'a pas WebGL. */
+  static create(canvas: HTMLCanvasElement, places: Room3DPlace[]): Rooms3D | null {
+    try {
+      return new Rooms3D(canvas, places);
+    } catch {
+      return null;
+    }
+  }
+
+  private constructor(
     readonly canvas: HTMLCanvasElement,
-    places: Room3DPlace[],
+    private readonly places: Room3DPlace[],
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.scene.background = new THREE.Color('#0b0807');
     // Le lointain s'assombrit un peu : de la profondeur, et la salle voisine reste en retrait.
@@ -231,20 +285,21 @@ export class Rooms3D {
     const key = new THREE.DirectionalLight('#fff4e0', 0.9);
     key.position.set(-0.35, 0.8, 1);
     this.scene.add(key);
-    places.forEach((p) => {
-      const g = this.room(p);
-      this.rooms.push(g);
-      this.scene.add(g);
+    // Un jeu fixe de lumières, posé sur les salles les plus proches : leur nombre ne change jamais
+    // (sinon le navigateur recompile les matériaux, et l'image saute).
+    for (let i = 0; i < LIGHTS_PER_ROOM * LIT_ROOMS; i++) {
+      const l = new THREE.PointLight('#fff', 0, 500, 2);
+      this.pool.push(l);
+      this.scene.add(l);
+    }
+    places.forEach((p, i) => {
+      const r = this.room(p, i);
+      this.rooms.push(r);
+      this.scene.add(r.group);
     });
     this.place();
     const tick = (t: number) => {
-      for (const v of this.vortex) v.rotation = -t / 900;
-      // Les torches vacillent, chacune à son rythme.
-      for (const f of this.torches) {
-        const s = t / 1000 + f.seed;
-        f.light.intensity = f.base * (0.86 + 0.08 * Math.sin(s * 9.1) + 0.06 * Math.sin(s * 23.7 + 1.3));
-      }
-      this.renderer.render(this.scene, this.camera);
+      this.frame(t);
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
@@ -252,11 +307,22 @@ export class Rooms3D {
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        const m = o.material as THREE.MeshLambertMaterial;
+        m.map?.dispose();
+        m.normalMap?.dispose();
+        m.dispose();
+      }
+    });
     this.renderer.dispose();
   }
 
   /** Taille de l'écran : la caméra recule pour que l'ouverture d'une salle remplisse la largeur. */
   resize(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
     this.renderer.setSize(width, height, false);
     const aspect = width / height;
     this.camera.aspect = aspect;
@@ -265,110 +331,180 @@ export class Rooms3D {
     this.camera.position.set(0, BOX.eye, dist);
     this.camera.lookAt(0, BOX.eye, 0);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
   }
 
-  /** Déplace la caméra (en pas de salle : 1 = une salle vers la droite). */
+  /** Déplace la caméra (en salles : 1 = une salle vers la droite). */
   setOffset(rooms: number): void {
-    this.camX = rooms * this.step;
+    this.camX = rooms * Rooms3D.STEP;
     this.place();
+  }
+
+  /** Point d'une salle (repère de la salle) projeté à l'écran (px, depuis le coin du canvas). */
+  project(room: number, x: number, y: number, z: number): { x: number; y: number } {
+    const g = this.rooms[room]?.group;
+    const v = new THREE.Vector3(x + (g?.position.x ?? 0), y, z).project(this.camera);
+    return { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height };
+  }
+
+  /** Centre de l'ouverture du portail d'une salle (repère de la salle). */
+  portalCenter(room: number): [number, number, number] {
+    const shape = (BOX.shapes as Shapes)[this.places[room]?.id ?? ''];
+    const b = shape ? bbox(PORTALS[shape]!.hole) : { x0: 0, y0: 60, x1: 0, y1: 200 };
+    return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, -BOX.d];
+  }
+
+  /** Haut d'un meuble du Repaire (pour son écriteau), repère de la salle. */
+  propTop(kind: string): [number, number, number] {
+    const [x0 = 0, , x1 = 0, y1 = 0] = PROPS[kind] ?? [];
+    return [(x0 + x1) / 2, y1 + 26, -BOX.d + 4];
+  }
+
+  /** Ce qui est sous le doigt (px depuis le coin du canvas), s'il y a un portail ou un meuble. */
+  pick(px: number, py: number): Room3DHit | null {
+    this.raycaster.setFromCamera(new THREE.Vector2((px / this.width) * 2 - 1, 1 - (py / this.height) * 2), this.camera);
+    const visible = this.rooms.filter((r) => r.group.visible).map((r) => r.group);
+    const data = this.raycaster.intersectObjects(visible, true)[0]?.object.userData as Partial<Room3DHit> | undefined;
+    return data?.kind !== undefined && data.room !== undefined ? { room: data.room, kind: data.kind } : null;
+  }
+
+  /** Le portail fermé tremble (l'ère n'est pas encore ouverte). */
+  shake(room: number): void {
+    const r = this.rooms[room];
+    if (r) r.shakeUntil = performance.now() + 420;
+  }
+
+  private frame(t: number): void {
+    for (const r of this.rooms) {
+      if (!r.group.visible) continue;
+      if (r.spin) r.spin.rotation = -t / 900;
+      if (r.portal) r.portal.position.x = t < r.shakeUntil ? Math.sin(t / 22) * 7 * ((r.shakeUntil - t) / 420) : 0;
+    }
+    // Les torches vacillent, chacune à son rythme.
+    for (const l of this.pool) {
+      const s = l.userData as Partial<LightSlot>;
+      if (s.power === undefined) continue;
+      const k = s.flicker ? 0.86 + 0.08 * Math.sin((t / 1000 + s.seed!) * 9.1) + 0.06 * Math.sin((t / 1000 + s.seed!) * 23.7 + 1.3) : 1;
+      l.intensity = s.power * k;
+    }
+    this.renderer.render(this.scene, this.camera);
   }
 
   /** Chaque salle se place au plus près de la caméra, de part et d'autre : la boucle n'a pas de bout. */
   private place(): void {
     const n = this.rooms.length;
-    const S = this.step;
+    const S = Rooms3D.STEP;
     const total = S * n;
     const half = Math.floor(n / 2) * S;
-    this.rooms.forEach((g, k) => {
+    const order: { r: Room; x: number }[] = [];
+    this.rooms.forEach((r, k) => {
       const x = ((((k * S - this.camX + half) % total) + total) % total) - half;
-      g.position.x = x;
-      g.visible = Math.abs(x) < S * 2;
+      r.group.position.x = x;
+      r.group.visible = Math.abs(x) < S * 2;
+      order.push({ r, x });
     });
+    // Les lumières vont aux trois salles les plus proches.
+    order.sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
+    let i = 0;
+    for (const { r, x } of order.slice(0, LIT_ROOMS)) {
+      for (const s of r.lights) {
+        const l = this.pool[i++];
+        if (!l) break;
+        l.position.set(s.at.x + x, s.at.y, s.at.z);
+        l.color.copy(s.color);
+        l.distance = s.range;
+        l.userData = s;
+      }
+    }
+    for (; i < this.pool.length; i++) {
+      this.pool[i]!.userData = {};
+      this.pool[i]!.intensity = 0;
+    }
   }
 
-  private texture(place: Room3DPlace, face: Face): { map: THREE.Texture; normal?: THREE.Texture } {
-    const url = TEX[`../assets/menu3d/${place.id}-${face}.webp`];
-    if (!url) return { map: flatTexture(face, place.tint) };
-    const load = (u: string, srgb: boolean) => {
+  private texture(place: string, face: Face): Textures {
+    const load = (u: string, color: boolean) => {
       const t = this.loader.load(u);
-      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      if (color) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
       return t;
     };
-    const n = TEX[`../assets/menu3d/${place.id}-${face}-n.webp`];
-    return { map: load(url, true), normal: n ? load(n, false) : undefined };
+    const n = TEX[`../assets/menu3d/${place}-${face}-n.webp`];
+    return { map: load(TEX[`../assets/menu3d/${place}-${face}.webp`]!, true), normal: n ? load(n, false) : undefined };
   }
 
-  private torch(parent: THREE.Object3D, x: number, y: number, z: number, color: string, power: number, range: number): void {
-    const light = new THREE.PointLight(color, power, range, 2);
-    light.position.set(x, y, z);
-    parent.add(light);
-    this.torches.push({ light, base: power, seed: Math.random() * 100 });
-  }
-
-  private room(p: Room3DPlace): THREE.Group {
+  private room(p: Room3DPlace, index: number): Room {
     const { w, h, d, t, door } = BOX;
-    const P = BOX.portal;
     const g = new THREE.Group();
-    const lambert = (tx: { map: THREE.Texture; normal?: THREE.Texture }, ao?: THREE.Texture, cut = false, extra: THREE.MeshLambertMaterialParameters = {}) =>
-      new THREE.MeshLambertMaterial({
-        map: tx.map,
-        normalMap: tx.normal ?? null,
-        normalScale: new THREE.Vector2(1, 1),
-        aoMap: ao ?? null,
-        aoMapIntensity: 1,
-        alphaTest: cut ? 0.5 : 0,
-        ...extra,
-      });
-    const sub = (tx: { map: THREE.Texture; normal?: THREE.Texture }, u0: number, v0: number, u1: number, v1: number) => ({
+    const lights: LightSlot[] = [];
+    const light = (x: number, y: number, z: number, color: string, power: number, range: number, flicker = true) =>
+      lights.push({ at: new THREE.Vector3(x, y, z), color: new THREE.Color(color), power, range, flicker, seed: Math.random() * 100 });
+    const lambert = (tx: Textures, ao?: THREE.Texture, cut = false, extra: THREE.MeshLambertMaterialParameters = {}) =>
+      new THREE.MeshLambertMaterial({ map: tx.map, normalMap: tx.normal ?? null, aoMap: ao ?? null, alphaTest: cut ? 0.5 : 0, ...extra });
+    const sub = (tx: Textures, u0: number, v0: number, u1: number, v1: number): Textures => ({
       map: crop(tx.map, u0, v0, u1, v1),
       normal: tx.normal ? crop(tx.normal, u0, v0, u1, v1) : undefined,
     });
+    /** Zone à toucher, invisible. */
+    const hitZone = (x0: number, y0: number, x1: number, y1: number, z: number, kind: Room3DHit['kind']) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, z);
+      m.userData = { room: index, kind } satisfies Room3DHit;
+      g.add(m);
+    };
+    const torch = TORCH[p.id] ?? '#ffa050';
 
-    // ——— Mur du fond, cadre du portail en saillie, marches, tourbillon et sa lueur.
-    const backTx = this.texture(p, 'back');
-    const backMat = lambert(backTx, this.ao.back, true);
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), backMat);
+    // ——— Mur du fond, avec le portail (ou, au Repaire, la cheminée et les meubles).
+    const backTx = this.texture(p.id, 'back');
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lambert(backTx, this.ao.back, true));
     back.position.set(0, h / 2, -d);
     g.add(back);
-    const frameShape = new THREE.Shape();
-    archPath(frameShape, PORTAL_FRAME, 0);
-    const hole = new THREE.Path();
-    archPath(hole, 0, P.y0);
-    frameShape.holes.push(hole);
-    const frame = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(frameShape, {
-        depth: 26,
-        bevelEnabled: false,
-        curveSegments: 24,
-        UVGenerator: planarUV((x, y) => [(x + w / 2) / w, y / h]),
-      }),
-      lambert(backTx),
-    );
-    frame.position.set(0, 0, -d);
-    g.add(frame);
-    const floorTx = this.texture(p, 'floor');
-    const stepMat = lambert(sub(floorTx, 0.2, 0.55, 0.8, 0.62));
-    for (const [sw, sh, sd, sz] of [
-      [P.w + 2 * PORTAL_FRAME + 70, 18, 56, -d + 26 + 28],
-      [P.w + 2 * PORTAL_FRAME + 30, 36, 28, -d + 26 + 14],
-    ] as const) {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), stepMat);
-      s.position.set(0, sh / 2, sz);
-      g.add(s);
+    let portal: THREE.Mesh | null = null;
+    let spin: THREE.Texture | null = null;
+    const shape = (BOX.shapes as Shapes)[p.id];
+    const floorTx = this.texture(p.id, 'floor');
+    if (shape) {
+      const P = PORTALS[shape]!;
+      const hb = bbox(P.hole);
+      // Cadre en saillie (il descend jusqu'au sol, sauf autour d'un hublot rond).
+      const frameShape = shapeOf(P.frame);
+      frameShape.holes.push(shapeOf(P.hole));
+      const frame = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(frameShape, { depth: 26, bevelEnabled: false, curveSegments: 24, UVGenerator: planarUV((x, y) => [(x + w / 2) / w, y / h]) }),
+        lambert(backTx),
+      );
+      frame.position.set(0, 0, -d);
+      g.add(frame);
+      // Marches au pied du portail.
+      const fb = bbox(P.frame);
+      const stepMat = lambert(sub(floorTx, 0.2, 0.55, 0.8, 0.62));
+      for (const [sw, sh, sd, sz] of [
+        [fb.x1 - fb.x0 + 70, 16, 56, -d + 26 + 28],
+        [fb.x1 - fb.x0 + 30, 32, 28, -d + 26 + 14],
+      ] as const) {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), stepMat);
+        s.position.set(0, sh / 2, sz);
+        g.add(s);
+      }
+      // Derrière l'ouverture : le tourbillon (ou la grille d'une ère fermée).
+      const size = Math.max(hb.x1 - hb.x0, hb.y1 - hb.y0) * 1.25;
+      const colors = p.vortex ?? ['#10306a', '#4fc8ff', '#c8f4ff'];
+      if (p.open) spin = vortexTexture(colors);
+      portal = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: spin ?? lockedTexture(), fog: false }));
+      portal.position.set(0, (hb.y0 + hb.y1) / 2, -d - 6);
+      g.add(portal);
+      light(0, (hb.y0 + hb.y1) / 2, -d + 60, p.open ? colors[1] : '#ffb070', p.open ? 90000 : 15000, 700, false);
+      hitZone(hb.x0 - 20, hb.y0 - 20, hb.x1 + 20, hb.y1 + 20, -d + 30, 'portal');
+    } else {
+      // Repaire : le feu de la cheminée éclaire la pièce, les meubles se touchent.
+      light(0, 60, -d + 50, '#ff7a30', 80000, 650);
+      for (const [kind, [x0 = 0, y0 = 0, x1 = 0, y1 = 0]] of Object.entries(PROPS)) hitZone(x0, y0, x1, y1, -d + 6, kind as Room3DHit['kind']);
     }
-    const vt = vortexTexture();
-    this.vortex.push(vt);
-    const vs = Math.max(P.w, P.y1 - P.y0) * 1.3;
-    const vortex = new THREE.Mesh(new THREE.PlaneGeometry(vs, vs), new THREE.MeshBasicMaterial({ map: vt, fog: false }));
-    vortex.position.set(0, (P.y0 + P.y1) / 2, -d - 6);
-    g.add(vortex);
-    this.torch(g, 0, (P.y0 + P.y1) / 2, -d + 60, '#59c8ff', 90000, 700);
 
-    // ——— Un côté de la salle (le mur gauche, son cadre de porte, sa plinthe, le pilier du fond, sa torche) ;
+    // ——— Un côté de la salle (le mur gauche, son cadre de porte, le pilier du fond) ;
     // l'autre côté en est le reflet, la porte reste au même endroit.
     const side = new THREE.Group();
-    const wallTx = this.texture(p, 'wall');
+    const wallTx = this.texture(p.id, 'wall');
     // Repère du mur : X = profondeur depuis l'ouverture de la salle, Y = hauteur ; il sort vers l'intérieur.
     const wallSpace = (o: THREE.Object3D) => {
       o.rotation.y = Math.PI / 2;
@@ -377,44 +513,47 @@ export class Rooms3D {
     };
     const wallGeo = new THREE.PlaneGeometry(d, h);
     wallGeo.translate(d / 2, h / 2, 0);
-    // Le plan tourné voit X vers -z : son bord gauche (u = 0) est l'ouverture de la salle.
     side.add(wallSpace(new THREE.Mesh(wallGeo, lambert(wallTx, this.ao.wall, true))));
-    const doorShape = new THREE.Shape();
-    doorShape.moveTo(door.z0 - DOOR_FRAME, 0);
-    doorShape.lineTo(door.z1 + DOOR_FRAME, 0);
-    doorShape.lineTo(door.z1 + DOOR_FRAME, door.h + DOOR_LINTEL);
-    doorShape.lineTo(door.z0 - DOOR_FRAME, door.h + DOOR_LINTEL);
-    const doorHole = new THREE.Path();
-    doorHole.moveTo(door.z0, 0);
-    doorHole.lineTo(door.z0, door.h);
-    doorHole.lineTo(door.z1, door.h);
-    doorHole.lineTo(door.z1, 0);
-    doorShape.holes.push(doorHole);
+    const DOOR_FRAME = 55;
+    const DOOR_LINTEL = 110;
+    const doorShape = shapeOf([
+      [door.z0 - DOOR_FRAME, 0],
+      [door.z1 + DOOR_FRAME, 0],
+      [door.z1 + DOOR_FRAME, door.h + DOOR_LINTEL],
+      [door.z0 - DOOR_FRAME, door.h + DOOR_LINTEL],
+    ]);
+    doorShape.holes.push(
+      shapeOf([
+        [door.z0, 0],
+        [door.z0, door.h],
+        [door.z1, door.h],
+        [door.z1, 0],
+      ]),
+    );
     const doorFrame = new THREE.Mesh(
       new THREE.ExtrudeGeometry(doorShape, { depth: 16, bevelEnabled: false, UVGenerator: planarUV((x, y) => [x / d, y / h]) }),
       lambert(wallTx),
     );
-    // L'extrusion sort vers +z de son repère, soit vers l'intérieur une fois tournée.
     side.add(wallSpace(doorFrame));
-    // Pilier dans l'angle du fond.
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(34, h, 34), lambert(sub(backTx, 0, 0, 0.085, 1)));
     pillar.position.set(-w / 2 + 17, h / 2, -d + 17);
     side.add(pillar);
-    // Torches : celle peinte sur le mur, et celle du mur du fond de ce côté.
-    this.torch(side, -w / 2 + 45, 300, -0.14 * d, '#ff9a40', 60000, 520);
-    this.torch(side, -0.37 * w, 265, -d + 50, '#ffa04a', 50000, 480);
     g.add(side);
     const mirror = side.clone();
     mirror.scale.x = -1;
     g.add(mirror);
-    for (const o of mirror.children) if (o instanceof THREE.PointLight) this.torches.push({ light: o, base: o.intensity, seed: Math.random() * 100 });
+    // Lampes peintes sur chaque mur latéral, et une lumière commune pour celles du fond (ou le plafond du Repaire).
+    const [lz = 75, ly = 300] = BOX.lights.wall;
+    for (const sx of [-1, 1]) light(sx * (w / 2 - 40), ly, -lz, torch, 60000, 520);
+    if (shape) light(0, BOX.lights.back[1] ?? 265, -d + 50, torch, 45000, 520);
+    else light(0, 420, -d + 120, '#ffd9a0', 30000, 600);
 
     // ——— Sol et plafond : du fond jusqu'au devant de la scène, et sous le mur commun (côté droit).
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(w + t, d + BOX.front), lambert(floorTx, this.ao.floor));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(t / 2, 0, (BOX.front - d) / 2);
     g.add(floor);
-    const ceilTx = this.texture(p, 'ceil');
+    const ceilTx = this.texture(p.id, 'ceil');
     // Le plafond ne reçoit guère que la lumière du sol : il garde une part de sa propre lumière (ciel, reflets peints).
     const ceil = new THREE.Mesh(
       new THREE.PlaneGeometry(w + t, d + BOX.frontCeil),
@@ -439,6 +578,6 @@ export class Rooms3D {
     lintel.rotation.x = Math.PI / 2;
     lintel.position.set(w / 2 + t / 2, door.h, -(door.z0 + door.z1) / 2);
     g.add(lintel);
-    return g;
+    return { group: g, lights: lights.slice(0, LIGHTS_PER_ROOM), portal, spin, shakeUntil: 0 };
   }
 }
