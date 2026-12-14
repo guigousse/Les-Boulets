@@ -820,62 +820,42 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .sheet-stars .star { color: #ffd45c; font-style: normal; }
 .sheet-stars b { color: #fff; font-weight: normal; }
 
-/* Le sentier */
-.lvl-map { position: relative; flex: 1; min-height: 190px; width: 100%; max-width: 420px; margin: 6px auto 0; }
-.lvl-trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.lvl-trail path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-.lvl-trail .road { stroke: rgba(255,240,210,.55); stroke-width: 5; stroke-dasharray: 2 11; filter: drop-shadow(0 1px 2px #000); }
-.lvl-trail .walked { stroke: var(--frame); stroke-width: 6; stroke-dasharray: 2 11; filter: drop-shadow(0 0 4px var(--frame)); }
-.lvl-node {
-  position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px;
-  background: none; border: 0; padding: 0; cursor: pointer; color: inherit; font: inherit;
-  animation: nodeIn .42s cubic-bezier(.2,1.4,.4,1) backwards;
-}
-@keyframes nodeIn { from { transform: translate(-50%, -50%) scale(.2); opacity: 0; } }
-.lvl-node .medal {
-  position: relative; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
-  font: 25px var(--display); color: var(--era-ink); transition: transform .2s;
-  background: radial-gradient(circle, color-mix(in srgb, var(--frame) 55%, #fff) 0 52%, transparent 53%), repeating-conic-gradient(var(--frame) 0 12deg, color-mix(in srgb, var(--frame) 30%, #1a0d05) 12deg 30deg);
-  box-shadow: 0 0 0 3px rgba(0,0,0,.45), 0 6px 14px rgba(0,0,0,.55);
-}
-.lvl-node .medal > svg { width: 28px; height: 28px; }
-.lvl-node.boss .medal { width: 76px; height: 76px; color: #fff; background: radial-gradient(circle, #d0402a 0 52%, transparent 53%), repeating-conic-gradient(#ff7a4a 0 12deg, #5a160c 12deg 30deg); }
-.lvl-node.boss .medal > svg { width: 36px; height: 36px; }
-.lvl-node.done .medal { box-shadow: 0 0 0 3px #7dff8a, 0 0 14px rgba(125,255,138,.55), 0 6px 14px rgba(0,0,0,.55); }
-.lvl-node.locked .medal { filter: grayscale(.85) brightness(.55); }
-.lvl-node .lock { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #1a0d05; border: 2px solid rgba(255,255,255,.35); filter: none; }
-.lvl-node .lock svg { width: 13px; height: 13px; color: #fff; }
-.lvl-node .stars-mini { padding: 1px 5px; border-radius: 8px; background: rgba(10,6,4,.7); }
-.lvl-node.sel .medal { transform: scale(1.14); box-shadow: 0 0 0 3px #fff, 0 0 0 7px color-mix(in srgb, var(--frame) 60%, transparent), 0 0 26px var(--frame), 0 6px 14px rgba(0,0,0,.55); }
-.lvl-node:not(.sel):active .medal { transform: scale(.92); }
-/* Le boulet du joueur, posé sur le niveau choisi ; il saute d'un médaillon à l'autre. */
-.lvl-ball {
-  position: absolute; width: 40px; height: 40px; pointer-events: none; z-index: 2;
-  transform: translate(-50%, calc(-100% - 30px)); transition: left .32s cubic-bezier(.4,0,.2,1), top .32s cubic-bezier(.4,0,.2,1);
-  filter: drop-shadow(0 4px 3px rgba(0,0,0,.6));
-}
-.lvl-ball.hop { animation: ballHop .32s ease-out, ballIdle 1.6s ease-in-out .32s infinite; }
-@keyframes ballHop { 50% { margin-top: -26px; } }
-@keyframes ballIdle { 50% { margin-top: -5px; } }
-
-/* La carte du niveau choisi */
-.lvl-card {
-  width: 100%; max-width: 460px; margin: 10px auto 0; padding: 12px 14px 14px; border-radius: 20px;
-  background: rgba(16,10,7,.62); border: 1.5px solid color-mix(in srgb, var(--frame) 45%, rgba(255,255,255,.15));
+/* Les niveaux : un panneau de verre en bas, une ligne par niveau ; le niveau choisi s'ouvre. */
+.lvl-gap { flex: 1; min-height: 12px; }
+.lvl-list {
+  width: 100%; max-width: 460px; margin: 0 auto; padding: 6px; border-radius: 20px;
+  background: rgba(16,10,7,.62); border: 1.5px solid rgba(255,255,255,.14);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.5);
-  display: flex; flex-direction: column; gap: 10px;
+  display: flex; flex-direction: column; gap: 2px; animation: cardIn .3s ease-out backwards;
 }
-.lvl-card.in > * { animation: cardIn .26s ease-out backwards; }
-.lc-head { display: flex; align-items: flex-end; gap: 10px; }
-.lc-head > div:first-child { flex: 1; min-width: 0; }
-.lc-kicker { margin: 0; font: 11px var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--frame); }
-.lc-head h3 { margin: 2px 0 0; font: 23px/1.05 var(--display); color: #fff; text-shadow: 0 2px 0 #000; }
-.lc-head .stars-big .stars-mini i { font-size: 20px; }
-.lvl-card .portraits { margin: 0; gap: 4px; }
-.lvl-card .portraits img { width: 34px; height: 34px; }
-.lvl-card .goals { gap: 3px; }
-.lvl-card .goals li { padding: 5px 10px; font-size: 13.5px; background: rgba(255,255,255,.05); }
-.lvl-card .goals li small { margin-left: 4px; }
+.lvl-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: 14px;
+  background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; transition: background .15s;
+}
+.lvl-row:active { background: rgba(255,255,255,.06); }
+.lvl-row .no {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  font: 17px var(--display); color: var(--era-ink); background: color-mix(in srgb, var(--frame) 70%, #fff);
+}
+.lvl-row .no svg { width: 19px; height: 19px; }
+.lvl-row.boss .no { background: #c8402a; color: #fff; }
+.lvl-row.done .no { background: #7dff8a; color: #0d2a12; }
+.lvl-row .nm { flex: 1; min-width: 0; font: 18px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lvl-row .stars-mini i { font-size: 14px; }
+.lvl-row .lk svg { width: 16px; height: 16px; opacity: .7; }
+.lvl-row.locked .no { background: rgba(255,255,255,.14); color: rgba(255,255,255,.6); }
+.lvl-row.locked .nm { opacity: .5; }
+.lvl-row.sel { background: rgba(255,255,255,.08); border-radius: 14px 14px 0 0; }
+.lvl-more {
+  display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 12px; margin: -2px 0 4px;
+  background: rgba(255,255,255,.08); border-radius: 0 0 14px 14px;
+}
+.lvl-more > * { animation: cardIn .22s ease-out backwards; }
+.lvl-more .portraits { margin: 0 0 0 46px; gap: 4px; }
+.lvl-more .portraits img { width: 30px; height: 30px; }
+.lvl-more .goals { gap: 2px; }
+.lvl-more .goals li { padding: 4px 8px; font-size: 13.5px; background: none; }
+.lvl-more .goals li small { margin-left: 4px; }
 .lc-lock { margin: 0; padding: 10px; text-align: center; font: 16px var(--display); border-radius: 12px; border: 1.5px dashed rgba(255,255,255,.25); opacity: .85; }
 .lc-lock svg { width: 18px; height: 18px; vertical-align: -3px; }
 .lc-kit { display: flex; gap: 8px; }
@@ -887,14 +867,9 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .btn.lc-opt.knight { flex: 0 0 58px; }
 .btn.lc-play { width: 100%; min-height: 56px; font-size: 24px; letter-spacing: 1.5px; }
 .btn.lc-play svg { width: 20px; height: 20px; vertical-align: -2px; }
-/* Petits écrans (iPhone SE) : carte et médaillons plus serrés, le sentier garde de la place. */
+/* Petits écrans (iPhone SE) : lignes plus serrées. */
 @media (max-height: 720px) {
-  .lvl-node .medal { width: 48px; height: 48px; font-size: 21px; }
-  .lvl-node.boss .medal { width: 62px; height: 62px; }
-  .lvl-card { padding: 10px 12px 12px; gap: 7px; }
-  .lc-head h3 { font-size: 20px; }
-  .lvl-card .portraits img { width: 28px; height: 28px; }
-  .lvl-card .goals li { padding: 3px 10px; font-size: 13px; }
-  .btn.lc-play { min-height: 50px; font-size: 22px; }
-  .lvl-ball { width: 34px; height: 34px; transform: translate(-50%, calc(-100% - 24px)); }
+  .lvl-row { padding: 6px 12px; }
+  .lvl-more .goals li { padding: 2px 8px; font-size: 13px; }
+  .btn.lc-play { min-height: 48px; font-size: 21px; }
 }

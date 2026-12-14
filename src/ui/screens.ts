@@ -280,10 +280,8 @@ export class Screens {
   }
 
   /**
-   * Choix du niveau d'une ère, sur un seul écran devant la salle (voile léger) : un sentier en lacets
-   * monte du premier niveau jusqu'au boss, chaque niveau est un médaillon aux couleurs de l'ère, le
-   * boulet du joueur est posé sur le niveau choisi. Dessous, une carte de verre : ce niveau, ce qu'il
-   * reste à y gagner, l'équipement, et JOUER.
+   * Choix du niveau d'une ère, devant la salle (voile léger) : les niveaux en lignes dans un panneau de
+   * verre ; le niveau choisi (au départ, le prochain à jouer) s'ouvre sur place, avec JOUER.
    */
   private eraSheet(world: WorldDef, actions: MenuActions, onClose: () => void): void {
     this.root.querySelector('.era-sheet')?.remove();
@@ -303,56 +301,29 @@ export class Screens {
     head.append(back, title, el('span', 'sheet-stars', `<i class="star">★</i> <b>${ws.got}</b> / ${ws.max}`));
     sheet.append(head);
 
+    // Une ligne par niveau, dans un panneau de verre ; le niveau choisi s'ouvre sur place.
+    const list = el('div', 'lvl-list');
+    const more = el('div', 'lvl-more');
     const levels = world.levels.map((lvl) => {
-      const rec = this.progress.record(lvl.id);
-      return { lvl, done: !!rec?.completed, open: !!lvl.load && actions.isUnlocked(lvl.id) };
-    });
-    // Le sentier : du bas (niveau 1) jusqu'au boss, en haut, en lacets.
-    const n = levels.length;
-    const at = levels.map((l, i) => ({ x: l.lvl.isBoss || n === 1 ? 50 : i % 2 ? 70 : 30, y: 88 - (i * 76) / Math.max(1, n - 1) }));
-    const curve = (pts: { x: number; y: number }[]) =>
-      pts.map((p, i) => (i ? `C${pts[i - 1]!.x},${(pts[i - 1]!.y + p.y) / 2} ${p.x},${(pts[i - 1]!.y + p.y) / 2} ${p.x},${p.y}` : `M${p.x},${p.y}`)).join(' ');
-    const lastDone = levels.reduce((k, l, i) => (l.done ? i : k), -1);
-    const map = el('div', 'lvl-map');
-    map.innerHTML = `<svg class="lvl-trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path class="road" d="${curve(at)}"/>${lastDone >= 0 ? `<path class="walked" d="${curve(at.slice(0, Math.min(n, lastDone + 2)))}"/>` : ''}
-      </svg>`;
-    const ball = el('img', 'lvl-ball') as HTMLImageElement;
-    const skin = this.progress.activeSkin();
-    ball.src = skin ? bouletPortrait(96, skin.look, { mood: 'happy' }) : bouletIcon(96, 'happy');
-    ball.alt = '';
-    const nodes = levels.map((l, i) => {
-      const node = el('button', `lvl-node ${l.lvl.isBoss ? 'boss' : ''} ${l.done ? 'done' : ''} ${l.open ? '' : 'locked'}`);
-      node.style.left = `${at[i]!.x}%`;
-      node.style.top = `${at[i]!.y}%`;
-      node.style.animationDelay = `${0.05 + i * 0.06}s`;
-      node.innerHTML = `<span class="medal">${l.lvl.isBoss ? icon('skull') : l.lvl.number}${l.open ? '' : `<i class="lock">${icon('lock')}</i>`}</span>${
-        l.open && l.lvl.load ? this.starsMini(l.lvl.id) : ''
+      const done = !!this.progress.record(lvl.id)?.completed;
+      const open = !!lvl.load && actions.isUnlocked(lvl.id);
+      const row = el('button', `lvl-row ${lvl.isBoss ? 'boss' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}`);
+      row.innerHTML = `<span class="no">${lvl.isBoss ? icon('skull') : lvl.number}</span><span class="nm">${lvl.name}</span>${
+        open ? this.starsMini(lvl.id) : `<span class="lk">${icon('lock')}</span>`
       }`;
-      node.setAttribute('aria-label', `Niveau ${l.lvl.number} : ${l.lvl.name}`);
-      node.addEventListener('click', () => select(i));
-      map.append(node);
-      return node;
+      list.append(row);
+      return { lvl, done, open, row };
     });
-    map.append(ball);
-    const card = el('section', 'lvl-card');
-    sheet.append(map, card);
-
     let current = -1;
     const select = (i: number) => {
-      if (i === current) return;
+      const l = levels[i]!;
       current = i;
-      nodes.forEach((nd, k) => nd.classList.toggle('sel', k === i));
-      ball.style.left = `${at[i]!.x}%`;
-      ball.style.top = `${at[i]!.y}%`;
-      ball.classList.remove('hop');
-      void ball.offsetWidth;
-      ball.classList.add('hop');
-      this.levelCard(card, levels[i]!.lvl, world, actions, levels[i]!.open, () => {
-        current = -1;
-        select(i);
-      });
+      levels.forEach((x, k) => x.row.classList.toggle('sel', k === i));
+      l.row.after(more);
+      this.levelCard(more, l.lvl, world, actions, l.open, () => select(current));
     };
+    levels.forEach((l, i) => l.row.addEventListener('click', () => (i === current ? undefined : select(i))));
+    sheet.append(el('div', 'lvl-gap'), list);
     // Le niveau proposé : le premier à finir, sinon le dernier ouvert.
     const firstTodo = levels.findIndex((l) => l.open && !l.done);
     const lastOpen = levels.reduce((k, l, i) => (l.open ? i : k), 0);
@@ -712,17 +683,14 @@ export class Screens {
    * Fiche d'un niveau : ses 5 étoiles (objectif et prime), ses boulets,
    * l'équipement (compagnon et boosts à emporter), et JOUER.
    */
-  /** Carte du niveau choisi : son nom, ses boulets, les étoiles à gagner, l'équipement, et JOUER. */
+  /** Le niveau choisi, ouvert sous sa ligne : ses boulets, les étoiles à gagner, l'équipement, et JOUER. */
   private levelCard(card: HTMLElement, lvl: LevelEntry, world: WorldDef, actions: MenuActions, open: boolean, refresh: () => void): void {
     card.innerHTML = '';
     card.classList.remove('in');
     void card.offsetWidth;
     card.classList.add('in');
-    const headHtml = `<div class="lc-head"><div><p class="lc-kicker">${lvl.isBoss ? 'Boss' : `Niveau ${lvl.number}`}</p><h3>${lvl.name}</h3></div>${
-      open && lvl.load ? `<div class="stars-big">${this.starsMini(lvl.id)}</div>` : ''
-    }</div>`;
     if (!lvl.load || !open) {
-      card.innerHTML = `${headHtml}<p class="lc-lock">${
+      card.innerHTML = `<p class="lc-lock">${
         !lvl.load ? `${icon('build')} En construction` : `${icon('lock')} ${lvl.isBoss ? 'Terminez les 4 niveaux' : 'Terminez le niveau précédent'}`
       }</p>`;
       return;
@@ -755,8 +723,7 @@ export class Screens {
             }`,
     };
     const tiered: Partial<Record<StarKind, number>> = { time: medal, score: sMedal };
-    card.innerHTML = `${headHtml}
-      ${this.portraitRow(lvl, 34)}
+    card.innerHTML = `${this.portraitRow(lvl, 34)}
       <ul class="goals">${STAR_KINDS.map((k) => {
         const tier = tiered[k];
         const on = tier !== undefined ? tier > 0 : st[k];
