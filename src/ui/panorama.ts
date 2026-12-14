@@ -54,8 +54,6 @@ export class Panorama {
   private readonly panels: HTMLElement[] = [];
   /** Les salles en 3D (null : salles à plat). */
   private readonly gl: Rooms3D | null = null;
-  /** Écriteaux des meubles du Repaire (salles en 3D). */
-  private readonly labels: { el: HTMLElement; kind: string }[] = [];
   /** Hauteur du centre du boulet (px, depuis le haut). */
   private ballY = 0;
   /**
@@ -99,19 +97,7 @@ export class Panorama {
       );
       if (this.gl) {
         this.el.append(canvas);
-        for (const def of REPAIRE_PROPS) {
-          const el = document.createElement('div');
-          el.className = 'pano-label';
-          el.textContent = def.label;
-          el.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (!this.interactive || this.drag?.moved) return;
-            if (def.hook === 'wardrobe') this.hooks.onWardrobe();
-            else this.hooks.onLibrary();
-          });
-          this.labels.push({ el, kind: def.hook === 'wardrobe' ? 'wardrobe' : 'library' });
-          this.el.append(el);
-        }
+        // Au Repaire, pas d'écriteau : on touche directement l'armoire ou la bibliothèque.
         this.el.addEventListener('click', (e) => this.tap(e));
         // Le boulet roule dans la scène (les murs le cachent quand il passe une porte).
         this.gl.setBall(hooks.boulet());
@@ -301,18 +287,6 @@ export class Panorama {
     if (this.gl) {
       this.gl.setOffset(this.offset / this.step);
       // Les écriteaux suivent les meubles du Repaire.
-      // Vus d'une autre salle, les meubles sont cachés par le mur : les écriteaux s'effacent en la quittant.
-      const rep = this.places.findIndex((p) => p.id === 'repaire');
-      const n = this.places.length;
-      let dist = (((this.offset / this.step - rep) % n) + n) % n;
-      if (dist > n / 2) dist -= n;
-      const fade = rep < 0 ? 0 : Math.max(0, 1 - Math.abs(dist) * 2.5);
-      for (const { el, kind } of this.labels) {
-        const at = this.gl.project(rep, ...this.gl.propTop(kind));
-        el.style.display = fade > 0 ? '' : 'none';
-        el.style.opacity = String(fade);
-        el.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
-      }
       return;
     }
     // Chaque salle se place au plus près de l'écran, de part et d'autre : la boucle n'a pas de bout.

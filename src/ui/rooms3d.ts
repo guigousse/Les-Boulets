@@ -346,7 +346,7 @@ export class Rooms3D {
     sg.fillStyle = grd;
     sg.fillRect(0, 0, 64, 64);
     this.shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(BALL * 1.1, BALL * 0.45),
+      new THREE.PlaneGeometry(BALL * 0.95, BALL * 0.32),
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }),
     );
     this.shadow.rotation.x = -Math.PI / 2;
@@ -408,8 +408,28 @@ export class Rooms3D {
   setBall(url: string): void {
     const img = new Image();
     img.onload = () => {
+      // On ne garde que le boulet lui-même (sans les marges transparentes de l'image), centré dans un
+      // carré : il touche le sol et tourne rond autour de son centre.
+      const iw = img.naturalWidth || 256;
+      const ih = img.naturalHeight || 256;
+      const [src, sg] = makeCanvas(iw, ih);
+      sg.drawImage(img, 0, 0, iw, ih);
+      const a = sg.getImageData(0, 0, iw, ih).data;
+      let x0 = iw, y0 = ih, x1 = 0, y1 = 0;
+      for (let y = 0; y < ih; y++)
+        for (let x = 0; x < iw; x++)
+          if (a[(y * iw + x) * 4 + 3]! > 160) {
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            y0 = Math.min(y0, y);
+            y1 = Math.max(y1, y);
+          }
+      if (x1 < x0) [x0, y0, x1, y1] = [0, 0, iw - 1, ih - 1];
+      const side = Math.max(x1 - x0, y1 - y0) + 1;
+      const cx = (x0 + x1 + 1) / 2;
+      const cy = (y0 + y1 + 1) / 2;
       const [c, g] = makeCanvas(256, 256);
-      g.drawImage(img, 0, 0, 256, 256);
+      g.drawImage(src, cx - side / 2, cy - side / 2, side, side, 0, 0, 256, 256);
       const m = this.ball.material;
       m.map?.dispose();
       m.map = srgb(new THREE.CanvasTexture(c));
@@ -449,12 +469,6 @@ export class Rooms3D {
     const shape = (BOX.shapes as Shapes)[this.places[room]?.id ?? ''];
     const b = shape ? bbox(PORTALS[shape]!.hole) : { x0: 0, y0: 60, x1: 0, y1: 200 };
     return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, -BOX.d];
-  }
-
-  /** Haut d'un meuble du Repaire (pour son écriteau), repère de la salle. */
-  propTop(kind: string): [number, number, number] {
-    const [x0 = 0, , x1 = 0, y1 = 0] = PROPS[kind] ?? [];
-    return [(x0 + x1) / 2, y1 + 26, -BOX.d + 4];
   }
 
   /** Ce qui est sous le doigt (px depuis le coin du canvas), s'il y a un portail ou un meuble. */
@@ -664,8 +678,10 @@ export class Rooms3D {
     side.add(wallSpace(doorFrame));
     // Corniche en haut du mur : elle reprend le haut du mur peint, et cache la jonction avec le plafond.
     const [ch, cd] = CORNICE;
-    const cornice = new THREE.Mesh(new THREE.BoxGeometry(d, ch, cd), lambert(sub(wallTx, 0, 1 - ch / h, 1, 1), undefined, false, { color: '#cfc6bc' }));
-    cornice.position.set(d / 2, h - ch / 2, cd / 2);
+    // (wallSpace fixe la position en X : la corniche est placée par sa géométrie.)
+    const corniceGeo = new THREE.BoxGeometry(d, ch, cd);
+    corniceGeo.translate(d / 2, h - ch / 2, cd / 2);
+    const cornice = new THREE.Mesh(corniceGeo, lambert(sub(wallTx, 0, 1 - ch / h, 1, 1), undefined, false, { color: '#cfc6bc' }));
     side.add(wallSpace(cornice));
     g.add(side);
     const mirror = side.clone();
@@ -699,11 +715,12 @@ export class Rooms3D {
     g.add(ceil);
 
     // ——— Le mur commun avec la salle de droite : son chant sur le devant, et l'embrasure de la porte.
-    const stone = lambert(sub(wallTx, 0, 0, 0.06, 1), undefined, false, { color: '#a89c88' });
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(t, h), stone);
+    // Les tranches du mur (là où la maquette est coupée) sont noires.
+    const cutMat = new THREE.MeshBasicMaterial({ color: '#000000', side: THREE.DoubleSide, fog: false });
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(t, h), cutMat);
     front.position.set(w / 2 + t / 2, h / 2, 0);
     g.add(front);
-    const jamb = lambert(sub(wallTx, 0, 0, 0.06, 0.5), undefined, false, { color: '#8a8070', side: THREE.DoubleSide });
+    const jamb = cutMat;
     for (const z of [-door.z0, -door.z1]) {
       const j = new THREE.Mesh(new THREE.PlaneGeometry(t, door.h), jamb);
       j.position.set(w / 2 + t / 2, door.h / 2, z);

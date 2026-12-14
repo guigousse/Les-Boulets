@@ -672,10 +672,8 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .pano { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
 #ui .pano.idle { pointer-events: none; }
 .pano-track { position: absolute; inset: 0; }
-/* Salles en 3D (WebGL) : le canvas remplit l'écran ; écriteaux des meubles du Repaire par-dessus. */
+/* Salles en 3D (WebGL) : le canvas remplit l’écran. */
 .pano-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#ui .pano-label { position: absolute; left: 0; top: 0; padding: 4px 14px; border-radius: 99px; background: #2a1608; border: 2px solid #ffd45c; color: #ffd45c; font: 800 15px var(--display); letter-spacing: .5px; white-space: nowrap; cursor: pointer; pointer-events: auto; will-change: transform; }
-#ui .pano-label:active { filter: brightness(1.25); }
 .pano-panel { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; will-change: transform; }
 /* Une salle par écran, côte à côte : les portes latérales laissent voir la voisine. */
 .pano-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
