@@ -673,26 +673,31 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 #ui .pano.idle { pointer-events: none; }
 .pano-track { position: absolute; inset: 0; will-change: transform; }
 .pano-panel { position: absolute; top: 0; bottom: 0; width: 100%; }
-/* Chaque tableau déborde sur ses voisins et s'y fond : le panorama est continu. */
-.pano-art { position: absolute; top: 0; bottom: 0; left: -15%; width: 130%; height: 100%; display: block; }
-.pano-panel + .pano-panel .pano-art {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 23%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 23%);
-}
-/* Calque du portail : halo qui respire, tourbillon qui tourne. */
-/* Les tableaux se chevauchent : seuls le portail et les meubles captent les taps. */
-.pano-art { pointer-events: none; }
+/* Une salle par écran, côte à côte : les portes latérales laissent voir la voisine. */
+.pano-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+/* Seuls le portail et les meubles captent les taps (le glisser est géré par .pano). */
 .pano-portal, .pano-prop { pointer-events: visiblePainted; }
 .pano-portal { cursor: pointer; }
+/* Calque du portail : halo qui respire, tourbillon qui tourne. */
 .pano-portal .glow { opacity: .55; transform-box: fill-box; transform-origin: center; animation: portalGlow 2.4s ease-in-out infinite; }
-.pano-portal .vortex { transform-box: fill-box; transform-origin: center; animation: portalSpin 7s linear infinite; }
-.pano-portal .sheen { mix-blend-mode: screen; }
-.pano-portal.locked .glow { display: none; }
-.pano-portal.locked image { filter: grayscale(.7) brightness(.7); }
+.pano-portal .spin { transform-box: fill-box; transform-origin: center; animation: portalSpin 6s linear infinite; }
+.pano-portal.locked .frame { filter: grayscale(.8) brightness(.7); }
 .pano-portal.locked .lock { filter: drop-shadow(0 3px 2px rgba(0,0,0,.6)); }
 .pano-portal.shake { transform-box: fill-box; transform-origin: center; animation: shake .4s; }
 @keyframes portalSpin { to { transform: rotate(360deg); } }
 @keyframes portalGlow { 50% { opacity: 1; transform: scale(1.06); } }
+/* Petites animations du décor : flammes, vapeur, engrenages, néons, drone. */
+.pano-art .flick { transform-box: fill-box; transform-origin: 50% 100%; animation: flick .35s ease-in-out infinite alternate; }
+@keyframes flick { to { transform: scale(.88, 1.1) skewX(3deg); } }
+.pano-art .puff { animation: puff 3.2s ease-out infinite; }
+@keyframes puff { 0% { opacity: 0; transform: translateY(8px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
+.pano-art .spin-slow { transform-box: fill-box; transform-origin: center; animation: portalSpin 24s linear infinite; }
+.pano-art .spin-rev { transform-box: fill-box; transform-origin: center; animation: portalSpin 18s linear infinite reverse; }
+.pano-art .neon { animation: neon 2.6s ease-in-out infinite; }
+@keyframes neon { 50% { opacity: .55; } }
+.pano-art .hover { animation: hover 2.8s ease-in-out infinite; }
+@keyframes hover { 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .pano-art *, .pano-portal * { animation: none !important; } }
 .pano-prop { cursor: pointer; }
 .pano-prop:active { filter: brightness(1.2); }
 .pano-prop text { font-family: var(--display); letter-spacing: .5px; }

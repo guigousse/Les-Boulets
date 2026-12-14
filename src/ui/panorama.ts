@@ -1,19 +1,15 @@
 /**
- * Panorama de l'aventure : un long tableau continu, un écran portrait par
- * lieu (le Repaire, puis les cinq ères), qu'on fait défiler du doigt. Au
- * lâcher, il se cale sur le lieu le plus proche. Devant, sur la plate-forme,
- * le boulet du joueur roule d'un lieu à l'autre. Au centre de chaque ère, un
- * portail peint sur son propre calque : cadre fixe, tourbillon qui tourne.
+ * Panorama de l'aventure : une enfilade de salles, une par écran portrait
+ * (le Repaire, puis une par ère), reliées par des portes qui laissent voir la
+ * salle voisine. On les fait défiler du doigt ; au lâcher, le panorama se
+ * cale sur la salle la plus proche. Le boulet du joueur roule sur le sol, de
+ * salle en salle. Au fond de chaque ère, le portail est peint sur son propre
+ * calque : cadre fixe, tourbillon qui tourne.
  */
-import { ART_H, ART_W, ART_X0, libraryArt, PANEL_ART, PANEL_TINT, PLATFORM_Y, PORTAL, wardrobeArt } from './panorama-art';
+import { ART_H, ART_W, PANEL_ART, PANEL_TINT, PLATFORM_Y, portalCenter, portalSvg, REPAIRE_PROPS } from './panorama-art';
 
-const frames = import.meta.glob('../assets/art/*/portal.off.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const vortices = import.meta.glob('../assets/menu/*-vortex.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const frameUrl = (era: string) => frames[`../assets/art/${era}/portal.off.png`] ?? '';
-const vortexUrl = (era: string) => vortices[`../assets/menu/${era}-vortex.png`] ?? '';
-
-/** Diamètre du boulet, dans le repère des tableaux. */
-const BALL = 66;
+/** Diamètre du boulet, dans le repère des salles. */
+const BALL = 58;
 /** Le doigt doit glisser de tant de pixels avant que le panorama ne le suive (en deçà : un toucher). */
 const DRAG_SLOP = 8;
 /** Durée du calage sur un lieu (ms). */
@@ -126,14 +122,14 @@ export class Panorama {
     panel.style.background = PANEL_TINT[p.id] ?? '#000';
     const art = document.createElementNS(SVG_NS, 'svg');
     art.setAttribute('class', 'pano-art');
-    art.setAttribute('viewBox', `${ART_X0} 0 ${ART_W} ${ART_H}`);
+    art.setAttribute('viewBox', `0 0 ${ART_W} ${ART_H}`);
     art.setAttribute('preserveAspectRatio', 'xMidYMax slice');
     art.innerHTML = scopeIds(PANEL_ART[p.id]?.() ?? '', `p${i}`);
 
     if (p.id === 'repaire') {
       // Deux meubles à toucher : l'armoire (Vestiaire) et la bibliothèque (Talents).
-      art.append(this.prop(wardrobeArt(), -4, PLATFORM_Y - 246, 'wardrobe', 'Vestiaire', () => this.hooks.onWardrobe()));
-      art.append(this.prop(libraryArt(), 316, PLATFORM_Y - 240, 'library', 'Talents', () => this.hooks.onLibrary()));
+      for (const def of REPAIRE_PROPS)
+        art.append(this.prop(def.art(), def.cls, def.label, def.at, () => (def.hook === 'wardrobe' ? this.hooks.onWardrobe() : this.hooks.onLibrary())));
       this.portals.push(null);
     } else {
       const g = this.portal(p.id, !!p.open, i);
@@ -144,13 +140,12 @@ export class Panorama {
     return panel;
   }
 
-  /** Meuble du Repaire, avec son écriteau (décalé vers le centre pour rester visible sur écran étroit). */
-  private prop(body: string, x: number, y: number, cls: string, label: string, onTap: () => void): SVGGElement {
+  /** Meuble du Repaire, avec son écriteau. */
+  private prop(body: string, cls: string, label: string, [lx, ly]: [number, number], onTap: () => void): SVGGElement {
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('class', `pano-prop ${cls}`);
-    g.setAttribute('transform', `translate(${x} ${y})`);
     g.innerHTML = `${body}
-      <g transform="translate(${cls === 'wardrobe' ? 80 : 12} ${cls === 'wardrobe' ? 262 : 256})">
+      <g transform="translate(${lx} ${ly})">
         <rect x="-48" y="-14" width="96" height="28" rx="14" fill="#2a1608" stroke="#ffd45c" stroke-width="2"/>
         <text x="0" y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#ffd45c">${label}</text>
       </g>`;
@@ -162,27 +157,11 @@ export class Panorama {
     return g;
   }
 
-  /** Calque du portail : halo, cadre fixe et tourbillon qui tourne (fermé : cadre éteint et cadenas). */
+  /** Calque du portail : halo, tourbillon qui tourne et cadre (fermé : grille et cadenas). */
   private portal(era: string, open: boolean, i: number): SVGGElement {
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('class', `pano-portal ${open ? 'open' : 'locked'}`);
-    const { x, y, d } = PORTAL;
-    const inner = d * 0.58;
-    g.innerHTML = `
-      <circle class="glow" cx="${x}" cy="${y}" r="${d * 0.62}" fill="url(#p${i}-pg)"/>
-      <defs><radialGradient id="p${i}-pg"><stop offset=".55" stop-color="#fff6c8" stop-opacity=".9"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></radialGradient></defs>
-      <image href="${frameUrl(era)}" x="${x - d / 2}" y="${y - d / 2}" width="${d}" height="${d}"/>
-      ${
-        open
-          ? `<image class="vortex" href="${vortexUrl(era)}" x="${x - inner / 2}" y="${y - inner / 2}" width="${inner}" height="${inner}"/>
-             <circle class="sheen" cx="${x}" cy="${y}" r="${inner / 2}" fill="url(#p${i}-pg)" opacity=".25"/>`
-          : `<g class="lock" transform="translate(${x} ${y})">
-               <path d="M-20 -8 v-12 a20 20 0 0 1 40 0 v12" stroke="#c8c0b0" stroke-width="8" fill="none"/>
-               <rect x="-30" y="-10" width="60" height="46" rx="8" fill="#8a7a5a" stroke="#2a1b14" stroke-width="4"/>
-               <circle cx="0" cy="8" r="7" fill="#2a1b14"/><rect x="-3" y="8" width="6" height="16" fill="#2a1b14"/>
-             </g>`
-      }
-      <circle class="hit" cx="${x}" cy="${y}" r="${d / 2}" fill="transparent"/>`;
+    g.innerHTML = scopeIds(portalSvg(era, open), `p${i}q`);
     g.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!this.interactive || this.busy || this.drag?.moved) return;
@@ -203,7 +182,7 @@ export class Panorama {
   private dive(i: number): void {
     this.busy = true;
     const h = this.el.clientHeight;
-    const portalY = h - (ART_H - PORTAL.y) * this.scale;
+    const portalY = h - (ART_H - portalCenter(this.places[i]?.id ?? '')[1]) * this.scale;
     const ballY = h - (ART_H - PLATFORM_Y) * this.scale - (BALL * this.scale) / 2;
     this.ball.style.setProperty('--dive-y', `${portalY - ballY}px`);
     this.ball.classList.add('dive');
@@ -214,8 +193,8 @@ export class Panorama {
   private layout(): void {
     this.width = this.el.clientWidth || window.innerWidth;
     const h = this.el.clientHeight || window.innerHeight;
-    // Le tableau déborde de 15 % de chaque côté ; il est mis à l'échelle comme le SVG (« slice »).
-    this.scale = Math.max((this.width * 1.3) / ART_W, h / ART_H);
+    // Même mise à l'échelle que le SVG (« slice », calé en bas).
+    this.scale = Math.max(this.width / ART_W, h / ART_H);
     const size = BALL * this.scale;
     this.ball.style.width = this.ball.style.height = `${size}px`;
     this.ball.style.bottom = `${(ART_H - PLATFORM_Y) * this.scale - size * 0.06}px`;
