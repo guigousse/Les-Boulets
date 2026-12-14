@@ -243,6 +243,12 @@ export class Panorama {
     if (this.places[this.index]?.id !== 'repaire') this.portalTap(this.index);
   }
 
+  /** Le boulet plonge dans le portail du lieu au centre, puis `then` (lancer un niveau). */
+  plunge(then: () => void): void {
+    if (!this.interactive || this.busy || !this.places[this.index]?.open) return;
+    this.dive(this.index, then);
+  }
+
   /** Un portail est touché : celui d'une autre salle y mène ; fermé, il tremble ; ouvert, le boulet y plonge. */
   private portalTap(i: number): void {
     if (i !== this.index) return this.goTo(i);
@@ -267,18 +273,18 @@ export class Panorama {
   }
 
   /** Le boulet bondit dans le portail, puis la liste des niveaux s'ouvre. */
-  private dive(i: number): void {
+  private dive(i: number, then: () => void = () => this.hooks.onPortal(i)): void {
     this.busy = true;
     if (this.gl) {
       this.gl.dive(i, 480);
-      window.setTimeout(() => this.hooks.onPortal(i), 480);
+      window.setTimeout(then, 480);
       return;
     }
     const h = this.el.clientHeight;
     const portalY = h - (ART_H - portalCenter(this.places[i]?.id ?? '')[1]) * this.scale;
     this.ball.style.setProperty('--dive-y', `${portalY - this.ballY}px`);
     this.ball.classList.add('dive');
-    window.setTimeout(() => this.hooks.onPortal(i), 480);
+    window.setTimeout(then, 480);
   }
 
   // ————————————————————————————————————— Mise en page et défilement

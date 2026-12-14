@@ -18,8 +18,8 @@ import { medalScores, medalTimes, skinById, SKINS, STAR_KINDS, STAR_LABEL, TALEN
 
 /** Classe CSS de la médaille de l'étoile « temps ». */
 const MEDAL_CLASS = ['', 'bronze', 'silver', 'gold'] as const;
-/** Couleur du prochain palier à viser (après aucune, bronze, argent). */
-const NEXT_CLASS = ['t-bronze', 't-silver', 't-gold'] as const;
+/** Nom court des boosts à emporter, sous leur pictogramme. */
+const BOOST_SHORT: Partial<Record<BoostId, string>> = { shield: 'Bouclier', magnet: 'Aimant', cannon: 'Canon' };
 import type { StarKind } from '../data/rewards';
 import { drawBoostIcon, formatTime } from '../render/hud';
 import { icon } from './icons';
@@ -71,7 +71,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''):
 }
 
 function button(label: string, cls: string, onClick: () => void): HTMLButtonElement {
-  const b = el('button', `btn ${cls}`, label);
+  // Les boutons du nouveau système (cta, repères, feuilles) n'ont pas l'habillage bois de .btn.
+  const b = el('button', /^(adv-|lv-|sh-|lc-)/.test(cls) ? cls : `btn ${cls}`, label);
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     onClick();
@@ -127,29 +128,29 @@ export class Screens {
     const start = WORLDS.indexOf(startWorld) + 1;
 
     // Par-dessus les salles : en haut, le retour et les pièces ; le nom du lieu est écrit sur la salle
-    // elle-même (panorama). Sous la salle, le panneau du lieu : son avancement en grand, l'action
-    // principale entre les flèches, et les points des lieux.
+    // elle-même (panorama). En bas, le panneau du lieu : une seule grande action (jouer le niveau
+    // suivant), deux repères (les étoiles de l'ère, ce qu'il manque pour la suivante), la navigation.
     const hud = el('div', 'adv-hud');
     const top = el('header', 'adv-top');
     const back = button('‹', 'icon round back', () => showHome(true));
     back.setAttribute('aria-label', 'Accueil');
     top.append(back, this.walletButton(actions));
     const panel = el('section', 'adv-panel');
-    const stats = el('div', 'adv-stats');
-    const act = el('div', 'adv-act');
+    const main = el('div', 'adv-main');
+    const info = el('div', 'adv-info');
+    const nav = el('nav', 'adv-nav');
     const prev = button('‹', 'icon round', () => pano.goTo(pano.index - 1));
     prev.setAttribute('aria-label', 'Lieu précédent');
     const nextBtn = button('›', 'icon round', () => pano.goTo(pano.index + 1));
     nextBtn.setAttribute('aria-label', 'Lieu suivant');
-    const main = el('div', 'adv-main');
-    act.append(prev, main, nextBtn);
     const dots = el('div', 'adv-dots');
     places.forEach((p, i) => {
       const d = el('i', p.id === 'repaire' ? 'home' : '');
       d.addEventListener('click', () => pano.goTo(i));
       dots.append(d);
     });
-    panel.append(stats, act, dots);
+    nav.append(prev, dots, nextBtn);
+    panel.append(main, info, nav);
     hud.append(top, panel);
 
     const showPlace = (i: number) => {
@@ -158,42 +159,55 @@ export class Screens {
       applyEra(this.root, world?.id ?? null);
       this.root.dataset.place = p.id;
       dots.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i));
+      prev.disabled = i === 0;
+      nextBtn.disabled = i === places.length - 1;
       main.innerHTML = '';
+      info.innerHTML = '';
       panel.classList.remove('locked');
       if (!world) {
-        stats.innerHTML = this.statTiles([
-          { icon: '<i class="star">★</i>', got: this.progress.totalStars(), max: this.progress.plannedStars(), label: 'Étoiles' },
-          { icon: icon('shield'), got: this.progress.data.knights.length, max: KNIGHTS.length, label: 'Chevaliers' },
-        ]);
+        main.classList.add('duo');
         main.append(
-          button(`${icon('palette')} Vestiaire`, 'primary', () => this.wardrobe(actions, 'skin', () => pano.refreshBoulet())),
-          button(`${icon('book')} Talents`, 'primary', () => this.talents()),
+          button(`${icon('palette')}<span>Vestiaire</span>`, 'adv-cta', () => this.wardrobe(actions, 'skin', () => pano.refreshBoulet())),
+          button(`${icon('book')}<span>Talents</span>`, 'adv-cta', () => this.talents()),
+        );
+        info.append(
+          this.chip('Étoiles', `<i class="star">★</i> ${this.progress.totalStars()} <small>/ ${this.progress.plannedStars()}</small>`, this.progress.totalStars() / Math.max(1, this.progress.plannedStars())),
+          this.chip('Chevaliers', `${icon('shield')} ${this.progress.data.knights.length} <small>/ ${KNIGHTS.length}</small>`, this.progress.data.knights.length / KNIGHTS.length),
         );
         return;
       }
+      main.classList.remove('duo');
       const st = this.progress.worldStatus(world);
       if (!actions.isWorldUnlocked(world.id)) {
         panel.classList.add('locked');
-        stats.innerHTML = this.eraLock(world);
-        main.append(button(`${icon('lock')} Portail fermé`, 'locked', () => pano.enter()));
+        main.append(button(`${icon('lock')}<span><b>Portail fermé</b></span>`, 'adv-cta off', () => pano.enter()));
+        info.innerHTML = this.eraLock(world);
         return;
       }
       if (!st.levelsPlayable) {
-        stats.innerHTML = `<p class="adv-soon">${icon('build')} En construction : bientôt jouable.</p>`;
-        main.append(button(`${icon('build')} Bientôt`, 'locked', () => undefined));
+        main.append(button(`${icon('build')}<span><b>Bientôt</b><small>Cette ère est en construction</small></span>`, 'adv-cta off', () => undefined));
         return;
       }
+      // Action principale : le prochain niveau de l'ère, directement ; tout est fini : choisir un niveau.
+      const next = world.levels.find((l) => l.load && actions.isUnlocked(l.id) && !this.progress.record(l.id)?.completed);
+      const cta = next
+        ? button(
+            `<i class="play">${icon('play')}</i><span><b>Jouer</b><small>${next.isBoss ? 'Boss' : `Niveau ${next.number}`} · ${next.name}</small></span>`,
+            'adv-cta go',
+            () => pano.plunge(() => actions.play(next, world)),
+          )
+        : button(`<i class="play">${icon('play')}</i><span><b>Rejouer</b><small>Choisir un niveau</small></span>`, 'adv-cta go', () => pano.enter());
+      main.append(cta);
       const ws = this.worldStars(world);
-      const pct = st.total ? Math.round((st.freed / st.total) * 100) : 0;
-      stats.innerHTML =
-        this.statTiles([
-          { icon: `<img src="${bouletIcon(28)}" alt="">`, got: st.freed, max: st.total, label: 'Boulets' },
-          { icon: '<i class="star">★</i>', got: ws.got, max: ws.max, label: 'Étoiles' },
-          { icon: icon('play'), got: st.levelsDone, max: st.levelsPlayable, label: 'Niveaux' },
-          { icon: icon('skull'), text: st.bossBeaten ? icon('check') : '—', label: st.bossBeaten ? 'Boss vaincu' : 'Boss', done: st.bossBeaten },
-        ]) + `<div class="era-progress"><i style="width:${pct}%"></i></div>`;
-      const done = st.levelsDone >= st.levelsPlayable;
-      main.append(button(`${icon('play')} ${done ? 'Rejouer' : st.levelsDone ? 'Continuer' : 'Entrer'}`, 'primary big', () => pano.enter()));
+      const levels = this.chip('Niveaux', `<i class="star">★</i> ${ws.got} <small>/ ${ws.max}</small>`, ws.got / Math.max(1, ws.max), () => pano.enter());
+      // Ce qu'il manque pour ouvrir l'ère suivante (ou, si elle l'est déjà, les boulets de celle-ci).
+      const after = WORLDS[WORLDS.indexOf(world) + 1];
+      const toOpen = !!after && !actions.isWorldUnlocked(after.id);
+      const boss = `<span class="boss ${st.bossBeaten ? 'ok' : ''}" title="${st.bossBeaten ? 'Boss vaincu' : 'Boss à vaincre'}">${icon('skull')}</span>`;
+      const goal = toOpen
+        ? this.chip(`Pour ouvrir l’ère ${after.number}`, `<img src="${bouletIcon(22)}" alt=""> ${Math.min(st.freed, st.quota)} <small>/ ${st.quota}</small>${boss}`, Math.min(1, st.freed / Math.max(1, st.quota)))
+        : this.chip('Boulets libérés', `<img src="${bouletIcon(22)}" alt=""> ${st.freed} <small>/ ${st.total}</small>${boss}`, st.freed / Math.max(1, st.total));
+      info.append(levels, goal);
     };
 
     const pano = new Panorama(
@@ -255,15 +269,11 @@ export class Screens {
     if (opts.sheet && opts.world && places[start]!.open) openSheet(opts.world);
   }
 
-  /** Tuiles d'avancement du panneau d'un lieu : icône, grand chiffre (sur le total), légende. */
-  private statTiles(tiles: { icon: string; got?: number; max?: number; text?: string; label: string; done?: boolean }[]): string {
-    return `<div class="adv-tiles">${tiles
-      .map((t) => {
-        const full = t.done ?? (t.max !== undefined && t.max > 0 && (t.got ?? 0) >= t.max);
-        const value = t.text ?? `<b>${t.got ?? 0}</b><small>/ ${t.max ?? 0}</small>`;
-        return `<div class="adv-tile ${full ? 'full' : ''}"><span class="ic">${t.icon}</span><span class="val">${value}</span><span class="lbl">${t.label}</span></div>`;
-      })
-      .join('')}</div>`;
+  /** Repère du panneau d'un lieu : légende, valeur, barre d'avancement ; touchable s'il mène quelque part. */
+  private chip(label: string, value: string, ratio: number, onClick?: () => void): HTMLElement {
+    const c = onClick ? button('', 'adv-chip link', onClick) : el('div', 'adv-chip');
+    c.innerHTML = `<span class="k">${label}</span><span class="v">${value}</span><span class="bar"><i style="width:${Math.round(Math.min(1, ratio) * 100)}%"></i></span>${onClick ? '<span class="more">›</span>' : ''}`;
+    return c;
   }
 
   /** Ce qu'il faut pour ouvrir le portail d'une ère. */
@@ -280,55 +290,125 @@ export class Screens {
   }
 
   /**
-   * Choix du niveau d'une ère, devant la salle (voile léger) : les niveaux en lignes dans un panneau de
-   * verre ; le niveau choisi (au départ, le prochain à jouer) s'ouvre sur place, avec JOUER.
+   * Les niveaux d'une ère, dans une feuille qui monte du bas (la salle reste visible au-dessus) :
+   * une ligne par niveau ; toucher un niveau ouvre sa fiche dans la même feuille.
    */
-  private eraSheet(world: WorldDef, actions: MenuActions, onClose: () => void): void {
-    this.root.querySelector('.era-sheet')?.remove();
-    const sheet = el('div', `era-sheet era-${world.id}`);
+  private eraSheet(world: WorldDef, actions: MenuActions, onClose: () => void, level?: LevelEntry): void {
+    this.root.querySelector('.bsheet')?.remove();
+    const { sheet, body, close } = this.bottomSheet(onClose);
+    sheet.classList.add('era-sheet');
     applyEra(sheet, world.id);
-    const ws = this.worldStars(world);
-    const close = () => {
-      sheet.classList.add('closing');
-      window.setTimeout(() => sheet.remove(), 240);
-      onClose();
-    };
-    const head = el('header', 'sheet-head');
-    const back = button('‹', 'icon round back', close);
-    back.setAttribute('aria-label', 'Retour à la salle');
-    const title = el('div', 'sheet-title');
-    title.innerHTML = `<p class="era-kicker">Ère ${world.number} · ${world.era}</p><h2>${world.name}</h2>`;
-    head.append(back, title, el('span', 'sheet-stars', `<i class="star">★</i> <b>${ws.got}</b> / ${ws.max}`));
-    sheet.append(head);
 
-    // Une ligne par niveau, dans un panneau de verre ; le niveau choisi s'ouvre sur place.
-    const list = el('div', 'lvl-list');
-    const more = el('div', 'lvl-more');
-    const levels = world.levels.map((lvl) => {
-      const done = !!this.progress.record(lvl.id)?.completed;
-      const open = !!lvl.load && actions.isUnlocked(lvl.id);
-      const row = el('button', `lvl-row ${lvl.isBoss ? 'boss' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}`);
-      row.innerHTML = `<span class="no">${lvl.isBoss ? icon('skull') : lvl.number}</span><span class="nm">${lvl.name}</span>${
-        open ? this.starsMini(lvl.id) : `<span class="lk">${icon('lock')}</span>`
-      }`;
-      list.append(row);
-      return { lvl, done, open, row };
-    });
-    let current = -1;
-    const select = (i: number) => {
-      const l = levels[i]!;
-      current = i;
-      levels.forEach((x, k) => x.row.classList.toggle('sel', k === i));
-      l.row.after(more);
-      this.levelCard(more, l.lvl, world, actions, l.open, () => select(current));
+    const showList = () => {
+      const ws = this.worldStars(world);
+      body.innerHTML = '';
+      body.append(this.sheetHead(`Ère ${world.number} · <i class="star">★</i> ${ws.got} / ${ws.max}`, world.name, close));
+      const list = el('div', 'lv-list');
+      const next = world.levels.find((l) => l.load && actions.isUnlocked(l.id) && !this.progress.record(l.id)?.completed);
+      for (const lvl of world.levels) {
+        const rec = this.progress.record(lvl.id);
+        const done = !!rec?.completed;
+        const open = !!lvl.load && actions.isUnlocked(lvl.id);
+        const isNext = lvl === next;
+        const row = el('button', `lv-row ${done ? 'done' : ''} ${isNext ? 'next' : ''} ${open ? '' : 'lock'} ${lvl.isBoss ? 'boss' : ''}`);
+        const sub = !lvl.load
+          ? 'En construction'
+          : !open
+            ? lvl.isBoss
+              ? 'Terminez les 4 niveaux'
+              : 'Terminez le niveau précédent'
+            : isNext
+              ? 'Niveau suivant'
+              : done
+                ? `Record ${fmt(rec.bestScore)}`
+                : 'À jouer';
+        const side = !open ? `<span class="lk">${icon('lock')}</span>` : isNext ? '' : this.starsRow(lvl.id);
+        row.innerHTML = `<span class="n">${lvl.isBoss ? icon('skull') : lvl.number}</span><span class="t"><b>${lvl.name}</b><small>${sub}</small></span>${side}`;
+        if (isNext) {
+          const go = button(icon('play'), 'lv-go', () => actions.play(lvl, world));
+          go.setAttribute('aria-label', `Jouer ${lvl.name}`);
+          row.append(go);
+        }
+        if (open) row.addEventListener('click', () => showLevel(lvl));
+        else row.disabled = true;
+        list.append(row);
+      }
+      body.append(list);
+      this.swap(body);
     };
-    levels.forEach((l, i) => l.row.addEventListener('click', () => (i === current ? undefined : select(i))));
-    sheet.append(el('div', 'lvl-gap'), list);
-    // Le niveau proposé : le premier à finir, sinon le dernier ouvert.
-    const firstTodo = levels.findIndex((l) => l.open && !l.done);
-    const lastOpen = levels.reduce((k, l, i) => (l.open ? i : k), 0);
-    select(firstTodo >= 0 ? firstTodo : lastOpen);
+
+    const showLevel = (lvl: LevelEntry) => {
+      body.innerHTML = '';
+      const head = this.sheetHead(lvl.isBoss ? `Boss · ${world.name}` : `Niveau ${lvl.number} · ${world.name}`, lvl.name, close);
+      const back = button('‹', 'sh-back', showList);
+      back.setAttribute('aria-label', 'Tous les niveaux');
+      head.prepend(back);
+      body.append(head);
+      this.levelCard(body, lvl, world, actions, () => showLevel(lvl));
+      this.swap(body);
+    };
+
+    if (level) showLevel(level);
+    else showList();
+  }
+
+  /** Feuille du bas : un fond qui ferme au toucher, la feuille, sa poignée. */
+  private bottomSheet(onClose?: () => void): { sheet: HTMLElement; body: HTMLElement; close: () => void } {
+    const sheet = el('div', 'bsheet');
+    const scrim = el('div', 'bs-scrim');
+    const card = el('div', 'bs-card');
+    const body = el('div', 'bs-body');
+    card.append(el('i', 'bs-handle'), body);
+    sheet.append(scrim, card);
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      sheet.classList.add('closing');
+      window.setTimeout(() => sheet.remove(), 260);
+      onClose?.();
+    };
+    scrim.addEventListener('click', close);
+    // Glisser la poignée vers le bas ferme la feuille.
+    let y0: number | null = null;
+    card.addEventListener('pointerdown', (e) => {
+      if (card.scrollTop <= 0 && (e.target as HTMLElement).closest('.bs-handle, .sh')) y0 = e.clientY;
+    });
+    card.addEventListener('pointermove', (e) => {
+      if (y0 === null) return;
+      const dy = Math.max(0, e.clientY - y0);
+      card.style.transform = `translateY(${dy}px)`;
+    });
+    const release = (e: PointerEvent) => {
+      if (y0 === null) return;
+      const dy = e.clientY - y0;
+      y0 = null;
+      card.style.transform = '';
+      if (dy > 80) close();
+    };
+    card.addEventListener('pointerup', release);
+    card.addEventListener('pointercancel', release);
+    sheet.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.root.append(sheet);
+    return { sheet, body, close };
+  }
+
+  /** En-tête d'une feuille : sur-titre, titre, ✕. */
+  private sheetHead(kicker: string, title: string, close: () => void): HTMLElement {
+    const head = el('header', 'sh');
+    head.append(el('div', 'sh-t', `<small>${kicker}</small><h2>${title}</h2>`));
+    const x = button('✕', 'sh-x', close);
+    x.setAttribute('aria-label', 'Fermer');
+    head.append(x);
+    return head;
+  }
+
+  /** Le contenu d'une feuille change : il entre en glissant. */
+  private swap(body: HTMLElement): void {
+    body.classList.remove('in');
+    void body.offsetWidth;
+    body.classList.add('in');
+    body.parentElement?.scrollTo({ top: 0 });
   }
 
   /** Nombre de niveaux terminés, toutes ères confondues. */
@@ -373,6 +453,12 @@ export class Screens {
       max += STAR_KINDS.length;
     }
     return { got, max };
+  }
+
+  /** Les étoiles gagnées d'un niveau, toutes dorées (listes). */
+  private starsRow(levelId: string): string {
+    const n = this.progress.starCount(levelId);
+    return `<span class="lv-stars" aria-label="${n} étoiles sur ${STAR_KINDS.length}">${STAR_KINDS.map((_, k) => `<i class="${k < n ? 'on' : ''}">★</i>`).join('')}</span>`;
   }
 
   /** Les 5 étoiles d'un niveau, en petit. */
@@ -680,67 +766,51 @@ export class Screens {
 
   // ————————————————————————————————————— Fiche d'un niveau
   /**
-   * Fiche d'un niveau : ses 5 étoiles (objectif et prime), ses boulets,
-   * l'équipement (compagnon et boosts à emporter), et JOUER.
+   * Fiche d'un niveau : ses boulets, ses 5 étoiles (une ligne lisible chacune, avec le record),
+   * l'équipement à emporter (nommé), et JOUER.
    */
-  /** Le niveau choisi, ouvert sous sa ligne : ses boulets, les étoiles à gagner, l'équipement, et JOUER. */
-  private levelCard(card: HTMLElement, lvl: LevelEntry, world: WorldDef, actions: MenuActions, open: boolean, refresh: () => void): void {
-    card.innerHTML = '';
-    card.classList.remove('in');
-    void card.offsetWidth;
-    card.classList.add('in');
-    if (!lvl.load || !open) {
-      card.innerHTML = `<p class="lc-lock">${
-        !lvl.load ? `${icon('build')} En construction` : `${icon('lock')} ${lvl.isBoss ? 'Terminez les 4 niveaux' : 'Terminez le niveau précédent'}`
-      }</p>`;
-      return;
-    }
+  private levelCard(card: HTMLElement, lvl: LevelEntry, world: WorldDef, actions: MenuActions, refresh: () => void): void {
     const rec = this.progress.record(lvl.id);
-    const def = lvl.load();
+    const def = lvl.load?.();
     const limit = def ? timeGoal(def) : 0;
     const st = this.progress.stars(lvl.id);
     const ids = bouletIdsOf(lvl);
     const got = this.progress.freedBoulets(lvl.id);
     const freed = ids.filter((id) => got.has(id)).length;
-    const medal = this.progress.timeMedal(lvl.id);
-    const [gold, silver, bronze] = medalTimes(limit);
-    const sMedal = this.progress.scoreMedal(lvl.id);
-    const [sGold, sSilver, sBronze] = medalScores(lvl.scoreGoal ?? 0);
-    // Une ligne par étoile ; le chrono et le score visent leur prochain palier (sa couleur dit lequel).
+    const bronzeTime = medalTimes(limit)[2];
+    const bronzeScore = medalScores(lvl.scoreGoal ?? 0)[2];
+    const medal = (m: number) => (m ? `<i class="md ${MEDAL_CLASS[m]}" title="Médaille ${['', 'de bronze', 'd’argent', 'd’or'][m]}"></i>` : '');
+    const right: Partial<Record<StarKind, string>> = {
+      boulets: ids.length ? `<b>${freed}</b> / ${ids.length}` : '',
+      score: rec ? `${medal(this.progress.scoreMedal(lvl.id))}record <b>${fmt(rec.bestScore)}</b>` : '',
+      time: rec?.bestTime != null ? `${medal(this.progress.timeMedal(lvl.id))}record <b>${formatTime(rec.bestTime)}</b>` : '',
+    };
     const goals: Record<StarKind, string> = {
       clear: 'Atteindre le portail',
-      boulets: `Libérer tous les boulets <small>${freed} / ${ids.length}</small>`,
-      score:
-        sMedal >= 3
-          ? 'Score : <b class="t-gold">or</b>'
-          : `Score de <b class="${NEXT_CLASS[sMedal as 0 | 1 | 2]}">${fmt([sBronze, sSilver, sGold][sMedal]!)}</b>${rec ? ` <small>record ${fmt(rec.bestScore)}</small>` : ''}`,
+      boulets: ids.length > 1 ? `Libérer les ${ids.length} boulets` : 'Libérer le boulet',
+      score: `Score de ${fmt(bronzeScore)}`,
       perfect: 'Sans perdre de vie',
-      time:
-        medal >= 3
-          ? 'Chrono : <b class="t-gold">or</b>'
-          : `En moins de <b class="${NEXT_CLASS[medal as 0 | 1 | 2]}">${formatTime([bronze, silver, gold][medal]!, false)}</b>${
-              rec?.bestTime != null ? ` <small>record ${formatTime(rec.bestTime)}</small>` : ''
-            }`,
+      time: `En moins de ${formatTime(bronzeTime, false)}`,
     };
-    const tiered: Partial<Record<StarKind, number>> = { time: medal, score: sMedal };
-    card.innerHTML = `${this.portraitRow(lvl, 34)}
-      <ul class="goals">${STAR_KINDS.map((k) => {
-        const tier = tiered[k];
-        const on = tier !== undefined ? tier > 0 : st[k];
-        return `<li class="${on ? `on ${tier !== undefined ? MEDAL_CLASS[tier] : ''}` : ''}"><i class="star">★</i><span>${goals[k]}</span></li>`;
-      }).join('')}</ul>`;
+    const portraits = ids.length ? `<div class="lc-who">${this.portraitRow(lvl, 40)}<span>${freed} / ${ids.length} libéré${freed > 1 ? 's' : ''}</span></div>` : '';
+    card.insertAdjacentHTML(
+      'beforeend',
+      `${portraits}<ul class="lc-goals">${STAR_KINDS.map(
+        (k) => `<li class="${st[k] ? 'on' : ''}"><i class="star">★</i><span>${goals[k]}</span>${right[k] ? `<em>${right[k]}</em>` : ''}</li>`,
+      ).join('')}</ul>`,
+    );
 
     // Équipement, une fois débloqué : le compagnon (dès un chevalier délivré), les boosts (après les premiers niveaux).
     const kit = el('div', 'lc-kit');
     const knight = knightById(this.progress.data.activeKnight);
     if (this.progress.data.knights.length) {
-      const kb = button(
-        knight ? `<img src="${bouletIcon(30, 'happy', knight.color)}" alt="">` : '<span class="none-k">∅</span>',
-        'lc-opt knight',
-        () => this.wardrobe(actions, 'knight', refresh),
+      kit.append(
+        button(
+          `${knight ? `<img src="${bouletIcon(34, 'happy', knight.color)}" alt="">` : '<span class="none-k">∅</span>'}<span>${knight ? knight.name : 'Seul'}</span>`,
+          `lc-opt knight ${knight ? 'on' : ''}`,
+          () => this.wardrobe(actions, 'knight', refresh),
+        ),
       );
-      kb.setAttribute('aria-label', knight ? `Compagnon : ${knight.name}` : 'Choisir un compagnon');
-      kit.append(kb);
     }
     const owned = BOOSTS.some((b) => b.loadout && this.progress.boostCount(b.id) > 0);
     if (owned || this.completedCount() >= 3) {
@@ -748,23 +818,23 @@ export class Screens {
       for (const b of BOOSTS.filter((x) => x.loadout)) {
         const count = this.progress.boostCount(b.id);
         const on = loadout.includes(b.id);
-        const bb = button(
-          `<img src="${boostIcon(b.id, 34)}" alt=""><em>${count || '+'}</em>`,
-          `lc-opt ${on ? 'on' : ''} ${count ? '' : 'empty'}`,
-          () => {
-            if (!count) this.shop(refresh);
-            else {
-              this.progress.toggleLoadout(b.id);
-              refresh();
-            }
-          },
+        kit.append(
+          button(
+            `<img src="${boostIcon(b.id, 34)}" alt=""><span>${BOOST_SHORT[b.id] ?? b.name} <em>${count ? `×${count}` : '+'}</em></span>`,
+            `lc-opt ${on ? 'on' : ''} ${count ? '' : 'empty'}`,
+            () => {
+              if (!count) this.shop(refresh);
+              else {
+                this.progress.toggleLoadout(b.id);
+                refresh();
+              }
+            },
+          ),
         );
-        bb.setAttribute('aria-label', b.id);
-        kit.append(bb);
       }
     }
-    if (kit.childElementCount) card.append(kit);
-    card.append(button(`${icon('play')} JOUER`, 'primary lc-play', () => actions.play(lvl, world)));
+    if (kit.childElementCount) card.append(el('p', 'lc-label', 'Emporter'), kit);
+    card.append(button('JOUER', 'lc-play', () => actions.play(lvl, world)));
   }
 
   // ————————————————————————————————————— En jeu
