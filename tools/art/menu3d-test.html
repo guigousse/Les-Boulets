@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Salles 3D — essai</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+  // Essai des salles 3D (npx vite, puis /tools/art/menu3d-test.html) : glisser pour changer de salle.
+  import { Rooms3D } from '/src/ui/rooms3d.ts';
+  const c = document.getElementById('c');
+  const r = new Rooms3D(c, [{ id: 'repaire', tint: '#7a4a2a' }, { id: 'aztec', tint: '#8a8a70' }, { id: 'egypt', tint: '#c9a160' }]);
+  const fit = () => r.resize(innerWidth, innerHeight);
+  addEventListener('resize', fit); fit();
+  let off = Number(new URLSearchParams(location.search).get('o') ?? 1), x0 = null, o0 = 0;
+  r.setOffset(off);
+  window.setOffset = (o) => { off = o; r.setOffset(o); };
+  c.addEventListener('pointerdown', (e) => { x0 = e.clientX; o0 = off; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', (e) => { if (x0 === null) return; off = o0 - (e.clientX - x0) / innerWidth; r.setOffset(off); });
+  c.addEventListener('pointerup', () => { x0 = null; const to = Math.round(off), from = off, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 400); off = from + (to - from) * (1 - (1 - k) ** 3); r.setOffset(off); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
+</script></body></html>
