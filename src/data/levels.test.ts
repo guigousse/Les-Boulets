@@ -30,6 +30,11 @@ function validate(def: LevelDef): void {
     if (r.exit) {
       expect(i, `${r.id} a une sortie mais aucune salle au-dessus`).toBeLessThan(rooms.length - 1);
       if (r.exit.requires) expect(puzzles).toContain(r.exit.requires);
+      // Le passage central traverse la salle de base du dessus : il change de section.
+      if (r.exit.side === 'center') {
+        const s = def.sections.find((x) => x.rooms.includes(r))!;
+        expect(s.rooms[s.rooms.length - 1], `${r.id} : passage central hors du sommet de section`).toBe(r);
+      }
     }
     for (const e of r.elements) {
       if (e.type === 'door') expect(puzzles).toContain(e.puzzle);

@@ -99,7 +99,11 @@ src/
 Une sous-zone mesure 400 × 700 unités et possède sa paire de flippers. Les sous-zones sont **empilées** : le plafond de l’une est le plancher de la suivante.
 - Une **ouverture latérale au plafond** débouche dans le **couloir d’entrée** de la sous-zone du dessus. Un courant ascendant y aide le boulet quand le passage est ouvert.
 - Dans une même section, le boulet qui passe entre les flippers d’une sous-zone haute **retombe dans la sous-zone du dessous** par un trou central à sens unique. Il peut aussi redescendre par le couloir.
-- Entre deux sections, l’ouverture est fermée par une **porte** tant que l’énigme n’est pas résolue. Une fois ouverte, la porte devient à sens unique et renvoie le boulet vers le haut s’il retombe dessus (*kickback*). On ne revient donc jamais dans une section terminée.
+- Entre deux sections, l’ouverture est fermée par une **porte** tant que l’énigme n’est pas résolue. Une fois ouverte, la porte devient à sens unique et renvoie le boulet vers le haut s’il retombe dessus (*kickback*).
+- Le passage vers la section suivante se fait **sur le côté** ou **au centre** (`exit: { side: 'center' }`, seulement au sommet d’une section). La salle de base de la section suivante est **symétrique**, pentes et lance-pierres des deux côtés :
+  - sur le côté, le couloir d’arrivée traverse la pente par une trappe ; dès que le boulet en sort, la trappe **se referme complètement** et complète la pente ;
+  - au centre, un courant porte le boulet par l’entonnoir, entre les flippers ; une fois passé, l’entonnoir redevient la vidange.
+  Dans les deux cas, la porte du plafond de dessous est scellée : on ne revient jamais dans une section terminée.
 - La bille n’est **perdue** que sous les flippers de la sous-zone la plus basse de sa section.
 
 ### Ajouter un niveau

@@ -41,7 +41,14 @@ export function offfield(room: RuntimeRoom): Pt[][] {
       ? [[60, 525], [112, 600], [112, 622], [HOLE_X0 + 5, ROOM_H], [60, ROOM_H]]
       : [[20, 500], [112, 600], [112, 622], [HOLE_X0 + 5, ROOM_H], [20, ROOM_H]];
   const mirror = (p: Pt[]): Pt[] => p.map(([x, y]) => [ROOM_W - x, y] as Pt);
-  return [left(room.entry === 'left'), mirror(left(room.entry === 'right'))];
+  return [left(laneSide(room) === 'left'), mirror(left(laneSide(room) === 'right'))];
+}
+
+/** Côté où un couloir d'entrée creuse la pente : celui de la section, ou celui d'un passage encore ouvert. */
+export function laneSide(room: RuntimeRoom): 'left' | 'right' | undefined {
+  if (room.entry) return room.entry;
+  const p = room.passage;
+  return p && !p.sealed && p.side !== 'center' ? p.side : undefined;
 }
 
 export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palette): void {
@@ -86,7 +93,10 @@ export function paintRoom(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palett
     }
     gg.fillRect(0, 0, 20, ROOM_H);
     gg.fillRect(ROOM_W - 20, 0, 20, ROOM_H);
-    gg.fillRect(exit === 'left' ? 60 : 0, 0, ROOM_W - (exit ? 60 : 0), CEILING_Y);
+    if (exit === 'center') {
+      gg.fillRect(0, 0, HOLE_X0, CEILING_Y);
+      gg.fillRect(HOLE_X1, 0, ROOM_W - HOLE_X1, CEILING_Y);
+    } else gg.fillRect(exit === 'left' ? 60 : 0, 0, ROOM_W - (exit ? 60 : 0), CEILING_Y);
   });
   wallsAndHints(g, room, rt, pal, kind, table);
 }
@@ -135,6 +145,8 @@ function wallsAndHints(g: G, room: RuntimeRoom, rt: LevelRuntime, pal: Palette, 
   // 9. Murs en blocs de pierre.
   for (const s of rt.statics) {
     if (s.room !== room.index) continue;
+    // Parois du couloir d'un passage refermé : enfouies sous la pente.
+    if (s.role === 'lane' && room.passage?.sealed) continue;
     const ay = s.ay - room.originY;
     const by = s.by - room.originY;
     if (s.role === 'dropGate') {

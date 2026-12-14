@@ -7,7 +7,7 @@ import { makeFlipper, PhysicsWorld, segment } from '../core/physics';
 import { TABLE_TUNING } from './difficulty';
 import type { TableTuning } from './difficulty';
 import type { Flipper } from '../core/physics';
-import { buildShell, ROOM_H, ROOM_W } from '../data/geometry';
+import { buildShell, PASSAGE_CENTER_SEAL, PASSAGE_SIDE_SEAL, ROOM_H, ROOM_W } from '../data/geometry';
 import { coinPositions, GEAR_COINS, JAR_COINS } from '../data/coins';
 import type { RoomShell, ShellRole, Zone } from '../data/geometry';
 import type { ElementDef, FlowDir, HintIcon, LevelDef, RoomDef, SectionDef, Side } from '../data/types';
@@ -21,6 +21,7 @@ import { RedCoin, routeOf,
   Diverter,
   Door,
   ExitGate,
+  SectionPassage,
   Lever,
   Mirror,
   Hourglass,
@@ -89,6 +90,8 @@ export interface RuntimeRoom {
   entry: Side | undefined;
   /** Salle la plus basse de sa section : la bille y est perdue en passant sous les flippers. */
   isBase: boolean;
+  /** Arrivée depuis la section du dessous (salle de base des sections suivantes). */
+  passage: SectionPassage | null;
 }
 
 export interface RuntimeSection {
@@ -113,6 +116,8 @@ export interface Updraft {
   gate: ExitGate | null;
   /** Couloir d'entrée (côté) ; null pour l'aspiration d'une sortie au plafond. */
   lane: Side | null;
+  /** Courant d'arrivée d'un passage entre sections : il s'arrête une fois le passage refermé. */
+  passage?: SectionPassage;
 }
 
 export interface Current {
@@ -219,11 +224,17 @@ export class LevelRuntime {
     flat.forEach((f, i) => {
       const below = flat[i - 1];
       const above = flat[i + 1];
-      const entry = below?.room.exit?.side;
+      const from = below?.room.exit?.side;
+      const sameBelow = !!below && below.section === f.section;
+      // Dans une section, on monte par un couloir latéral ; d'une section à
+      // la suivante, par un passage qui se referme derrière le boulet.
+      const entry = sameBelow && from !== 'center' ? from : undefined;
+      const passage = !sameBelow ? from : undefined;
       const sameAbove = !!above && above.section === f.section;
       const exit = f.room.exit;
       const shell = buildShell({
         entry,
+        passage,
         exit: exit?.side,
         dropHole: sameAbove,
         exitGated: !!exit && (!!exit.requires || !sameAbove),
@@ -236,10 +247,18 @@ export class LevelRuntime {
         shell,
         entry,
         isBase: !below || below.section !== f.section,
+        passage: null,
       };
       this.rooms.push(room);
-      this.buildRoom(room, freed);
+      this.buildRoom(room, freed, f.section <= start);
     });
+    // La porte du plafond de la salle du dessous est scellée avec le passage.
+    for (const r of this.rooms) {
+      if (!r.passage) continue;
+      const gate = this.entities.find((e): e is ExitGate => e instanceof ExitGate && e.room === r.index - 1) ?? null;
+      r.passage.gate = gate;
+      if (gate && r.passage.sealed) gate.sealed = true;
+    }
 
     for (const e of this.entities) for (const c of e.colliders) this.world.colliders.push(c);
   }
@@ -268,11 +287,21 @@ export class LevelRuntime {
     }
   }
 
-  private buildRoom(room: RuntimeRoom, freed: ReadonlySet<string>): void {
+  private buildRoom(room: RuntimeRoom, freed: ReadonlySet<string>, passed: boolean): void {
     const oy = room.originY;
     const i = room.index;
     let gate: ExitGate | null = null;
+    const p = room.shell.passage;
+    if (p) {
+      const door = room.shell.segments.find((s) => s.role === 'door');
+      const sealY = p.side === 'center' ? PASSAGE_CENTER_SEAL : PASSAGE_SIDE_SEAL;
+      // Une reprise au checkpoint de cette section : le passage est déjà franchi.
+      room.passage = new SectionPassage(i, p.side, oy, sealY, door ? [door.ax, door.ay + oy, door.bx, door.by + oy] : null, passed);
+      this.entities.push(room.passage);
+      this.updrafts.push({ zone: { ...p.updraft, y0: p.updraft.y0 + oy, y1: p.updraft.y1 + oy }, room: i, gate: null, lane: null, passage: room.passage });
+    }
     for (const s of room.shell.segments) {
+      if (s.role === 'door') continue;
       if (s.role === 'sling') this.entities.push(new Sling(i, s.ax, s.ay + oy, s.bx, s.by + oy));
       else if (s.role === 'exitGate') {
         gate = new ExitGate(i, s.ax, s.ay + oy, s.bx, s.by + oy, room.def.exit?.requires, !!room.def.exit?.startOpen);
@@ -644,6 +673,6 @@ export class LevelRuntime {
   }
 
   updraftActive(u: Updraft): boolean {
-    return !u.gate || u.gate.isOpen;
+    return (!u.gate || u.gate.isOpen) && (!u.passage || !u.passage.sealed);
   }
 }

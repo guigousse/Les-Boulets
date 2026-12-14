@@ -53,7 +53,7 @@ export function level1(): LevelDef {
               { type: 'bumper', x: 200, y: 280, r: 20 },
               { type: 'cage', bouletId: 'b2', x: 320, y: 100, hp: 2 },
               { type: 'coins', path: [65, 420, 65, 300, 80, 160], n: 5 },
-              { type: 'coins', path: [335, 420, 335, 200], n: 4 },
+              { type: 'coins', path: [340, 420, 340, 200], n: 4 },
               { type: 'hint', x: 200, y: 440, text: 'Allume les 3 soleils', icon: 'target' },
             ],
           },

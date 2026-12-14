@@ -1701,7 +1701,9 @@ export class GameSession {
     const escaped =
       !Number.isFinite(b.x) || !Number.isFinite(b.y) || b.x < -20 || b.x > ROOM_W + 20 || b.y > ROOM_H + 40 || b.y < rt.topY - 60;
     if (escaped) this.escapes++;
-    const overHole = room.isBase && b.x > HOLE_X0 - 60 && b.x < HOLE_X1 + 60;
+    // Le boulet qui remonte par un passage central, entre les flippers, n'est pas perdu.
+    const arriving = room.passage?.side === 'center' && !room.passage.sealed;
+    const overHole = room.isBase && !arriving && b.x > HOLE_X0 - 60 && b.x < HOLE_X1 + 60;
     // Bouclier du Soleil : la barrière renvoie le boulet vers les flippers.
     if (this.shieldTime > 0 && overHole && local > SHIELD_Y && b.vy > 0) {
       if (this.shieldBounce(b, room.originY)) return;

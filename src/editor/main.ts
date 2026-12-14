@@ -366,7 +366,7 @@ function drawOverlay(): void {
     const id = ownerLink(owner, room);
     const from =
       owner === 'exit'
-        ? { x: room.exit?.side === 'left' ? 40 : 360, y: 40 + oy }
+        ? { x: room.exit?.side === 'left' ? 40 : room.exit?.side === 'center' ? 200 : 360, y: 40 + oy }
         : (() => {
             const h = room.elements[owner] && handlesFor(room.elements[owner]!)[0];
             return h ? { x: h.x, y: h.y + oy } : null;
@@ -1294,10 +1294,11 @@ function renderRoomTab(body: HTMLElement): void {
   row('Identifiant', id);
   row(
     'Sortie (haut)',
-    select<'left' | 'right' | 'none'>(
+    select<'left' | 'right' | 'center' | 'none'>(
       [
         ['left', 'À gauche'],
         ['right', 'À droite'],
+        ['center', 'Au centre (section suivante)'],
         ['none', 'Aucune'],
       ],
       room.exit?.side ?? 'none',

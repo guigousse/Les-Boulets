@@ -931,6 +931,8 @@ export class Door extends Entity {
 export class ExitGate extends Entity {
   readonly kind = 'exitGate';
   open = 0;
+  /** Passage vers la section suivante franchi : la porte se referme pour de bon. */
+  sealed = false;
   readonly seg: SegmentCollider;
   constructor(room: number, ax: number, ay: number, bx: number, by: number, public requires: string | undefined, public startOpen = false) {
     super(room, (ax + bx) / 2, (ay + by) / 2);
@@ -941,7 +943,7 @@ export class ExitGate extends Entity {
   }
   override update(dt: number, h: Hooks): void {
     super.update(dt, h);
-    const shouldOpen = !this.requires || h.isSolved(this.requires) !== this.startOpen;
+    const shouldOpen = !this.sealed && (!this.requires || h.isSolved(this.requires) !== this.startOpen);
     if (!shouldOpen && this.open > 0) {
       // Elle se referme (énigme ou levier qui l'inverse).
       if (this.open >= 1) h.sfx('gate');
@@ -963,6 +965,55 @@ export class ExitGate extends Entity {
       this.seg.kick = 950;
       this.seg.restitution = 0;
     }
+  }
+}
+
+/**
+ * Passage vers une nouvelle section, côté salle d'arrivée. Ouvert tant que le
+ * boulet ne l'a pas franchi ; dès qu'il est passé, il se referme derrière lui :
+ * sur le côté, la trappe complète la pente (le plateau redevient symétrique) ;
+ * au centre, l'entonnoir redevient la vidange. La porte du plafond de la
+ * salle du dessous est scellée.
+ */
+export class SectionPassage extends Entity {
+  readonly kind = 'passage';
+  /** Fermeture (0 → 1), pour l'animation. */
+  shut = 0;
+  /** Porte du plafond de la salle du dessous. */
+  gate: ExitGate | null = null;
+  readonly door: SegmentCollider | null;
+  constructor(
+    room: number,
+    public side: 'left' | 'right' | 'center',
+    /** Ordonnée monde du haut de la salle d'arrivée. */
+    public originY: number,
+    /** Ordonnée locale au-dessus de laquelle le boulet est passé. */
+    public sealY: number,
+    door: [number, number, number, number] | null,
+    public sealed: boolean,
+  ) {
+    super(room, side === 'left' ? 40 : side === 'right' ? 360 : 200, originY + sealY);
+    this.door = door ? this.own(segment(door[0], door[1], door[2], door[3], { thickness: 4, restitution: 0.4 })) : null;
+    if (sealed) this.shut = 1;
+    if (this.door) this.door.active = sealed;
+  }
+  override update(dt: number, h: Hooks): void {
+    super.update(dt, h);
+    if (this.sealed) {
+      this.shut = Math.min(1, this.shut + dt * 3);
+      return;
+    }
+    const b = h.ballPos();
+    const ly = b.y - this.originY;
+    if (b.frozen || ly < 0 || ly > this.sealY) return;
+    this.seal();
+    h.sfx('gate');
+    h.shake(3);
+  }
+  seal(): void {
+    this.sealed = true;
+    if (this.door) this.door.active = true;
+    if (this.gate) this.gate.sealed = true;
   }
 }
 
@@ -2671,6 +2722,7 @@ export type AnyEntity =
   | CrackedWall
   | Door
   | ExitGate
+  | SectionPassage
   | Portal
   | BossEntity;
 

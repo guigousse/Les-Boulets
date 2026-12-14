@@ -302,8 +302,15 @@ export type PuzzleDef =
    */
   | { id: string; kind: 'sequence'; targets: string[]; rearmAfter?: number };
 
+/** Côté d'une sortie au plafond ; `center` : passage central vers la section suivante. */
+export type ExitSide = Side | 'center';
+
 export interface CeilingExit {
-  side: Side;
+  /**
+   * Côté de l'ouverture. Au centre, elle ne peut mener qu'à la section
+   * suivante : le boulet remonte entre les flippers de la salle du dessus.
+   */
+  side: ExitSide;
   /** Énigme à résoudre pour ouvrir la porte ; absente = passage déjà ouvert. */
   requires?: string;
   /** La porte commence ouverte : l'énigme (ou le levier) la ferme. */

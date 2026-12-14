@@ -15,6 +15,7 @@ import { BOSS_PHASES, SLAM_RANGE, SLAM_WINDUP,
   CrackedWall,
   Door,
   ExitGate,
+  SectionPassage,
   JAMMER_CHARGED,
   JAMMER_CYCLE,
   Jammer,
@@ -91,7 +92,7 @@ import { fireLevel, SKIN_TRAIL_MULT } from '../game/scoring';
 import type { Mood } from './boulet';
 import type { Finish } from '../data/boulets';
 import { Camera } from './camera';
-import { castleTile, desertTile, isEgyptLevel, isMedievalLevel, jungleTile, leaf, paintRoom, rng, stoneWall } from './decor';
+import { castleTile, desertTile, isEgyptLevel, isMedievalLevel, jungleTile, laneSide, leaf, paintRoom, rng, stoneWall } from './decor';
 import type { Kind } from './decor';
 import { drawRampDeck, drawRampMouth, drawSecret } from './ramps';
 import * as B from './bosses';
@@ -112,7 +113,7 @@ const ROUND_TARGETS = new Set<string>(['glyph', 'eclipse', 'ankh', 'eye', 'cryst
 export class WorldRenderer {
   readonly camera = new Camera();
   readonly particles = new Particles();
-  private bgCache = new Map<number, HTMLCanvasElement>();
+  private bgCache = new Map<string, HTMLCanvasElement>();
   private jungleCache = new Map<string, HTMLCanvasElement>();
   private bgScale = 0;
   private runtimeRef: LevelRuntime | null = null;
@@ -277,7 +278,9 @@ export class WorldRenderer {
 
   // ————————————————————————————————————— Décor
   private background(room: RuntimeRoom, rt: LevelRuntime): HTMLCanvasElement {
-    const hit = this.bgCache.get(room.index);
+    // Le décor change quand le passage d'arrivée se referme.
+    const key = `${room.index}${room.passage?.sealed ? 's' : ''}`;
+    const hit = this.bgCache.get(key);
     if (hit) return hit;
     const c = document.createElement('canvas');
     c.width = Math.ceil(ROOM_W * this.bgScale);
@@ -285,7 +288,7 @@ export class WorldRenderer {
     const g = c.getContext('2d')!;
     g.scale(this.bgScale, this.bgScale);
     paintRoom(g, room, rt, this.pal(rt, room));
-    this.bgCache.set(room.index, c);
+    this.bgCache.set(key, c);
     return c;
   }
 
@@ -597,8 +600,9 @@ export class WorldRenderer {
         ctx.stroke();
       }
     }
-    if (r.entry) {
-      const x = r.entry === 'left' ? 40 : 360;
+    const lane = laneSide(r);
+    if (lane) {
+      const x = lane === 'left' ? 40 : 360;
       ctx.fillStyle = pal.gold;
       ctx.globalAlpha = 0.5;
       ctx.fillRect(x - 18, r.originY + LANE_TOP - 4, 36, 4);
@@ -613,7 +617,8 @@ export class WorldRenderer {
       const reached = s.currentSection >= sec.index;
       const pal = this.pal(s.runtime, r);
       for (const x of [40, 360]) {
-        if (r.entry && ((r.entry === 'left' && x < 200) || (r.entry === 'right' && x > 200))) continue;
+        const lane = laneSide(r);
+        if (lane && ((lane === 'left' && x < 200) || (lane === 'right' && x > 200))) continue;
         const y = r.originY + 462;
         // Brasero de pierre.
         ctx.fillStyle = pal.wallDark;
@@ -810,6 +815,7 @@ export class WorldRenderer {
     if (e instanceof Bumper) return this.drawBumper(ctx, e, pal);
     if (e instanceof Sling) return this.drawSling(ctx, e, pal);
     if (e instanceof ExitGate) return this.drawGate(ctx, e, pal);
+    if (e instanceof SectionPassage) return this.drawPassage(ctx, e, pal);
     if (e instanceof Door) return this.drawDoor(ctx, e, pal);
     if (e instanceof Portal) return this.drawPortal(ctx, e, pal);
     if (e instanceof Sluice) return this.drawSluice(ctx, e, s, pal);
@@ -2214,6 +2220,15 @@ export class WorldRenderer {
       ctx.closePath();
       ctx.fill();
     }
+  }
+
+  /** Trappe d'un passage latéral : elle glisse depuis le mur et complète la pente. */
+  private drawPassage(ctx: CanvasRenderingContext2D, p: SectionPassage, pal: Palette): void {
+    const d = p.door;
+    if (!d || p.shut <= 0) return;
+    const k = 1 - Math.pow(1 - p.shut, 3);
+    stoneWall(ctx, d.ax, d.ay, d.ax + (d.bx - d.ax) * k, d.ay + (d.by - d.ay) * k, pal, false, this.kind);
+    if (p.shut < 1) this.glow(ctx, (d.ax + d.bx) / 2, (d.ay + d.by) / 2, 50 * (1 - p.shut), 'rgba(255,212,92,0.55)');
   }
 
   /** Portail : porte du soleil à rayons, tourbillon doré une fois éveillée. */
