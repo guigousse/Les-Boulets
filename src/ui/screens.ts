@@ -7,7 +7,6 @@ import { KNIGHTS, knightById } from '../data/knights';
 import type { LevelDef, LevelEntry, WorldDef } from '../data/types';
 import { bossOf, bouletIdsOf, WORLDS } from '../data/worlds';
 import { applyEra, eraLook } from './eras';
-import { CAP, ERA_STORY, FOOT, GATE, mapLayout, paintLevelScene, pathSvg, SLOT, starAngle } from './adventure';
 import type { Progress, RecordFlags } from '../game/progress';
 import { timeGoal } from '../game/session';
 import type { CompletionBreakdown } from '../game/session';
@@ -156,10 +155,10 @@ export class Screens {
     const play = button(
       `<span class="pl">${done ? 'CONTINUER' : 'JOUER'}</span>${next ? `<small>${done ? `Ère ${next.world.number} · ` : ''}${next.level.name}</small>` : ''}`,
       'primary play-btn',
-      () => (next ? actions.play(next.level, next.world) : this.map(actions)),
+      () => (next ? actions.play(next.level, next.world) : this.eras(actions)),
     );
     this.root.append(play);
-    this.root.append(button('Carte de l’aventure', 'ghost map-btn', () => this.map(actions)));
+    if (done) this.root.append(button('Carte des ères', 'ghost map-btn', () => this.eras(actions)));
     if (!done) return;
 
     const talent = TALENTS.find((t) => t.stars > stars);
@@ -232,224 +231,78 @@ export class Screens {
     card.append(act);
   }
 
-  // ————————————————————————————————————— Carte de l'aventure
-  /** Ancien choix des ères : la carte de l'aventure, ouverte sur l'ère en cours. */
+  // ————————————————————————————————————— Choix de l'ère
+  /** Une carte illustrée par ère, grisée tant qu'elle est verrouillée. */
   eras(actions: MenuActions): void {
-    this.map(actions);
-  }
-
-  /** Ancien menu d'une ère : la carte, centrée sur cette ère. */
-  era(world: WorldDef, actions: MenuActions): void {
-    this.map(actions, world.id);
-  }
-
-  /**
-   * Carte de l'aventure : un chemin qui remonte le temps, de la jungle aztèque
-   * jusqu'aux étoiles. Chaque niveau est un cercle entouré de ses 5 étoiles,
-   * posé sur le tableau de son lieu ; une faille temporelle ouvre chaque ère et
-   * raconte la suite de l'histoire. Toucher un cercle ouvre la fiche du niveau.
-   * `focus` : une ère ou un niveau à montrer (sinon, le prochain niveau à jouer).
-   */
-  map(actions: MenuActions, focus?: string): void {
     this.clear();
-    this.root.className = 'screen menu adventure';
-    const layout = mapLayout(WORLDS);
-    const next = this.nextLevel(actions);
+    applyEra(this.root, null);
+    this.root.className = 'screen menu home';
 
-    const top = el('header', 'adv-top');
+    const top = el('header', 'era-top');
     top.append(button('‹ Menu', 'small back', () => this.home(actions)));
-    const title = el('div', 'adv-title');
-    top.append(title);
+    top.append(el('span', 'era-top-title', 'Les ères'));
     top.append(this.walletButton(actions));
     this.root.append(top);
 
-    const track = el('div', 'adv-track');
-    track.style.height = `${layout.height}px`;
-
-    // Décor : un chapitre par ère (sa couleur), puis le tableau de chaque niveau.
-    for (const era of layout.eras) {
-      const ch = el('div', `adv-era ${actions.isWorldUnlocked(era.world.id) ? '' : 'locked'}`);
-      ch.style.top = `${era.top}px`;
-      ch.style.height = `${era.bottom - era.top}px`;
-      ch.style.background = eraLook(era.world.id).vars.bg;
-      track.append(ch);
-    }
-    const scenes: { canvas: HTMLCanvasElement; lvl: LevelEntry }[] = [];
-    for (const n of layout.nodes) {
-      const canvas = document.createElement('canvas');
-      canvas.className = `adv-scene ${actions.isWorldUnlocked(n.world.id) ? '' : 'locked'}`;
-      canvas.style.top = `${n.y - SLOT / 2 - 50}px`;
-      canvas.style.height = `${SLOT + 100}px`;
-      track.append(canvas);
-      if (n.lvl.load) scenes.push({ canvas, lvl: n.lvl });
-    }
-
-    // Les failles temporelles, avec le récit de chaque ère.
-    layout.eras.forEach((era, i) => track.append(this.eraGate(era.world, era.gateY, i, actions)));
-
-    // Fin du voyage, tout en haut.
-    const allBeaten = WORLDS.every((w) => this.progress.worldStatus(w).bossBeaten);
-    const cap = el('div', `adv-cap ${allBeaten ? 'won' : ''}`);
-    cap.style.top = `${CAP / 2}px`;
-    cap.innerHTML = allBeaten
-      ? `<b>Fin du voyage</b><span>Tous les âges sont libérés. Les boulets rentrent à la maison !</span>`
-      : `<b>Au bout du temps…</b><span>La maison des boulets. Libérez-les tous pour les y ramener.</span>`;
-    track.append(cap);
-
-    track.insertAdjacentHTML('beforeend', pathSvg(layout, (lvl) => !!this.progress.record(lvl.id)?.completed));
-
-    // Les niveaux.
-    const nodeEls = new Map<string, HTMLElement>();
-    for (const n of layout.nodes) {
-      const node = this.mapNode(n.lvl, n.world, actions, next?.level.id === n.lvl.id);
-      node.style.left = `${n.x}%`;
-      node.style.top = `${n.y}px`;
-      nodeEls.set(n.lvl.id, node);
-      track.append(node);
-    }
-    this.root.append(track);
-
-    // Les tableaux ne sont peints qu'à l'approche (25 scènes, c'est trop d'un coup).
-    const paint = (c: HTMLCanvasElement) => {
-      const s = scenes.find((x) => x.canvas === c);
-      if (s && !c.dataset.painted) {
-        c.dataset.painted = '1';
-        paintLevelScene(c, s.lvl);
-      }
-    };
-    if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const e of entries)
-            if (e.isIntersecting) {
-              paint(e.target as HTMLCanvasElement);
-              io.unobserve(e.target);
+    const list = el('div', 'eras');
+    let focus: HTMLElement | null = null;
+    WORLDS.forEach((world, i) => {
+      const open = actions.isWorldUnlocked(world.id);
+      const st = this.progress.worldStatus(world);
+      const look = eraLook(world.id);
+      const card = el('button', `era-card ${open ? '' : 'locked'} ${st.levelsPlayable ? '' : 'soon'}`);
+      card.style.setProperty('--card-scene', look.scene);
+      card.style.setProperty('--card-band', look.band);
+      card.style.setProperty('--card-frame', look.vars.frame);
+      card.style.setProperty('--card-title', look.vars.title);
+      card.style.setProperty('--card-shadow', look.vars.titleShadow);
+      let body: string;
+      if (open && st.levelsPlayable) {
+        const pct = st.total ? Math.round((st.freed / st.total) * 100) : 0;
+        const ws = this.worldStars(world);
+        body = `
+          <div class="era-progress"><i style="width:${pct}%"></i></div>
+          <div class="era-meta">
+            <span><img src="${bouletIcon(14)}" alt=""> ${st.freed} / ${st.total}</span>
+            <span><i class="star">★</i> ${ws.got} / ${ws.max}</span>
+            <span>${st.levelsDone} / ${st.levelsPlayable} niveaux</span>
+            <span>${st.bossBeaten ? `${icon('skull')} Boss vaincu` : `${icon('skull')} Boss à vaincre`}</span>
+          </div>`;
+      } else if (open) {
+        body = `<div class="era-lock soon">${icon('build')} En construction : bientôt jouable</div>`;
+      } else {
+        const prev = WORLDS[i - 1]!;
+        const ps = this.progress.worldStatus(prev);
+        const boss = bossOf(prev);
+        body = `
+          <div class="era-lock">
+            <b>${icon('lock')} Pour ouvrir cette ère :</b>
+            <span class="${ps.bossBeaten ? 'ok' : ''}">${ps.bossBeaten ? icon('check') : icon('skull')} Vaincre ${lowerArticle(boss?.name ?? 'le boss')}</span>
+            ${
+              ps.total
+                ? `<span class="${ps.freed >= ps.quota ? 'ok' : ''}">${ps.freed >= ps.quota ? '✓' : '◯'} Secourir ${ps.quota} boulets (${Math.min(ps.freed, ps.quota)} / ${ps.quota})</span>`
+                : '<span>◯ Secourir la moitié de ses boulets</span>'
             }
-        },
-        { root: this.root, rootMargin: '700px 0px' },
-      );
-      for (const s of scenes) io.observe(s.canvas);
-    } else for (const s of scenes) paint(s.canvas);
-
-    // L'ère au centre de l'écran donne ses couleurs et son nom au bandeau.
-    let shown = '';
-    const sync = () => {
-      const mid = this.root.scrollTop - track.offsetTop + this.root.clientHeight / 2;
-      const era = layout.eras.find((e) => mid >= e.top && mid < e.bottom) ?? (mid < layout.eras.at(-1)!.top ? layout.eras.at(-1)! : layout.eras[0]!);
-      if (era.world.id === shown) return;
-      shown = era.world.id;
-      applyEra(this.root, shown);
-      const ws = this.worldStars(era.world);
-      title.innerHTML = `<small>Ère ${era.world.number} · ${era.world.era}</small><b>${era.world.name}</b><span><i class="star">★</i> ${ws.got} / ${ws.max}</span>`;
-    };
-    let ticking = false;
-    this.root.addEventListener('scroll', () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        ticking = false;
-        sync();
-      });
-    });
-
-    // On ouvre sur le niveau demandé, l'ère demandée, ou le prochain niveau à jouer.
-    const era = focus ? layout.eras.find((e) => e.world.id === focus) : undefined;
-    const target = (focus && nodeEls.get(focus)) || (era ? undefined : next && nodeEls.get(next.level.id));
-    const y = target ? parseFloat(target.style.top) : era ? (era.top + era.bottom) / 2 : layout.height - FOOT - GATE;
-    this.root.scrollTop = Math.max(0, track.offsetTop + y - this.root.clientHeight / 2);
-    sync();
-  }
-
-  /** Un niveau sur la carte : cercle, étoiles en arc, nom et boulets captifs. */
-  private mapNode(lvl: LevelEntry, world: WorldDef, actions: MenuActions, current: boolean): HTMLElement {
-    const rec = this.progress.record(lvl.id);
-    const unlocked = !!lvl.load && actions.isUnlocked(lvl.id);
-    const node = el('div', `adv-node ${lvl.isBoss ? 'boss' : ''} ${unlocked ? '' : 'locked'} ${rec?.completed ? 'done' : ''} ${current ? 'current' : ''}`);
-    const st = this.progress.stars(lvl.id);
-    const medal: Partial<Record<StarKind, string>> = {
-      time: MEDAL_CLASS[this.progress.timeMedal(lvl.id)],
-      score: MEDAL_CLASS[this.progress.scoreMedal(lvl.id)],
-    };
-    const starsHtml = STAR_KINDS.map((k, i) => {
-      const a = (starAngle(i, STAR_KINDS.length) * Math.PI) / 180;
-      return `<i class="${st[k] ? `on ${medal[k] ?? ''}` : ''}" style="--sx:${Math.cos(a).toFixed(3)};--sy:${Math.sin(a).toFixed(3)}" title="${STAR_LABEL[k]}">★</i>`;
-    }).join('');
-    const skin = this.progress.activeSkin();
-    const face = lvl.isBoss ? icon('skull') : `<span>${lvl.number}</span>`;
-    node.innerHTML = `
-      ${unlocked || rec ? `<div class="adv-stars">${starsHtml}</div>` : ''}
-      <button class="adv-dot" aria-label="${lvl.name}">${unlocked ? face : icon('lock')}</button>
-      ${current ? `<img class="adv-me" src="${skin ? bouletPortrait(46, skin.look, { mood: 'happy' }) : bouletIcon(46, 'happy')}" alt="">` : ''}
-      <div class="adv-label">
-        <b>${lvl.isBoss ? 'Boss · ' : ''}${lvl.name}</b>
-        ${!lvl.load ? '<small>En construction</small>' : unlocked && lvl.introduces && !rec?.completed ? `<small class="new">${lvl.introduces}</small>` : ''}
-        ${unlocked ? this.portraitRow(lvl, 20) : ''}
-      </div>`;
-    node.querySelector('.adv-dot')!.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (unlocked) return this.levelDetail(lvl, world, actions);
-      // Verrouillé : il tremble et dit pourquoi.
-      node.classList.remove('nope');
-      void node.offsetWidth;
-      node.classList.add('nope');
-      node.querySelector('.adv-why')?.remove();
-      const why = !lvl.load
-        ? 'Bientôt jouable'
-        : !actions.isWorldUnlocked(world.id)
-          ? 'Ère verrouillée'
-          : lvl.isBoss
-            ? 'Terminez les 4 niveaux'
-            : 'Terminez le niveau précédent';
-      const tip = el('span', 'adv-why', `${icon('lock')} ${why}`);
-      node.append(tip);
-      setTimeout(() => tip.remove(), 1800);
-    });
-    return node;
-  }
-
-  /** Faille temporelle à l'entrée d'une ère : son récit, son avancement, ou ce qu'il faut pour l'ouvrir. */
-  private eraGate(world: WorldDef, y: number, i: number, actions: MenuActions): HTMLElement {
-    const open = actions.isWorldUnlocked(world.id);
-    const st = this.progress.worldStatus(world);
-    const look = eraLook(world.id);
-    const gate = el('section', `adv-gate ${open ? '' : 'locked'}`);
-    gate.style.top = `${y}px`;
-    gate.style.setProperty('--scene', look.scene);
-    gate.style.setProperty('--g-frame', look.vars.frame);
-    gate.style.setProperty('--g-title', look.vars.title);
-    gate.style.setProperty('--g-shadow', look.vars.titleShadow);
-    let body: string;
-    if (open) {
-      const ws = this.worldStars(world);
-      const pct = st.total ? Math.round((st.freed / st.total) * 100) : 0;
-      body = `<p class="story">${ERA_STORY[world.id] ?? ''}</p>
-        <div class="era-progress"><i style="width:${pct}%"></i></div>
-        <div class="gate-meta">
-          <span><img src="${bouletIcon(14)}" alt=""> ${st.freed} / ${st.total}</span>
-          <span><i class="star">★</i> ${ws.got} / ${ws.max}</span>
-          <span class="${st.bossBeaten ? 'ok' : ''}">${icon(st.bossBeaten ? 'check' : 'skull')} ${st.bossBeaten ? 'Boss vaincu' : 'Boss à vaincre'}</span>
-        </div>
-        ${this.eraPrizeLine(world, st.freed, st.total)}`;
-    } else {
-      const prev = WORLDS[i - 1]!;
-      const ps = this.progress.worldStatus(prev);
-      const boss = bossOf(prev);
-      body = `<p class="story">${ERA_STORY[world.id] ?? ''}</p>
-        <div class="era-lock">
-          <b>${icon('lock')} Pour ouvrir cette faille :</b>
-          <span class="${ps.bossBeaten ? 'ok' : ''}">${ps.bossBeaten ? icon('check') : icon('skull')} Vaincre ${lowerArticle(boss?.name ?? 'le boss')}</span>
-          <span class="${ps.freed >= ps.quota ? 'ok' : ''}">${ps.freed >= ps.quota ? '✓' : '◯'} Secourir ${ps.quota} boulets (${Math.min(ps.freed, ps.quota)} / ${ps.quota})</span>
+            <small>dans l’ère ${prev.name}</small>
+          </div>`;
+      }
+      card.innerHTML = `
+        <div class="era-art"></div>
+        <div class="era-band"></div>
+        <div class="era-body">
+          <p class="era-kicker">Ère ${world.number} · ${world.era}</p>
+          <h2>${world.name}</h2>
+          ${body}
         </div>`;
-    }
-    gate.innerHTML = `
-      <div class="rift" aria-hidden="true"></div>
-      <div class="gate-card">
-        <div class="gate-art"></div>
-        <p class="era-kicker">Ère ${world.number} · ${world.era}</p>
-        <h2>${world.name}</h2>
-        ${body}
-      </div>`;
-    return gate;
+      if (open) {
+        card.addEventListener('click', () => this.era(world, actions));
+        if (st.levelsPlayable && (!focus || st.levelsDone < st.levelsPlayable)) focus = focus ?? card;
+      } else card.setAttribute('aria-disabled', 'true');
+      list.append(card);
+    });
+    this.root.append(list);
+    const target = focus as HTMLElement | null;
+    if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest' }));
   }
 
   private worldStars(world: WorldDef): { got: number; max: number } {
@@ -461,6 +314,81 @@ export class Screens {
       max += STAR_KINDS.length;
     }
     return { got, max };
+  }
+
+  // ————————————————————————————————————— Menu d'une ère
+  /** Les niveaux d'une ère, dans son décor, avec l'avancement vers l'ère suivante. */
+  era(world: WorldDef, actions: MenuActions): void {
+    this.clear();
+    applyEra(this.root, world.id);
+    this.root.className = `screen menu era-screen era-${world.id}`;
+    const st = this.progress.worldStatus(world);
+    const next = WORLDS[WORLDS.indexOf(world) + 1];
+
+    const top = el('header', 'era-top');
+    top.append(button('‹ Ères', 'small back', () => this.eras(actions)));
+    const ws = this.worldStars(world);
+    top.append(el('span', 'era-top-title', `Ère ${world.number} · <i class="star">★</i> ${ws.got} / ${ws.max}`));
+    top.append(this.walletButton(actions));
+    this.root.append(top);
+
+    const hero = el('div', 'era-hero');
+    hero.innerHTML = `
+      <div class="era-art"></div>
+      <div class="era-hero-text"><p class="era-kicker">${world.era}</p><h1>${world.name}</h1></div>`;
+    this.root.append(hero);
+
+    if (!st.levelsPlayable) this.root.append(el('p', 'era-soon', `${icon('build')}` + ' Cette ère est en construction : ses niveaux arrivent bientôt.'));
+    if (st.levelsPlayable) {
+      const pct = st.total ? (st.freed / st.total) * 100 : 0;
+      const mark = st.total ? (st.quota / st.total) * 100 : 50;
+      const goal = el('div', 'era-goal');
+      goal.innerHTML = `
+        <div class="goal-row"><span><img src="${bouletIcon(16)}" alt=""> <b>${st.freed}</b> / ${st.total} boulets secourus</span>
+        <span class="${st.bossBeaten ? 'ok' : ''}">${st.bossBeaten ? `${icon('check')} Boss vaincu` : `${icon('skull')} Boss à vaincre`}</span></div>
+        <div class="goal-bar"><i style="width:${pct}%"></i><em style="left:${mark}%"></em></div>
+        <p class="goal-hint">${
+          !next
+            ? 'Dernière ère : libérez-les tous !'
+            : this.progress.allErasOpen || (st.bossBeaten && st.freed >= st.quota)
+              ? `✓ Ère suivante ouverte : <b>${next.name}</b>`
+              : `Pour ouvrir <b>${next.name}</b> : vaincre le boss et secourir <b>${st.quota}</b> boulets.`
+        }</p>
+        ${this.eraPrizeLine(world, st.freed, st.total)}`;
+      this.root.append(goal);
+    }
+
+    const path = el('div', 'path');
+    let focus: HTMLElement | null = null;
+    for (const lvl of world.levels) {
+      const rec = this.progress.record(lvl.id);
+      const unlocked = !!lvl.load && actions.isUnlocked(lvl.id);
+      const node = el('button', `node ${unlocked ? '' : 'locked'} ${lvl.isBoss ? 'boss' : ''} ${rec?.completed ? 'done' : ''}`);
+      const status = !lvl.load
+        ? 'En construction'
+        : unlocked
+          ? rec?.completed
+            ? `Record ${fmt(rec.bestScore)}`
+            : 'À jouer'
+          : lvl.isBoss
+            ? `${icon('lock')} Terminez les 4 niveaux`
+            : `${icon('lock')} Terminez le niveau précédent`;
+      node.innerHTML = `
+        <div class="num">${lvl.isBoss ? icon('skull') : lvl.number}</div>
+        <div class="info">
+          <div class="name">${lvl.name}</div>
+          <div class="sub">${lvl.load && unlocked ? `${this.starsMini(lvl.id)} ` : ''}${status}</div>
+          ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
+          ${unlocked ? this.portraitRow(lvl, 30) : ''}
+        </div>
+        ${unlocked ? `<span class="go">${icon('play')}</span>` : ''}`;
+      if (unlocked) node.addEventListener('click', () => this.levelDetail(lvl, world, actions));
+      if (unlocked && !rec?.completed && !focus) focus = node;
+      path.append(node);
+    }
+    this.root.append(path);
+    const target = focus as HTMLElement | null;
+    if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
   }
 
   /** Les 5 étoiles d'un niveau, en petit. */
