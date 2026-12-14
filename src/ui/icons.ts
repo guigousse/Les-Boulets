@@ -5,6 +5,7 @@
  * Grille 24 × 24.
  */
 export type IconName =
+  | 'book'
   | 'shield'
   | 'cloud'
   | 'disk'
@@ -34,6 +35,7 @@ export type IconName =
   | 'keyhole';
 
 const P: Record<IconName, string> = {
+  book: '<path d="M4 4.5h6.5A2.5 2.5 0 0 1 12 6v14a2 2 0 0 0-2-1.5H4z"/><path d="M20 4.5h-6.5A2.5 2.5 0 0 0 12 6v14a2 2 0 0 1 2-1.5h6z"/>',
   shield: '<path d="M12 2.5 20 5.5v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><path class="d" d="M12 6v12M7.5 10.5h9"/>',
   cloud: '<path d="M7 19a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.2 4.9 4.9 0 0 1 17.5 19z"/>',
   disk: '<path d="M4 4h13l3 3v13H4z"/><path class="d" d="M8 4v5h8V4M8 20v-6h8v6"/>',

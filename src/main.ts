@@ -173,7 +173,8 @@ function showMenu(): void {
   input.clear();
   music.play('menu');
   music.setIntensity(0.8);
-  if (current) screens.era(current.world, menuActions);
+  // Retour d'un niveau : devant le portail de son ère, sa liste de niveaux ouverte.
+  if (current) screens.adventure(menuActions, { world: current.world, sheet: true });
   else screens.home(menuActions);
 }
 

@@ -89,7 +89,7 @@ src/
 │   ├── particles.ts   particules (étincelles, éclats, feuilles, confettis d’or, vapeur, néon)
 │   ├── fire.ts        cœur de vie, flammes du combo en feu (pourtour de l'écran, boulet)
 │   └── hud.ts         bandeau qui laisse libre le haut-centre (encoche / Dynamic Island) : chrono coloré par médaille à gauche de l'encoche, médaillon du combo à droite ; dessous, vies et pièces à gauche, score centré entre eux et le médaillon, à mi-hauteur, coloré par palier ; boulets du niveau (silhouettes tant qu’ils sont captifs) ; bannières, SECOUSSE / TIRER et flèches de visée
-├── ui/              écrans DOM : ères, menu d'une ère, fiche (étoiles, compagnon, boosts), pause, plus de boulets, célébration ; eras.ts : identité visuelle de chaque ère
+├── ui/              écrans DOM : accueil, panorama des ères (panorama.ts : Repaire + 5 ères à faire glisser, portails animés ; panorama-art.ts : illustrations SVG), liste des niveaux d'une ère, fiche (étoiles, compagnon, boosts), pause, plus de boulets, célébration ; eras.ts : identité visuelle de chaque ère
 ├── audio/synth.ts   effets sonores synthétisés (Web Audio)
 ├── input/input.ts   tactile multi-pointeurs et clavier
 └── main.ts          machine à états de l’application et boucle d’animation

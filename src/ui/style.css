@@ -666,3 +666,108 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .secrets { margin: 4px 0 2px; font-size: 14px; opacity: .85; text-align: center; }
 .secrets .ico { color: #c9b48a; }
 .secrets.all .ico, .secrets.all b { color: var(--gold); }
+
+/* ——— Panorama de l'aventure : le Repaire et les cinq ères, un écran portrait chacun */
+.adventure { position: fixed; inset: 0; overflow: hidden; background: #08060a; }
+.pano { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+#ui .pano.idle { pointer-events: none; }
+.pano-track { position: absolute; inset: 0; will-change: transform; }
+.pano-panel { position: absolute; top: 0; bottom: 0; width: 100%; }
+/* Chaque tableau déborde sur ses voisins et s'y fond : le panorama est continu. */
+.pano-art { position: absolute; top: 0; bottom: 0; left: -15%; width: 130%; height: 100%; display: block; }
+.pano-panel + .pano-panel .pano-art {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 23%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 23%);
+}
+/* Calque du portail : halo qui respire, tourbillon qui tourne. */
+/* Les tableaux se chevauchent : seuls le portail et les meubles captent les taps. */
+.pano-art { pointer-events: none; }
+.pano-portal, .pano-prop { pointer-events: visiblePainted; }
+.pano-portal { cursor: pointer; }
+.pano-portal .glow { opacity: .55; transform-box: fill-box; transform-origin: center; animation: portalGlow 2.4s ease-in-out infinite; }
+.pano-portal .vortex { transform-box: fill-box; transform-origin: center; animation: portalSpin 7s linear infinite; }
+.pano-portal .sheen { mix-blend-mode: screen; }
+.pano-portal.locked .glow { display: none; }
+.pano-portal.locked image { filter: grayscale(.7) brightness(.7); }
+.pano-portal.locked .lock { filter: drop-shadow(0 3px 2px rgba(0,0,0,.6)); }
+.pano-portal.shake { transform-box: fill-box; transform-origin: center; animation: shake .4s; }
+@keyframes portalSpin { to { transform: rotate(360deg); } }
+@keyframes portalGlow { 50% { opacity: 1; transform: scale(1.06); } }
+.pano-prop { cursor: pointer; }
+.pano-prop:active { filter: brightness(1.2); }
+.pano-prop text { font-family: var(--display); letter-spacing: .5px; }
+/* Le boulet du joueur, au centre de la plate-forme ; il roule quand on glisse. */
+.pano-ball { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; z-index: 1; transition: transform .45s cubic-bezier(.4,-0.3,.6,1), opacity .45s; }
+.pano-ball img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 4px 3px rgba(0,0,0,.45)); }
+.pano-ball i { position: absolute; left: 8%; right: 8%; bottom: -6%; height: 16%; border-radius: 50%; background: rgba(0,0,0,.45); filter: blur(2px); }
+.pano-ball.rolling img { animation: rollBob .32s ease-in-out infinite; }
+@keyframes rollBob { 50% { margin-top: -3px; } }
+/* Le boulet bondit dans le portail. */
+.pano-ball.dive { transform: translateX(-50%) translateY(var(--dive-y, -200px)) scale(.25); opacity: 0; }
+.pano-ball.dive i { opacity: 0; }
+
+/* Bandeau, avancement et navigation, par-dessus le panorama */
+#ui .adv-hud { position: absolute; inset: 0; pointer-events: none; transition: opacity .3s; z-index: 2; }
+.adv-hud.hidden { opacity: 0; }
+.adv-hud.hidden * { pointer-events: none !important; }
+.adv-hud > * { pointer-events: auto; }
+.adv-top { position: absolute; top: calc(var(--sat) + 10px); left: 12px; right: 12px; display: flex; align-items: center; gap: 10px; }
+.adv-top .btn.wallet { margin-left: auto; }
+.adv-top .back { font-size: 26px; line-height: 1; }
+.adv-title { display: flex; flex-direction: column; min-width: 0; text-shadow: 0 2px 0 #000, 0 3px 8px #000; }
+.adv-title small { font: 11px var(--display); letter-spacing: 2px; text-transform: uppercase; opacity: .9; }
+.adv-title b { font: 24px/1.05 var(--display); color: var(--title); text-shadow: 0 2px 0 var(--title-shadow), 0 3px 8px #000; }
+.adv-info {
+  position: absolute; top: calc(var(--sat) + 66px); left: 50%; transform: translateX(-50%); width: min(380px, calc(100% - 24px));
+  padding: 8px 12px; border-radius: 14px; background: rgba(10,6,4,.62); border: 2px solid color-mix(in srgb, var(--frame) 55%, transparent);
+  backdrop-filter: blur(3px); font-size: 13px; pointer-events: none;
+}
+.adv-info p { margin: 0; }
+.adv-info .era-progress i { background: linear-gradient(90deg, var(--frame), #fff6c8); }
+.adv-info .era-lock { background: none; border: 0; padding: 0; }
+.adv-info.nudge { animation: shake .4s; border-color: #ff6a4a; }
+.adv-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; font-weight: 700; }
+.adv-meta img { width: 14px; vertical-align: -2px; }
+.adv-meta b { color: var(--gold); }
+.adv-hint { margin-top: 6px !important; font: 13px var(--display); color: var(--title); animation: blink 1.2s ease-in-out infinite alternate; }
+.adv-nav { position: absolute; left: 0; right: 0; bottom: calc(var(--sab) + 12px); display: flex; align-items: center; justify-content: center; gap: 14px; }
+.adv-nav .btn[disabled] { opacity: .3; pointer-events: none; }
+.adv-dots { display: flex; gap: 8px; }
+.adv-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.35); border: 1px solid rgba(0,0,0,.6); cursor: pointer; transition: transform .2s, background .2s; }
+.adv-dots i.home { border-radius: 3px; }
+.adv-dots i.on { background: var(--frame); transform: scale(1.35); }
+
+/* Accueil : le titre et quatre boutons empilés, le panorama en fond */
+.home-veil {
+  position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  padding: calc(var(--sat) + 20px) 24px calc(var(--sab) + 20px);
+  background: radial-gradient(ellipse at 50% 40%, rgba(10,6,4,.35), rgba(10,6,4,.8));
+  transition: opacity .45s, transform .45s;
+}
+#ui .home-veil.gone { opacity: 0; transform: scale(1.06); pointer-events: none; }
+#ui .home-veil.gone * { pointer-events: none; }
+.game-title { margin: 0; text-align: center; transform: rotate(-3deg); animation: slam .5s cubic-bezier(.3,1.4,.5,1); }
+.game-title span { display: block; font: 50px/0.92 var(--display); letter-spacing: 1px; color: var(--title); text-transform: uppercase; text-shadow: 0 3px 0 #8a3a10, 0 6px 0 var(--title-shadow), 0 10px 18px rgba(0,0,0,.6); -webkit-text-stroke: 1px #3a1604; }
+.game-title small { display: block; margin-top: 10px; font: 24px var(--display); color: #fff6c8; text-shadow: 0 2px 0 #3a1604, 0 4px 10px #000; }
+.home-stack { display: flex; flex-direction: column; gap: 12px; width: min(300px, 100%); }
+.home-stack .btn.big { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; padding: 14px 18px; }
+.home-stack .btn.big svg { width: 24px; height: 24px; }
+.home-stack .btn.primary { font-size: 30px; padding: 16px 18px; animation: pulse 1.6s ease-in-out infinite; }
+.home-stack .btn { animation: cardIn .4s backwards; }
+.home-stack .btn:nth-child(2) { animation-delay: .06s; } .home-stack .btn:nth-child(3) { animation-delay: .12s; } .home-stack .btn:nth-child(4) { animation-delay: .18s; }
+
+/* Liste des niveaux d'une ère : elle monte du bas, devant le panorama */
+.era-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; max-height: 78%; display: flex; flex-direction: column;
+  background: var(--fret) top / 24px 10px repeat-x, linear-gradient(var(--panel-a), var(--panel-b));
+  border-top: 3px solid var(--frame); border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.6);
+  padding: 16px 14px calc(var(--sab) + 12px); animation: sheetUp .32s cubic-bezier(.2,1.2,.4,1);
+}
+.era-sheet.closing { animation: sheetDown .26s ease-in forwards; }
+@keyframes sheetUp { from { transform: translateY(100%); } }
+@keyframes sheetDown { to { transform: translateY(100%); } }
+.sheet-head { display: flex; align-items: center; gap: 10px; max-width: 460px; width: 100%; margin: 0 auto; }
+.sheet-head > div { flex: 1; min-width: 0; }
+.sheet-head h2 { margin: 2px 0 0; font: 28px/1 var(--display); color: var(--title); text-shadow: 0 3px 0 var(--title-shadow), 0 4px 10px #000; }
+.sheet-body { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; margin-top: 6px; }
+.sheet-body .path { max-width: 460px; }
