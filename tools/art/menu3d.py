@@ -73,7 +73,7 @@ THEMES = {
         "back": "carved Aztec stone blocks with turquoise inlays, a golden sun disc high above the portal, an ornate stepped stone arch with jade mosaic framing the portal opening, three stone steps at its foot, torches, small idols and fire bowls on each side, hanging vines and moss",
         "wall": "carved Aztec stone blocks with greek-key friezes, turquoise inlays, vines and moss, a torch; a massive carved stone door frame with jade inlays around the doorway opening",
         "floor": "large worn sandstone flagstones with moss in the joints, a few fallen leaves",
-        "ceil": "big carved stone slabs and stone beams running across, with a square skylight opening in the middle showing bright sky and palm leaves, vines hanging",
+        "ceil": "big flat carved stone slabs with greek-key friezes and turquoise inlays, a few vines; in the middle a square skylight cut flush in the slabs, showing only bright blue sky and palm leaf tips seen straight up (no shaft, no inner walls, no depth)",
         # Mur du fond de la salle peinte (fractions de l'image) : référence de matière.
         "ref": (0.13, 0.15, 0.87, 0.72),
     },
@@ -266,7 +266,8 @@ def prompt(place: str, face: str) -> str:
         )
     return (
         f"{common}\nThis is the CEILING of the room, a horizontal surface seen from directly below, like a flat map of the ceiling (NOT a wall, no door, no window frame seen from the front): {t['ceil']}. "
-        "The pattern fills all four edges."
+        "Strictly orthographic, as if scanned flat: no perspective, no vanishing point, no receding beams, no shaft or coffer seen in depth, "
+        "every line parallel to the image edges. The pattern fills all four edges."
     )
 
 

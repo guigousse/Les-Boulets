@@ -177,6 +177,11 @@ function planarUV(f: (x: number, y: number) => [number, number]): THREE.UVGenera
   };
 }
 
+/** Coordonnées de texture du sol au point (x, z) d'une salle : le sol va de -(w+t)/2 à (w+t)/2, du fond au devant. */
+function floorUV(x: number, z: number): [number, number] {
+  return [(x + (BOX.w + BOX.t) / 2) / (BOX.w + BOX.t), (BOX.front - z) / (BOX.d + BOX.front)];
+}
+
 /** Une texture vue par un autre morceau : même image, autre cadrage. */
 function crop(t: THREE.Texture, u0: number, v0: number, u1: number, v1: number): THREE.Texture {
   const c = t.clone();
@@ -477,12 +482,20 @@ export class Rooms3D {
       g.add(frame);
       // Marches au pied du portail.
       const fb = bbox(P.frame);
-      const stepMat = lambert(sub(floorTx, 0.2, 0.55, 0.8, 0.62));
+      // Elles reprennent le sol juste dessous (le tapis médiéval y monte), contremarches dépliées dans son prolongement.
+      const stepMat = lambert(floorTx, this.ao.floor);
       for (const [sw, sh, sd, sz] of [
         [fb.x1 - fb.x0 + 70, 16, 56, -d + 26 + 28],
         [fb.x1 - fb.x0 + 30, 32, 28, -d + 26 + 14],
       ] as const) {
-        const s = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), stepMat);
+        const geo = new THREE.BoxGeometry(sw, sh, sd);
+        const pos = geo.getAttribute('position');
+        const uv = geo.getAttribute('uv');
+        for (let k = 0; k < pos.count; k++) {
+          const [u, v] = floorUV(pos.getX(k), sz + pos.getZ(k) - (pos.getY(k) + sh / 2));
+          uv.setXY(k, u, v);
+        }
+        const s = new THREE.Mesh(geo, stepMat);
         s.position.set(0, sh / 2, sz);
         g.add(s);
       }
@@ -548,10 +561,11 @@ export class Rooms3D {
     if (shape) light(0, BOX.lights.back[1] ?? 265, -d + 50, torch, 45000, 520);
     else light(0, 420, -d + 120, '#ffd9a0', 30000, 600);
 
-    // ——— Sol et plafond : du fond jusqu'au devant de la scène, et sous le mur commun (côté droit).
+    // ——— Sol et plafond : du fond jusqu'au devant de la scène, et sous la moitié de chaque mur commun
+    // (la salle voisine couvre l'autre moitié) : centrés, comme leur peinture.
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(w + t, d + BOX.front), lambert(floorTx, this.ao.floor));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(t / 2, 0, (BOX.front - d) / 2);
+    floor.position.set(0, 0, (BOX.front - d) / 2);
     g.add(floor);
     const ceilTx = this.texture(p.id, 'ceil');
     // Le plafond ne reçoit guère que la lumière du sol : il garde une part de sa propre lumière (ciel, reflets peints).
@@ -560,7 +574,7 @@ export class Rooms3D {
       lambert(ceilTx, this.ao.ceil, false, { emissive: '#ffffff', emissiveMap: ceilTx.map, emissiveIntensity: 0.45 }),
     );
     ceil.rotation.x = Math.PI / 2;
-    ceil.position.set(t / 2, h, (BOX.frontCeil - d) / 2);
+    ceil.position.set(0, h, (BOX.frontCeil - d) / 2);
     g.add(ceil);
 
     // ——— Le mur commun avec la salle de droite : son chant sur le devant, et l'embrasure de la porte.
