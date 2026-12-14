@@ -388,10 +388,10 @@ export class Rooms3D {
     this.camera.aspect = aspect;
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const dist = BOX.w / 2 / (half * aspect);
-    // La scène s'arrête au bord avant des murs : sur un écran plus haut que la salle, le vide qui reste
-    // va surtout en haut (sous le bandeau), un peu en bas (sous les flèches).
+    // La scène s'arrête au bord avant des murs, calée en haut de l'écran : sur un écran plus haut que
+    // la salle, le vide qui reste est en bas (le panneau de l'ère s'y loge).
     const H2 = dist * half;
-    const eye = 2 * H2 > BOX.h ? H2 - (2 * H2 - BOX.h) * 0.2 : Math.min(Math.max(BOX.eye, H2), BOX.h - H2);
+    const eye = BOX.h - H2;
     this.camera.position.set(0, eye, dist);
     this.camera.lookAt(0, eye, 0);
     this.camera.updateProjectionMatrix();
@@ -462,6 +462,17 @@ export class Rooms3D {
     const g = this.rooms[room]?.group;
     const v = new THREE.Vector3(x + (g?.position.x ?? 0), y, z).project(this.camera);
     return { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height };
+  }
+
+  /** Bas de l'ouverture de la salle à l'écran (px depuis le haut) : en dessous, plus rien n'est dessiné. */
+  roomBottom(): number {
+    return new THREE.Vector3(0, 0, 0).project(this.camera).y * -0.5 * this.height + this.height / 2;
+  }
+
+  /** Où écrire le nom d'une salle : sur le haut du mur du fond, au-dessus du portail (px), et si elle est en vue. */
+  nameAnchor(room: number): { x: number; y: number; shown: boolean } {
+    const at = this.project(room, 0, BOX.h - 170, -BOX.d);
+    return { ...at, shown: !!this.rooms[room]?.group.visible };
   }
 
   /** Centre de l'ouverture du portail d'une salle (repère de la salle). */

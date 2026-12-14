@@ -119,28 +119,38 @@ export class Screens {
     applyEra(this.root, null);
     this.root.className = 'screen adventure';
 
-    const places: PanoramaPlace[] = [{ id: 'repaire' }, ...WORLDS.map((w) => ({ id: w.id, open: actions.isWorldUnlocked(w.id) }))];
+    const places: PanoramaPlace[] = [
+      { id: 'repaire', name: `<small>Le Repaire</small><b>Chez le boulet</b>` },
+      ...WORLDS.map((w) => ({ id: w.id, open: actions.isWorldUnlocked(w.id), name: `<small>Ère ${w.number} · ${w.era}</small><b>${w.name}</b>` })),
+    ];
     const startWorld = opts.world ?? this.nextLevel(actions)?.world ?? WORLDS[0]!;
     const start = WORLDS.indexOf(startWorld) + 1;
 
+    // Par-dessus les salles : en haut, le retour et les pièces ; le nom du lieu est écrit sur la salle
+    // elle-même (panorama). Sous la salle, le panneau du lieu : son avancement en grand, l'action
+    // principale entre les flèches, et les points des lieux.
     const hud = el('div', 'adv-hud');
     const top = el('header', 'adv-top');
     const back = button('‹', 'icon round back', () => showHome(true));
     back.setAttribute('aria-label', 'Accueil');
-    const title = el('div', 'adv-title');
-    top.append(back, title, this.walletButton(actions));
-    const info = el('div', 'adv-info');
-    const nav = el('nav', 'adv-nav');
+    top.append(back, this.walletButton(actions));
+    const panel = el('section', 'adv-panel');
+    const stats = el('div', 'adv-stats');
+    const act = el('div', 'adv-act');
     const prev = button('‹', 'icon round', () => pano.goTo(pano.index - 1));
+    prev.setAttribute('aria-label', 'Lieu précédent');
     const nextBtn = button('›', 'icon round', () => pano.goTo(pano.index + 1));
+    nextBtn.setAttribute('aria-label', 'Lieu suivant');
+    const main = el('div', 'adv-main');
+    act.append(prev, main, nextBtn);
     const dots = el('div', 'adv-dots');
     places.forEach((p, i) => {
       const d = el('i', p.id === 'repaire' ? 'home' : '');
       d.addEventListener('click', () => pano.goTo(i));
       dots.append(d);
     });
-    nav.append(prev, dots, nextBtn);
-    hud.append(top, info, nav);
+    panel.append(stats, act, dots);
+    hud.append(top, panel);
 
     const showPlace = (i: number) => {
       const p = places[i]!;
@@ -148,14 +158,42 @@ export class Screens {
       applyEra(this.root, world?.id ?? null);
       this.root.dataset.place = p.id;
       dots.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i));
+      main.innerHTML = '';
+      panel.classList.remove('locked');
       if (!world) {
-        title.innerHTML = `<small>Le Repaire</small><b>Chez le boulet</b>`;
-        info.innerHTML = `<p>Touchez l’<b>armoire</b> pour changer d’apparence et de compagnon, la <b>bibliothèque</b> pour vos talents.</p>
-          <div class="adv-meta"><span><i class="star">★</i> <b>${this.progress.totalStars()}</b> / ${this.progress.plannedStars()}</span><span>${icon('shield')} <b>${this.progress.data.knights.length}</b> / ${KNIGHTS.length} chevaliers</span></div>`;
+        stats.innerHTML = this.statTiles([
+          { icon: '<i class="star">★</i>', got: this.progress.totalStars(), max: this.progress.plannedStars(), label: 'Étoiles' },
+          { icon: icon('shield'), got: this.progress.data.knights.length, max: KNIGHTS.length, label: 'Chevaliers' },
+        ]);
+        main.append(
+          button(`${icon('palette')} Vestiaire`, 'primary', () => this.wardrobe(actions, 'skin', () => pano.refreshBoulet())),
+          button(`${icon('book')} Talents`, 'primary', () => this.talents()),
+        );
         return;
       }
-      title.innerHTML = `<small>Ère ${world.number} · ${world.era}</small><b>${world.name}</b>`;
-      info.innerHTML = this.eraInfo(world, actions);
+      const st = this.progress.worldStatus(world);
+      if (!actions.isWorldUnlocked(world.id)) {
+        panel.classList.add('locked');
+        stats.innerHTML = this.eraLock(world);
+        main.append(button(`${icon('lock')} Portail fermé`, 'locked', () => pano.enter()));
+        return;
+      }
+      if (!st.levelsPlayable) {
+        stats.innerHTML = `<p class="adv-soon">${icon('build')} En construction : bientôt jouable.</p>`;
+        main.append(button(`${icon('build')} Bientôt`, 'locked', () => undefined));
+        return;
+      }
+      const ws = this.worldStars(world);
+      const pct = st.total ? Math.round((st.freed / st.total) * 100) : 0;
+      stats.innerHTML =
+        this.statTiles([
+          { icon: `<img src="${bouletIcon(28)}" alt="">`, got: st.freed, max: st.total, label: 'Boulets' },
+          { icon: '<i class="star">★</i>', got: ws.got, max: ws.max, label: 'Étoiles' },
+          { icon: icon('play'), got: st.levelsDone, max: st.levelsPlayable, label: 'Niveaux' },
+          { icon: icon('skull'), text: st.bossBeaten ? icon('check') : '—', label: st.bossBeaten ? 'Boss vaincu' : 'Boss', done: st.bossBeaten },
+        ]) + `<div class="era-progress"><i style="width:${pct}%"></i></div>`;
+      const done = st.levelsDone >= st.levelsPlayable;
+      main.append(button(`${icon('play')} ${done ? 'Rejouer' : st.levelsDone ? 'Continuer' : 'Entrer'}`, 'primary big', () => pano.enter()));
     };
 
     const pano = new Panorama(
@@ -169,9 +207,9 @@ export class Screens {
         onPortal: (i) => {
           const world = WORLDS[i - 1]!;
           if (!places[i]!.open) {
-            info.classList.remove('nudge');
-            void info.offsetWidth;
-            info.classList.add('nudge');
+            panel.classList.remove('nudge');
+            void panel.offsetWidth;
+            panel.classList.add('nudge');
             return;
           }
           openSheet(world);
@@ -215,35 +253,27 @@ export class Screens {
     if (opts.sheet && opts.world && places[start]!.open) openSheet(opts.world);
   }
 
-  /** Avancement d'une ère ouverte, ou ce qu'il faut pour l'ouvrir. */
-  private eraInfo(world: WorldDef, actions: MenuActions): string {
-    const i = WORLDS.indexOf(world);
-    const st = this.progress.worldStatus(world);
-    if (actions.isWorldUnlocked(world.id)) {
-      if (!st.levelsPlayable) return `<p>${icon('build')} En construction : bientôt jouable.</p>`;
-      const ws = this.worldStars(world);
-      const pct = st.total ? Math.round((st.freed / st.total) * 100) : 0;
-      return `<div class="era-progress"><i style="width:${pct}%"></i></div>
-        <div class="adv-meta">
-          <span><img src="${bouletIcon(14)}" alt=""> ${st.freed} / ${st.total}</span>
-          <span><i class="star">★</i> ${ws.got} / ${ws.max}</span>
-          <span>${st.levelsDone} / ${st.levelsPlayable} niveaux</span>
-          <span>${icon('skull')} ${st.bossBeaten ? 'Boss vaincu' : 'Boss à vaincre'}</span>
-        </div>
-        <p class="adv-hint">Touchez le portail pour entrer.</p>`;
-    }
-    const prev = WORLDS[i - 1]!;
+  /** Tuiles d'avancement du panneau d'un lieu : icône, grand chiffre (sur le total), légende. */
+  private statTiles(tiles: { icon: string; got?: number; max?: number; text?: string; label: string; done?: boolean }[]): string {
+    return `<div class="adv-tiles">${tiles
+      .map((t) => {
+        const full = t.done ?? (t.max !== undefined && t.max > 0 && (t.got ?? 0) >= t.max);
+        const value = t.text ?? `<b>${t.got ?? 0}</b><small>/ ${t.max ?? 0}</small>`;
+        return `<div class="adv-tile ${full ? 'full' : ''}"><span class="ic">${t.icon}</span><span class="val">${value}</span><span class="lbl">${t.label}</span></div>`;
+      })
+      .join('')}</div>`;
+  }
+
+  /** Ce qu'il faut pour ouvrir le portail d'une ère. */
+  private eraLock(world: WorldDef): string {
+    const prev = WORLDS[WORLDS.indexOf(world) - 1]!;
     const ps = this.progress.worldStatus(prev);
     const boss = bossOf(prev);
-    return `<div class="era-lock">
-        <b>${icon('lock')} Pour ouvrir ce portail :</b>
-        <span class="${ps.bossBeaten ? 'ok' : ''}">${ps.bossBeaten ? icon('check') : icon('skull')} Vaincre ${lowerArticle(boss?.name ?? 'le boss')}</span>
-        ${
-          ps.total
-            ? `<span class="${ps.freed >= ps.quota ? 'ok' : ''}">${ps.freed >= ps.quota ? '✓' : '◯'} Secourir ${ps.quota} boulets (${Math.min(ps.freed, ps.quota)} / ${ps.quota})</span>`
-            : '<span>◯ Secourir la moitié de ses boulets</span>'
-        }
-        <small>dans l’ère ${prev.name}</small>
+    const okFreed = ps.total > 0 && ps.freed >= ps.quota;
+    return `<div class="adv-lock">
+        <p>Pour ouvrir ce portail, dans l’ère <b>${prev.name}</b> :</p>
+        <div class="adv-req ${ps.bossBeaten ? 'ok' : ''}">${ps.bossBeaten ? icon('check') : icon('skull')}<span>Vaincre ${lowerArticle(boss?.name ?? 'le boss')}</span></div>
+        <div class="adv-req ${okFreed ? 'ok' : ''}">${okFreed ? icon('check') : `<img src="${bouletIcon(22)}" alt="">`}<span>Secourir ${ps.total ? ps.quota : 'la moitié des'} boulets${ps.total ? ` <em>${Math.min(ps.freed, ps.quota)} / ${ps.quota}</em>` : ''}</span></div>
       </div>`;
   }
 

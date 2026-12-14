@@ -25,6 +25,8 @@ export interface PanoramaPlace {
   id: string;
   /** Le portail est-il ouvert (ères) ? */
   open?: boolean;
+  /** Nom du lieu (HTML), écrit sur le haut de la salle. */
+  name?: string;
 }
 
 export interface PanoramaHooks {
@@ -54,6 +56,8 @@ export class Panorama {
   private readonly panels: HTMLElement[] = [];
   /** Les salles en 3D (null : salles à plat). */
   private readonly gl: Rooms3D | null = null;
+  /** Noms des lieux, écrits sur le haut de chaque salle (ils glissent avec elle). */
+  private readonly names: HTMLElement[] = [];
   /** Hauteur du centre du boulet (px, depuis le haut). */
   private ballY = 0;
   /**
@@ -111,6 +115,15 @@ export class Panorama {
       });
       this.el.append(this.track);
     }
+
+    places.forEach((p, i) => {
+      const n = document.createElement('div');
+      n.className = 'pano-name';
+      n.innerHTML = p.name ?? '';
+      this.names.push(n);
+      if (this.gl) this.el.append(n);
+      else this.panels[i]?.append(n);
+    });
 
     this.ball = document.createElement('div');
     this.ball.className = 'pano-ball';
@@ -222,6 +235,12 @@ export class Panorama {
     return g;
   }
 
+  /** Entrer dans le lieu au centre : plonger dans son portail (ère), comme en le touchant. */
+  enter(): void {
+    if (!this.interactive || this.busy) return;
+    if (this.places[this.index]?.id !== 'repaire') this.portalTap(this.index);
+  }
+
   /** Un portail est touché : celui d'une autre salle y mène ; fermé, il tremble ; ouvert, le boulet y plonge. */
   private portalTap(i: number): void {
     if (i !== this.index) return this.goTo(i);
@@ -274,6 +293,9 @@ export class Panorama {
       this.gl.resize(this.width, h);
       this.ball.style.display = 'none';
     }
+    // Sous la salle, l'écran est libre : l'interface s'y place (--room-bottom, px depuis le haut).
+    const bottom = this.gl ? this.gl.roomBottom() : h;
+    this.el.parentElement?.style.setProperty('--room-bottom', `${Math.round(bottom)}px`);
     this.offset = this.slot * this.step;
     this.apply();
   }
@@ -286,7 +308,14 @@ export class Panorama {
   private apply(): void {
     if (this.gl) {
       this.gl.setOffset(this.offset / this.step);
-      // Les écriteaux suivent les meubles du Repaire.
+      this.names.forEach((n, i) => {
+        const at = this.gl!.nameAnchor(i);
+        // Seul le nom de la salle en face se lit : il s'efface quand elle quitte le centre.
+        const fade = at.shown ? Math.max(0, 1 - Math.abs(at.x - this.width / 2) / (this.width * 0.42)) : 0;
+        n.style.display = fade > 0 ? '' : 'none';
+        n.style.opacity = String(fade * fade);
+        n.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
+      });
       return;
     }
     // Chaque salle se place au plus près de l'écran, de part et d'autre : la boucle n'a pas de bout.

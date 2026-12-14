@@ -718,28 +718,63 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .adv-hud.hidden { opacity: 0; }
 .adv-hud.hidden * { pointer-events: none !important; }
 .adv-hud > * { pointer-events: auto; }
-.adv-top { position: absolute; top: calc(var(--sat) + 10px); left: 12px; right: 12px; display: flex; align-items: center; gap: 10px; }
+.adv-top { position: absolute; top: calc(var(--sat) + 8px); left: 12px; right: 12px; display: flex; align-items: center; gap: 10px; }
 .adv-top .btn.wallet { margin-left: auto; }
 .adv-top .back { font-size: 26px; line-height: 1; }
-.adv-title { display: flex; flex-direction: column; min-width: 0; text-shadow: 0 2px 0 #000, 0 3px 8px #000; }
-.adv-title small { font: 11px var(--display); letter-spacing: 2px; text-transform: uppercase; opacity: .9; }
-.adv-title b { font: 24px/1.05 var(--display); color: var(--title); text-shadow: 0 2px 0 var(--title-shadow), 0 3px 8px #000; }
-.adv-info {
-  position: absolute; top: calc(var(--sat) + 66px); left: 50%; transform: translateX(-50%); width: min(380px, calc(100% - 24px));
-  padding: 8px 12px; border-radius: 14px; background: rgba(10,6,4,.62); border: 2px solid color-mix(in srgb, var(--frame) 55%, transparent);
-  backdrop-filter: blur(3px); font-size: 13px; pointer-events: none;
+.adv-top .btn { background: rgba(14,9,6,.55); backdrop-filter: blur(4px); }
+
+/* Nom du lieu, écrit sur le haut de la salle, au-dessus du portail : il glisse avec elle. */
+#ui .pano-name {
+  position: absolute; left: 0; top: 0; width: max-content; max-width: 92vw; text-align: center; pointer-events: none; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; will-change: transform;
 }
-.adv-info p { margin: 0; }
-.adv-info .era-progress i { background: linear-gradient(90deg, var(--frame), #fff6c8); }
-.adv-info .era-lock { background: none; border: 0; padding: 0; }
-.adv-info.nudge { animation: shake .4s; border-color: #ff6a4a; }
-.adv-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; font-weight: 700; }
-.adv-meta img { width: 14px; vertical-align: -2px; }
-.adv-meta b { color: var(--gold); }
-.adv-hint { margin-top: 6px !important; font: 13px var(--display); color: var(--title); animation: blink 1.2s ease-in-out infinite alternate; }
-.adv-nav { position: absolute; left: 0; right: 0; bottom: calc(var(--sab) + 12px); display: flex; align-items: center; justify-content: center; gap: 14px; }
-.adv-nav .btn[disabled] { opacity: .3; pointer-events: none; }
-.adv-dots { display: flex; gap: 8px; }
+.pano-panel .pano-name { left: 50%; top: calc(var(--sat) + 86px); transform: translateX(-50%); }
+.pano-name small {
+  font: 12px var(--display); letter-spacing: 3px; text-transform: uppercase; color: #fff3d6;
+  padding: 3px 12px; border-radius: 99px; background: rgba(10,6,4,.6); text-shadow: 0 1px 0 #000;
+}
+.pano-name b {
+  font: clamp(24px, 7.6vw, 34px)/1 var(--display); color: #ffe7a0; letter-spacing: .5px;
+  text-shadow: 0 3px 0 #5a2c08, 0 0 2px #000, 0 4px 14px rgba(0,0,0,.95), 0 0 30px rgba(0,0,0,.7);
+}
+.pano-name b, .pano-name small { white-space: nowrap; }
+
+/* Panneau du lieu, sous la salle : avancement en grand, action principale entre les flèches. */
+.adv-panel {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  top: min(calc(var(--room-bottom, 72%) - 40px), calc(100% - 232px - var(--sab)));
+  padding: 36px 14px calc(var(--sab) + 10px); display: flex; flex-direction: column; justify-content: flex-end; gap: 12px;
+  background: linear-gradient(to bottom, rgba(8,6,10,0), rgba(8,6,10,.88) 40px, #08060a 76px);
+}
+.adv-panel > * { width: 100%; max-width: 460px; margin: 0 auto; }
+.adv-panel.nudge .adv-stats { animation: shake .4s; }
+.adv-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.adv-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 7px; border-radius: 14px;
+  background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.12);
+}
+.adv-tile.full { border-color: color-mix(in srgb, var(--frame) 80%, transparent); background: color-mix(in srgb, var(--frame) 16%, transparent); }
+.adv-tile .ic { height: 24px; display: flex; align-items: center; font-size: 22px; color: var(--gold); }
+.adv-tile .ic img, .adv-tile .ic svg { width: 24px; height: 24px; }
+.adv-tile .val { display: flex; align-items: baseline; gap: 3px; min-height: 30px; }
+.adv-tile .val b { font: 28px/1 var(--display); color: #fff; }
+.adv-tile .val small { font: 14px var(--display); opacity: .65; }
+.adv-tile .val svg { width: 26px; height: 26px; color: #7dff8a; align-self: center; }
+.adv-tile .lbl { font: 11px var(--display); letter-spacing: 1.5px; text-transform: uppercase; opacity: .75; }
+.adv-panel .era-progress { margin-top: 8px; height: 10px; }
+.adv-panel .era-progress i { background: linear-gradient(90deg, var(--frame), #fff6c8); }
+.adv-lock { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1.5px dashed rgba(255,255,255,.25); }
+.adv-lock p { margin: 0; font-size: 13px; opacity: .85; }
+.adv-req { display: flex; align-items: center; gap: 10px; font: 17px var(--display); }
+.adv-req svg, .adv-req img { width: 22px; height: 22px; flex: none; }
+.adv-req em { font-style: normal; color: var(--gold); margin-left: 6px; }
+.adv-req.ok { color: #7dff8a; }
+.adv-soon { margin: 0; text-align: center; font: 16px var(--display); }
+.adv-act { display: flex; align-items: center; gap: 12px; }
+.adv-main { flex: 1; display: flex; gap: 8px; min-width: 0; }
+.adv-main .btn { flex: 1; justify-content: center; min-height: 52px; font-size: 19px; }
+.adv-main .btn.locked { background: rgba(255,255,255,.07); color: rgba(255,255,255,.6); border-style: dashed; box-shadow: none; text-shadow: none; }
+.adv-dots { display: flex; gap: 8px; justify-content: center; }
 .adv-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.35); border: 1px solid rgba(0,0,0,.6); cursor: pointer; transition: transform .2s, background .2s; }
 .adv-dots i.home { border-radius: 3px; }
 .adv-dots i.on { background: var(--frame); transform: scale(1.35); }
