@@ -73,7 +73,7 @@ THEMES = {
         "back": "carved Aztec stone blocks with turquoise inlays, a golden sun disc high above the portal, an ornate stepped stone arch with jade mosaic framing the portal opening, three stone steps at its foot, torches, small idols and fire bowls on each side, hanging vines and moss",
         "wall": "carved Aztec stone blocks with greek-key friezes, turquoise inlays, vines and moss, a torch; a massive carved stone door frame with jade inlays around the doorway opening",
         "floor": "large worn sandstone flagstones with moss in the joints, a few fallen leaves",
-        "ceil": "big flat carved stone slabs with greek-key friezes and turquoise inlays, a few vines; in the middle a square skylight cut flush in the slabs, showing only bright blue sky and palm leaf tips seen straight up (no shaft, no inner walls, no depth)",
+        "ceil": "plain flat sandstone slabs in a simple regular grid, with a few thin carved stone beams running across",
         # Mur du fond de la salle peinte (fractions de l'image) : référence de matière.
         "ref": (0.13, 0.15, 0.87, 0.72),
     },
@@ -84,7 +84,7 @@ THEMES = {
         "back": "warm wooden plank wall with carved beams, a round window high up in the middle showing a starry night sky, a stone fireplace with a crackling fire in the middle at the bottom, a mantelpiece with little golden trophies, shelves with potted plants",
         "wall": "warm wooden plank wall with carved beams, a shelf with books and a potted plant, a small brass wall lantern; a carved wooden door frame around the doorway opening",
         "floor": "warm polished wooden floorboards running from back to front, with a round red rug in the middle",
-        "ceil": "wooden roof planks with thick wooden beams running across, a hanging lantern",
+        "ceil": "plain wooden ceiling planks with a few simple wooden beams running across",
         "ref": (0.2, 0.14, 0.8, 0.56),
     },
     "egypt": {
@@ -94,7 +94,7 @@ THEMES = {
         "back": "golden sandstone blocks covered with painted hieroglyphs and Egyptian gods, a winged sun disc above the portal, a tall rectangular temple gate with a carved lintel framing the portal opening, lotus columns on each side, two black cat statues on pedestals at the foot of the gate, torches",
         "wall": "golden sandstone blocks with painted hieroglyph friezes and a painted pharaoh procession, a torch; a carved sandstone door frame with blue and gold lotus columns around the doorway opening",
         "floor": "large golden sandstone floor slabs, with a little blown sand in the joints",
-        "ceil": "a deep blue painted ceiling covered with golden stars, between sandstone beams",
+        "ceil": "a plain deep blue painted ceiling with small scattered golden stars, between a few simple sandstone beams",
         "ref": (0.22, 0.12, 0.78, 0.64),
     },
     "medieval": {
@@ -104,7 +104,7 @@ THEMES = {
         "back": "grey castle stone blocks, a heraldic shield with crossed swords high above the portal, red and blue banners with golden lions, a gothic pointed stone arch framing the portal opening, two knight armor statues on each side, wall torches",
         "wall": "grey castle stone blocks, a red banner with a golden lion, an iron wall torch, a tall stained-glass window high up; a carved gothic stone door frame around the doorway opening",
         "floor": "grey stone floor slabs with a long red carpet with golden borders running from back to front in the middle",
-        "ceil": "a gothic ribbed stone vault seen from below, with an iron chandelier with candles",
+        "ceil": "plain grey stone ceiling slabs with a few simple dark wooden beams running across",
         "ref": (0.23, 0.03, 0.77, 0.59),
     },
     "steam": {
@@ -114,7 +114,7 @@ THEMES = {
         "back": "riveted copper and brass panels, pipes and valves, pressure gauges, a huge round riveted brass porthole door with glowing blue bolts framing the round portal opening, small boilers on each side, gas lamps",
         "wall": "riveted copper panels with pipes, valves and pressure gauges, a brass gas lamp; a riveted brass door frame around the doorway opening",
         "floor": "riveted steel and copper floor plates with a metal grate in the middle",
-        "ceil": "large brass gears, copper pipes and riveted beams seen from below",
+        "ceil": "plain riveted copper ceiling plates with a few simple metal beams running across",
         "ref": (0.2, 0.2, 0.8, 0.61),
     },
     "future": {
@@ -124,7 +124,7 @@ THEMES = {
         "back": "dark blue-grey metal panels with glowing cyan and magenta neon strips, holographic screens on each side; the round portal opening is framed by a thin glowing cyan metal ring that follows exactly the edge of the green circle, at the same height as the green circle",
         "wall": "dark blue-grey metal panels with glowing cyan and magenta neon strips, a holographic screen, a cyan neon wall lamp; a sleek metal door frame with neon edges around the doorway opening",
         "floor": "dark glossy metal floor panels with glowing neon lines running from back to front",
-        "ceil": "dark metal ceiling panels with long glowing neon light tubes",
+        "ceil": "plain dark metal ceiling panels with two thin glowing neon lines running from back to front",
         "ref": (0.17, 0.09, 0.83, 0.62),
     },
 }
@@ -266,6 +266,8 @@ def prompt(place: str, face: str) -> str:
         )
     return (
         f"{common}\nThis is the CEILING of the room, a horizontal surface seen from directly below, like a flat map of the ceiling (NOT a wall, no door, no window frame seen from the front): {t['ceil']}. "
+        "Keep it SIMPLE and calm: a mostly plain, low-detail surface with a regular pattern, no central ornament, no chandelier, "
+        "no hanging objects, no skylight, no gears or machinery, nothing that draws the eye. "
         "Strictly orthographic, as if scanned flat: no perspective, no vanishing point, no receding beams, no shaft or coffer seen in depth, "
         "every line parallel to the image edges. The pattern fills all four edges."
     )
