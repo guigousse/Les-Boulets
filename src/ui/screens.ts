@@ -14,7 +14,7 @@ import { timeGoal } from '../game/session';
 import type { CompletionBreakdown } from '../game/session';
 import { characterFor } from '../data/boulets';
 import { bouletIcon, bouletPortrait } from '../render/boulet';
-import { MEDAL_NAME, MEDAL_PRIZE, medalScores, medalTimes, PRIZE, skinById, SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
+import { medalScores, medalTimes, skinById, SKINS, STAR_KINDS, STAR_LABEL, TALENTS } from '../data/rewards';
 
 /** Classe CSS de la médaille de l'étoile « temps ». */
 const MEDAL_CLASS = ['', 'bronze', 'silver', 'gold'] as const;
@@ -280,94 +280,84 @@ export class Screens {
   }
 
   /**
-   * Liste des niveaux d'une ère : tous sur une page, en cartes de verre qui flottent devant la salle
-   * (on la devine derrière un voile léger). Le prochain niveau à jouer est mis en avant.
+   * Choix du niveau d'une ère, sur un seul écran devant la salle (voile léger) : un sentier en lacets
+   * monte du premier niveau jusqu'au boss, chaque niveau est un médaillon aux couleurs de l'ère, le
+   * boulet du joueur est posé sur le niveau choisi. Dessous, une carte de verre : ce niveau, ce qu'il
+   * reste à y gagner, l'équipement, et JOUER.
    */
   private eraSheet(world: WorldDef, actions: MenuActions, onClose: () => void): void {
     this.root.querySelector('.era-sheet')?.remove();
     const sheet = el('div', `era-sheet era-${world.id}`);
     applyEra(sheet, world.id);
-    const st = this.progress.worldStatus(world);
-    const next = WORLDS[WORLDS.indexOf(world) + 1];
     const ws = this.worldStars(world);
     const close = () => {
       sheet.classList.add('closing');
-      window.setTimeout(() => sheet.remove(), 260);
+      window.setTimeout(() => sheet.remove(), 240);
       onClose();
     };
     const head = el('header', 'sheet-head');
-    head.innerHTML = `<div><p class="era-kicker">Ère ${world.number} · ${world.era} · <i class="star">★</i> ${ws.got} / ${ws.max}</p><h2>${world.name}</h2></div>`;
-    const x = button('✕', 'icon round', close);
-    x.setAttribute('aria-label', 'Fermer');
-    head.append(x);
+    const back = button('‹', 'icon round back', close);
+    back.setAttribute('aria-label', 'Retour à la salle');
+    const title = el('div', 'sheet-title');
+    title.innerHTML = `<p class="era-kicker">Ère ${world.number} · ${world.era}</p><h2>${world.name}</h2>`;
+    head.append(back, title, el('span', 'sheet-stars', `<i class="star">★</i> <b>${ws.got}</b> / ${ws.max}`));
     sheet.append(head);
-    const body = el('div', 'sheet-body');
-    sheet.append(body);
 
-    if (st.levelsPlayable) {
-      const pct = st.total ? (st.freed / st.total) * 100 : 0;
-      const mark = st.total ? (st.quota / st.total) * 100 : 50;
-      const goal = el('div', 'era-goal');
-      goal.innerHTML = `
-        <div class="goal-row"><span><img src="${bouletIcon(16)}" alt=""> <b>${st.freed}</b> / ${st.total} boulets secourus</span>
-        <span class="${st.bossBeaten ? 'ok' : ''}">${st.bossBeaten ? `${icon('check')} Boss vaincu` : `${icon('skull')} Boss à vaincre`}</span></div>
-        <div class="goal-bar"><i style="width:${pct}%"></i><em style="left:${mark}%"></em></div>
-        <p class="goal-hint">${
-          !next
-            ? 'Dernière ère : libérez-les tous !'
-            : this.progress.allErasOpen || (st.bossBeaten && st.freed >= st.quota)
-              ? `✓ Ère suivante ouverte : <b>${next.name}</b>`
-              : `Pour ouvrir <b>${next.name}</b> : vaincre le boss et secourir <b>${st.quota}</b> boulets.`
-        }</p>
-        ${this.eraPrizeLine(world, st.freed, st.total)}`;
-      body.append(goal);
-    } else body.append(el('p', 'era-soon', `${icon('build')} Cette ère est en construction : ses niveaux arrivent bientôt.`));
-
-    const path = el('div', 'path');
-    let focus: HTMLElement | null = null;
-    for (const lvl of world.levels) {
+    const levels = world.levels.map((lvl) => {
       const rec = this.progress.record(lvl.id);
-      const unlocked = !!lvl.load && actions.isUnlocked(lvl.id);
-      const node = el('button', `node ${unlocked ? '' : 'locked'} ${lvl.isBoss ? 'boss' : ''} ${rec?.completed ? 'done' : ''}`);
-      const status = !lvl.load
-        ? 'En construction'
-        : unlocked
-          ? rec?.completed
-            ? `Record ${fmt(rec.bestScore)}`
-            : 'À jouer'
-          : lvl.isBoss
-            ? `${icon('lock')} Terminez les 4 niveaux`
-            : `${icon('lock')} Terminez le niveau précédent`;
-      node.innerHTML = `
-        <div class="num">${lvl.isBoss ? icon('skull') : lvl.number}</div>
-        <div class="info">
-          <div class="name">${lvl.name}</div>
-          <div class="sub">${lvl.load && unlocked ? `${this.starsMini(lvl.id)} ` : ''}${status}</div>
-          ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
-          ${unlocked ? this.portraitRow(lvl, 24) : ''}
-        </div>
-        ${unlocked ? `<span class="go">${icon('play')}</span>` : ''}`;
-      if (unlocked) node.addEventListener('click', () => this.levelDetail(lvl, world, actions));
-      if (unlocked && !rec?.completed && !focus) {
-        focus = node;
-        node.classList.add('next');
-      }
-      path.append(node);
-    }
-    body.append(path);
-    this.root.append(sheet);
-  }
+      return { lvl, done: !!rec?.completed, open: !!lvl.load && actions.isUnlocked(lvl.id) };
+    });
+    // Le sentier : du bas (niveau 1) jusqu'au boss, en haut, en lacets.
+    const n = levels.length;
+    const at = levels.map((l, i) => ({ x: l.lvl.isBoss || n === 1 ? 50 : i % 2 ? 70 : 30, y: 88 - (i * 76) / Math.max(1, n - 1) }));
+    const curve = (pts: { x: number; y: number }[]) =>
+      pts.map((p, i) => (i ? `C${pts[i - 1]!.x},${(pts[i - 1]!.y + p.y) / 2} ${p.x},${(pts[i - 1]!.y + p.y) / 2} ${p.x},${p.y}` : `M${p.x},${p.y}`)).join(' ');
+    const lastDone = levels.reduce((k, l, i) => (l.done ? i : k), -1);
+    const map = el('div', 'lvl-map');
+    map.innerHTML = `<svg class="lvl-trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path class="road" d="${curve(at)}"/>${lastDone >= 0 ? `<path class="walked" d="${curve(at.slice(0, Math.min(n, lastDone + 2)))}"/>` : ''}
+      </svg>`;
+    const ball = el('img', 'lvl-ball') as HTMLImageElement;
+    const skin = this.progress.activeSkin();
+    ball.src = skin ? bouletPortrait(96, skin.look, { mood: 'happy' }) : bouletIcon(96, 'happy');
+    ball.alt = '';
+    const nodes = levels.map((l, i) => {
+      const node = el('button', `lvl-node ${l.lvl.isBoss ? 'boss' : ''} ${l.done ? 'done' : ''} ${l.open ? '' : 'locked'}`);
+      node.style.left = `${at[i]!.x}%`;
+      node.style.top = `${at[i]!.y}%`;
+      node.style.animationDelay = `${0.05 + i * 0.06}s`;
+      node.innerHTML = `<span class="medal">${l.lvl.isBoss ? icon('skull') : l.lvl.number}${l.open ? '' : `<i class="lock">${icon('lock')}</i>`}</span>${
+        l.open && l.lvl.load ? this.starsMini(l.lvl.id) : ''
+      }`;
+      node.setAttribute('aria-label', `Niveau ${l.lvl.number} : ${l.lvl.name}`);
+      node.addEventListener('click', () => select(i));
+      map.append(node);
+      return node;
+    });
+    map.append(ball);
+    const card = el('section', 'lvl-card');
+    sheet.append(map, card);
 
-  /** « Secrets : 1 / 2 » (rien si le niveau n'en cache pas). */
-  private secretLine(levelId: string, def: LevelDef | undefined): string {
-    if (!def) return '';
-    const ids = def.sections.flatMap((sec) =>
-      sec.rooms.flatMap((r) => r.elements.flatMap((e) => (e.type === 'target' && e.variant === 'secret' ? [e.id] : []))),
-    );
-    if (!ids.length) return '';
-    const got = this.progress.secretsFound(levelId);
-    const n = ids.filter((id) => got.has(id)).length;
-    return `<p class="secrets ${n === ids.length ? 'all' : ''}">${icon('keyhole')} Secrets : <b>${n}</b> / ${ids.length}</p>`;
+    let current = -1;
+    const select = (i: number) => {
+      if (i === current) return;
+      current = i;
+      nodes.forEach((nd, k) => nd.classList.toggle('sel', k === i));
+      ball.style.left = `${at[i]!.x}%`;
+      ball.style.top = `${at[i]!.y}%`;
+      ball.classList.remove('hop');
+      void ball.offsetWidth;
+      ball.classList.add('hop');
+      this.levelCard(card, levels[i]!.lvl, world, actions, levels[i]!.open, () => {
+        current = -1;
+        select(i);
+      });
+    };
+    // Le niveau proposé : le premier à finir, sinon le dernier ouvert.
+    const firstTodo = levels.findIndex((l) => l.open && !l.done);
+    const lastOpen = levels.reduce((k, l, i) => (l.open ? i : k), 0);
+    select(firstTodo >= 0 ? firstTodo : lastOpen);
+    this.root.append(sheet);
   }
 
   /** Nombre de niveaux terminés, toutes ères confondues. */
@@ -422,15 +412,6 @@ export class Screens {
       score: MEDAL_CLASS[this.progress.scoreMedal(levelId)],
     };
     return `<span class="stars-mini" title="${STAR_KINDS.map((k) => `${st[k] ? '★' : '☆'} ${STAR_LABEL[k]}`).join(' · ')}">${STAR_KINDS.map((k) => `<i class="${st[k] ? `on ${medal[k] ?? ''}${fresh.includes(k) ? ' new' : ''}` : ''}">★</i>`).join('')}</span>`;
-  }
-
-  /** Récompense d'une ère entièrement libérée. */
-  private eraPrizeLine(world: WorldDef, freed: number, total: number): string {
-    if (!total) return '';
-    const done = freed >= total;
-    return `<p class="goal-prize ${done ? 'ok' : ''}"><img src="${bouletPortrait(26, characterFor(`${world.id}-1`, 'b1').look, { silhouette: !done, mood: 'happy' })}" alt=""><span>${
-      done ? '✓ Tous libérés : prime d’ère encaissée !' : `Libérez-les <b>tous</b> : <i class="coin"></i> ${PRIZE.era}`
-    }</span></p>`;
   }
 
   // ————————————————————————————————————— Talents
@@ -731,103 +712,92 @@ export class Screens {
    * Fiche d'un niveau : ses 5 étoiles (objectif et prime), ses boulets,
    * l'équipement (compagnon et boosts à emporter), et JOUER.
    */
-  private levelDetail(lvl: LevelEntry, world: WorldDef, actions: MenuActions): void {
+  /** Carte du niveau choisi : son nom, ses boulets, les étoiles à gagner, l'équipement, et JOUER. */
+  private levelCard(card: HTMLElement, lvl: LevelEntry, world: WorldDef, actions: MenuActions, open: boolean, refresh: () => void): void {
+    card.innerHTML = '';
+    card.classList.remove('in');
+    void card.offsetWidth;
+    card.classList.add('in');
+    const headHtml = `<div class="lc-head"><div><p class="lc-kicker">${lvl.isBoss ? 'Boss' : `Niveau ${lvl.number}`}</p><h3>${lvl.name}</h3></div>${
+      open && lvl.load ? `<div class="stars-big">${this.starsMini(lvl.id)}</div>` : ''
+    }</div>`;
+    if (!lvl.load || !open) {
+      card.innerHTML = `${headHtml}<p class="lc-lock">${
+        !lvl.load ? `${icon('build')} En construction` : `${icon('lock')} ${lvl.isBoss ? 'Terminez les 4 niveaux' : 'Terminez le niveau précédent'}`
+      }</p>`;
+      return;
+    }
     const rec = this.progress.record(lvl.id);
-    const def = lvl.load?.();
+    const def = lvl.load();
     const limit = def ? timeGoal(def) : 0;
     const st = this.progress.stars(lvl.id);
     const ids = bouletIdsOf(lvl);
     const got = this.progress.freedBoulets(lvl.id);
     const freed = ids.filter((id) => got.has(id)).length;
-    const reopen = () => this.levelDetail(lvl, world, actions);
-    const modal = this.modal('sheet');
-    const card = modal.querySelector('.card')!;
     const medal = this.progress.timeMedal(lvl.id);
     const [gold, silver, bronze] = medalTimes(limit);
     const sMedal = this.progress.scoreMedal(lvl.id);
     const [sGold, sSilver, sBronze] = medalScores(lvl.scoreGoal ?? 0);
+    // Une ligne par étoile ; le chrono et le score visent leur prochain palier (sa couleur dit lequel).
     const goals: Record<StarKind, string> = {
       clear: 'Atteindre le portail',
-      boulets: `Libérer tous les boulets (${freed} / ${ids.length})`,
-      // Un palier à la fois, comme le chrono.
-      score: `${
+      boulets: `Libérer tous les boulets <small>${freed} / ${ids.length}</small>`,
+      score:
         sMedal >= 3
-          ? 'Score : <b class="t-gold">médaille d\'or</b>'
-          : `Score de <b class="${NEXT_CLASS[sMedal as 0 | 1 | 2]}">${fmt([sBronze, sSilver, sGold][sMedal]!)}</b> <small>(${MEDAL_NAME[sMedal + 1]!.toLowerCase()})</small>`
-      }${rec ? ` <small>· record ${fmt(rec.bestScore)}</small>` : ''}`,
-      perfect: 'Terminer sans perdre de vie',
-      // Un palier à la fois : bronze d'abord, puis argent, puis or.
-      time: `${
+          ? 'Score : <b class="t-gold">or</b>'
+          : `Score de <b class="${NEXT_CLASS[sMedal as 0 | 1 | 2]}">${fmt([sBronze, sSilver, sGold][sMedal]!)}</b>${rec ? ` <small>record ${fmt(rec.bestScore)}</small>` : ''}`,
+      perfect: 'Sans perdre de vie',
+      time:
         medal >= 3
-          ? 'Chrono : <b class="t-gold">médaille d\'or</b>'
-          : `Terminer en moins de <b class="${NEXT_CLASS[medal as 0 | 1 | 2]}">${formatTime([bronze, silver, gold][medal]!, false)}</b> <small>(${MEDAL_NAME[medal + 1]!.toLowerCase()})</small>`
-      }${rec?.bestTime != null ? ` <small>· record ${formatTime(rec.bestTime)}</small>` : ''}`,
+          ? 'Chrono : <b class="t-gold">or</b>'
+          : `En moins de <b class="${NEXT_CLASS[medal as 0 | 1 | 2]}">${formatTime([bronze, silver, gold][medal]!, false)}</b>${
+              rec?.bestTime != null ? ` <small>record ${formatTime(rec.bestTime)}</small>` : ''
+            }`,
     };
-    // Prime restante de l'étoile « temps » : les paliers pas encore atteints.
-    const nextPrize = (m: number): number => (m >= 3 ? 0 : MEDAL_PRIZE[m + 1]!);
     const tiered: Partial<Record<StarKind, number>> = { time: medal, score: sMedal };
-    card.innerHTML = `
-      <p class="kicker">Ère ${world.number} · Niveau ${lvl.number}${lvl.isBoss ? ' · BOSS' : ''}</p>
-      <h2>${lvl.name}</h2>
-      ${lvl.introduces ? `<p class="intro">${lvl.introduces}</p>` : ''}
-      ${this.portraitRow(lvl, 40)}
-      ${this.secretLine(lvl.id, def)}
-      <ul class="goals">${STAR_KINDS.map(
-        (k) =>
-          tiered[k] !== undefined
-            ? `<li class="${tiered[k] ? `on ${MEDAL_CLASS[tiered[k]!]}` : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${nextPrize(tiered[k]!) ? `<i class="coin"></i>${nextPrize(tiered[k]!)}` : '✓'}</em></li>`
-            : `<li class="${st[k] ? 'on' : ''}"><i class="star">★</i><span>${goals[k]}</span><em>${st[k] ? '✓' : `<i class="coin"></i>${PRIZE[k]}`}</em></li>`,
-      ).join('')}</ul>
-      `;
+    card.innerHTML = `${headHtml}
+      ${this.portraitRow(lvl, 34)}
+      <ul class="goals">${STAR_KINDS.map((k) => {
+        const tier = tiered[k];
+        const on = tier !== undefined ? tier > 0 : st[k];
+        return `<li class="${on ? `on ${tier !== undefined ? MEDAL_CLASS[tier] : ''}` : ''}"><i class="star">★</i><span>${goals[k]}</span></li>`;
+      }).join('')}</ul>`;
 
-    // Équipement : compagnon, et boosts à emporter (cochés ici, achetés à la boutique).
+    // Équipement, une fois débloqué : le compagnon (dès un chevalier délivré), les boosts (après les premiers niveaux).
+    const kit = el('div', 'lc-kit');
     const knight = knightById(this.progress.data.activeKnight);
-    const kb = button(
-      knight ? `<img src="${bouletIcon(30, 'happy', knight.color)}" alt=""><span><small>Compagnon</small>${knight.name.replace('Chevalier ', '')}</span>` : '<span class="none-k">∅</span><span><small>Compagnon</small>Aucun</span>',
-      'equip-btn',
-      () => this.wardrobe(actions, 'knight', () => reopen()),
-    );
-    // On ne montre le compagnon qu'une fois un chevalier délivré.
-    if (this.progress.data.knights.length) card.append(kb);
-    const kit = this.progress.loadout();
-    const boosts = el('div', 'kit');
-    boosts.innerHTML = '<p class="kicker">Boosts à emporter</p>';
-    const row = el('div', 'kit-row');
-    for (const b of BOOSTS.filter((x) => x.loadout)) {
-      const n = this.progress.boostCount(b.id);
-      const on = kit.includes(b.id);
-      row.append(
-        button(
-          `<span class="kit-ic"><img src="${boostIcon(b.id, 34)}" alt=""><em>${n}</em></span><span>${({ shield: 'Bouclier', magnet: 'Aimant', cannon: 'Canon', extraBall: 'Renfort' } as Record<BoostId, string>)[b.id]}</span><i class="tick">${on ? '✓' : n ? '' : '+'}</i>`,
-          `kit-opt ${on ? 'on' : ''} ${n ? '' : 'empty'}`,
+    if (this.progress.data.knights.length) {
+      const kb = button(
+        knight ? `<img src="${bouletIcon(30, 'happy', knight.color)}" alt="">` : '<span class="none-k">∅</span>',
+        'lc-opt knight',
+        () => this.wardrobe(actions, 'knight', refresh),
+      );
+      kb.setAttribute('aria-label', knight ? `Compagnon : ${knight.name}` : 'Choisir un compagnon');
+      kit.append(kb);
+    }
+    const owned = BOOSTS.some((b) => b.loadout && this.progress.boostCount(b.id) > 0);
+    if (owned || this.completedCount() >= 3) {
+      const loadout = this.progress.loadout();
+      for (const b of BOOSTS.filter((x) => x.loadout)) {
+        const count = this.progress.boostCount(b.id);
+        const on = loadout.includes(b.id);
+        const bb = button(
+          `<img src="${boostIcon(b.id, 34)}" alt=""><em>${count || '+'}</em>`,
+          `lc-opt ${on ? 'on' : ''} ${count ? '' : 'empty'}`,
           () => {
-            if (!n) this.shop(() => reopen());
+            if (!count) this.shop(refresh);
             else {
               this.progress.toggleLoadout(b.id);
-              reopen();
+              refresh();
             }
           },
-        ),
-      );
+        );
+        bb.setAttribute('aria-label', b.id);
+        kit.append(bb);
+      }
     }
-    boosts.append(row);
-    boosts.append(
-      el(
-        'p',
-        'hint small',
-        kit.length
-          ? kit.map((id) => ({ shield: 'Bouclier : sauve le boulet une fois', magnet: 'Aimant : toute la partie', cannon: 'Canon : bouton en bas à droite', extraBall: '' })[id]).join(' · ')
-          : 'Touchez un boost pour l’emporter. L’aimant est décompté au départ ; le bouclier et le canon seulement s’ils servent.',
-      ),
-    );
-    // Les boosts arrivent après les premiers niveaux (ou dès qu'on en possède).
-    const owned = BOOSTS.some((b) => b.loadout && this.progress.boostCount(b.id) > 0);
-    if (owned || this.completedCount() >= 3) card.append(boosts);
-
-    const act = el('div', 'actions');
-    act.append(button('Retour', 'ghost', () => modal.remove()));
-    act.append(button('JOUER', 'primary big-play', () => actions.play(lvl, world)));
-    card.append(act);
+    if (kit.childElementCount) card.append(kit);
+    card.append(button(`${icon('play')} JOUER`, 'primary lc-play', () => actions.play(lvl, world)));
   }
 
   // ————————————————————————————————————— En jeu
