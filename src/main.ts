@@ -200,6 +200,7 @@ function start(level: LevelEntry, world: WorldDef): void {
           boosts: progress.loadout(),
           onBoostSpent: (id) => progress.useBoost(id),
           collected: progress.freedBoulets(level.id),
+          knownKnights: progress.data.knights,
           scoreGoal: level.scoreGoal,
         },
   );
@@ -302,7 +303,8 @@ function celebrate(): void {
     levelName: lvl.level.name,
     levelId: lvl.level.id,
     bouletIds: [...session.runtime.bouletIds],
-    freedIds: new Set(session.run.freed),
+    // Les boulets sauvés lors des parties précédentes restent comptés au bilan.
+    freedIds: new Set([...progress.freedBoulets(lvl.level.id), ...session.run.freed]),
     breakdown: session.completion,
     time: result.time,
     boulets: result.boulets,

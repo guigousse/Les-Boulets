@@ -134,6 +134,8 @@ export interface SessionOptions {
   onBoostSpent?: (id: BoostId) => void;
   /** Boulets du niveau déjà sauvés : ils ne reviennent pas, leur cage donne une vie. */
   collected?: Iterable<string>;
+  /** Chevaliers déjà délivrés : les relibérer ne les annonce plus. */
+  knownKnights?: Iterable<string>;
   /** Score de l'or (étoile « score ») : le HUD colore le score selon le palier atteint. */
   scoreGoal?: number;
   /** Section de départ (le mode test de l'éditeur démarre dans la salle éditée). */
@@ -263,6 +265,7 @@ export class GameSession {
   readonly perks: Perks;
   /** Boulets déjà sauvés lors de parties précédentes. */
   readonly collected: ReadonlySet<string>;
+  readonly knownKnights: ReadonlySet<string>;
   readonly skin: CharacterLook | null;
   /** Ange gardien : une chute rattrapée par niveau. */
   guardianLeft = 0;
@@ -302,6 +305,7 @@ export class GameSession {
   ) {
     this.perks = opts.perks ?? {};
     this.collected = new Set(opts.collected ?? []);
+    this.knownKnights = new Set(opts.knownKnights ?? []);
     this.scoreGoal = opts.scoreGoal ?? 0;
     this.skin = opts.skin ?? null;
     this.timeGoal = timeGoal(def);
@@ -623,7 +627,7 @@ export class GameSession {
     }
     this.popup('+1 BOULET', x, y - 8, '#7dff8a');
     const n = this.run.freed.size;
-    if (knight) {
+    if (knight && !this.knownKnights.has(knight)) {
       this.knightsFreed.push(knight);
       const k = knightById(knight);
       this.banner('CHEVALIER LIBÉRÉ !', k?.name ?? knight, 'knight');
