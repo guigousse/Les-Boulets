@@ -469,10 +469,15 @@ export class Rooms3D {
     return new THREE.Vector3(0, 0, 0).project(this.camera).y * -0.5 * this.height + this.height / 2;
   }
 
-  /** Où écrire le nom d'une salle : sur le haut du mur du fond, au-dessus du portail (px), et si elle est en vue. */
-  nameAnchor(room: number): { x: number; y: number; shown: boolean } {
-    const at = this.project(room, 0, BOX.h - 170, -BOX.d);
-    return { ...at, shown: !!this.rooms[room]?.group.visible };
+  /**
+   * Où écrire le nom d'une salle (px) : dans l'axe de son mur du fond, à mi-hauteur entre `top` (le haut
+   * utile de l'écran) et le haut du cadre du portail (au Repaire, le haut des meubles) ; et si elle est en vue.
+   */
+  nameAnchor(room: number, top: number): { x: number; y: number; shown: boolean } {
+    const shape = (BOX.shapes as Shapes)[this.places[room]?.id ?? ''];
+    const frameTop = shape ? bbox(PORTALS[shape]!.frame).y1 : Math.max(...Object.values(PROPS).map((b) => b[3] ?? 0));
+    const at = this.project(room, 0, frameTop, -BOX.d);
+    return { x: at.x, y: (top + at.y) / 2, shown: !!this.rooms[room]?.group.visible };
   }
 
   /** Centre de l'ouverture du portail d'une salle (repère de la salle). */

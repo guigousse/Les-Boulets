@@ -58,6 +58,8 @@ export class Panorama {
   private readonly gl: Rooms3D | null = null;
   /** Noms des lieux, écrits sur le haut de chaque salle (ils glissent avec elle). */
   private readonly names: HTMLElement[] = [];
+  /** Haut utile de l'écran (px), sous les boutons du haut. */
+  private nameTop = 60;
   /** Hauteur du centre du boulet (px, depuis le haut). */
   private ballY = 0;
   /**
@@ -293,6 +295,9 @@ export class Panorama {
       this.gl.resize(this.width, h);
       this.ball.style.display = 'none';
     }
+    // Le haut utile de l'écran, sous l'encoche et les boutons du haut : le nom de la salle se centre en dessous.
+    const probe = document.getElementById('inset-probe');
+    this.nameTop = (probe ? parseFloat(getComputedStyle(probe).paddingTop) || 0 : 0) + 60;
     // Sous la salle, l'écran est libre : l'interface s'y place (--room-bottom, px depuis le haut).
     const bottom = this.gl ? this.gl.roomBottom() : h;
     this.el.parentElement?.style.setProperty('--room-bottom', `${Math.round(bottom)}px`);
@@ -309,7 +314,7 @@ export class Panorama {
     if (this.gl) {
       this.gl.setOffset(this.offset / this.step);
       this.names.forEach((n, i) => {
-        const at = this.gl!.nameAnchor(i);
+        const at = this.gl!.nameAnchor(i, this.nameTop);
         // Seul le nom de la salle en face se lit : il s'efface quand elle quitte le centre.
         const fade = at.shown ? Math.max(0, 1 - Math.abs(at.x - this.width / 2) / (this.width * 0.42)) : 0;
         n.style.display = fade > 0 ? '' : 'none';
