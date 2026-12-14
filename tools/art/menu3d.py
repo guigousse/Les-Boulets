@@ -205,6 +205,16 @@ def paint(place: str, face: str) -> None:
     print(f"  {place}/{face} peint ({out.width} × {out.height})", flush=True)
 
 
+def normal_map(img: Image.Image, strength: float = 7.0) -> Image.Image:
+    """Carte de relief (normales, convention OpenGL) déduite de la luminosité : joints sombres = creux."""
+    h = np.asarray(img.convert("L").filter(ImageFilter.GaussianBlur(1.6))).astype(np.float32) / 255
+    dx = np.gradient(h, axis=1) * strength * (h.shape[1] / 720)
+    dy = np.gradient(h, axis=0) * strength * (h.shape[1] / 720)
+    n = np.stack([-dx, dy, np.ones_like(h)], axis=-1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return Image.fromarray(((n + 1) * 127.5).clip(0, 255).astype(np.uint8), "RGB")
+
+
 def cut(place: str, face: str) -> None:
     """Met la face peinte au propre : ouvertures transparentes, taille finale, webp."""
     img = Image.open(RAW / f"menu3d-{place}-{face}.png").convert("RGB")
@@ -247,6 +257,7 @@ def cut(place: str, face: str) -> None:
         rgba.save(OUT / f"{place}-{face}.webp", "WEBP", quality=84, method=6)
     else:
         img.save(OUT / f"{place}-{face}.webp", "WEBP", quality=82, method=6)
+    normal_map(img).resize((size[0] // 2, size[1] // 2), Image.LANCZOS).save(OUT / f"{place}-{face}-n.webp", "WEBP", quality=80, method=6)
     print(f"  {OUT / (place + '-' + face + '.webp')}", flush=True)
 
 
