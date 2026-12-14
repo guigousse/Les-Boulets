@@ -266,6 +266,8 @@ def prompt(place: str, face: str) -> str:
         )
     return (
         f"{common}\nThis is the CEILING of the room, a horizontal surface seen from directly below, like a flat map of the ceiling (NOT a wall, no door, no window frame seen from the front): {t['ceil']}. "
+        "Use EXACTLY the same materials, colors and lighting as the top of the side wall shown in the second image, "
+        "so that the ceiling continues the walls seamlessly (it is only a reference for materials, NOT for the composition). "
         "Keep it SIMPLE and calm: a mostly plain, low-detail surface with a regular pattern, no central ornament, no chandelier, "
         "no hanging objects, no skylight, no gears or machinery, nothing that draws the eye. "
         "Strictly orthographic, as if scanned flat: no perspective, no vanishing point, no receding beams, no shaft or coffer seen in depth, "
@@ -308,6 +310,10 @@ def paint(place: str, face: str) -> None:
     ref = Image.open(RAW / f"menu-{place}.png").convert("RGB")
     x0, y0, x1, y1 = THEMES[place]["ref"]
     ref = ref.crop((int(x0 * ref.width), int(y0 * ref.height), int(x1 * ref.width), int(y1 * ref.height)))
+    if face == "ceil" and (RAW / f"menu3d-{place}-wall.png").exists():
+        # Le plafond reprend la matière du haut des murs déjà peints : les deux se raccordent.
+        wall = Image.open(RAW / f"menu3d-{place}-wall.png").convert("RGB")
+        ref = wall.crop((0, 0, wall.width, wall.height // 3))
     tpl = template(place, face, (tw, th))
     best, score = None, -1.0
     # L'ouverture du portail doit rester où le gabarit la met (la 3D compte dessus) : sinon, on recommence.

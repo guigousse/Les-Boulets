@@ -56,7 +56,6 @@ export class Panorama {
   private readonly gl: Rooms3D | null = null;
   /** Écriteaux des meubles du Repaire (salles en 3D). */
   private readonly labels: { el: HTMLElement; kind: string }[] = [];
-  private height = 1;
   /** Hauteur du centre du boulet (px, depuis le haut). */
   private ballY = 0;
   /**
@@ -114,6 +113,8 @@ export class Panorama {
           this.el.append(el);
         }
         this.el.addEventListener('click', (e) => this.tap(e));
+        // Le boulet roule dans la scène (les murs le cachent quand il passe une porte).
+        this.gl.setBall(hooks.boulet());
       }
     }
     if (!this.gl) {
@@ -157,11 +158,13 @@ export class Panorama {
 
   refreshBoulet(): void {
     this.ballImg.src = this.hooks.boulet();
+    this.gl?.setBall(this.hooks.boulet());
   }
 
   /** Le boulet ressort du portail (la liste des niveaux se ferme). */
   returnBall(): void {
     this.busy = false;
+    this.gl?.land();
     this.ball.classList.remove('dive');
     this.ball.style.removeProperty('--dive-y');
   }
@@ -259,10 +262,13 @@ export class Panorama {
   /** Le boulet bondit dans le portail, puis la liste des niveaux s'ouvre. */
   private dive(i: number): void {
     this.busy = true;
+    if (this.gl) {
+      this.gl.dive(i, 480);
+      window.setTimeout(() => this.hooks.onPortal(i), 480);
+      return;
+    }
     const h = this.el.clientHeight;
-    const portalY = this.gl
-      ? this.gl.project(i, ...this.gl.portalCenter(i)).y
-      : h - (ART_H - portalCenter(this.places[i]?.id ?? '')[1]) * this.scale;
+    const portalY = h - (ART_H - portalCenter(this.places[i]?.id ?? '')[1]) * this.scale;
     this.ball.style.setProperty('--dive-y', `${portalY - this.ballY}px`);
     this.ball.classList.add('dive');
     window.setTimeout(() => this.hooks.onPortal(i), 480);
@@ -271,7 +277,7 @@ export class Panorama {
   // ————————————————————————————————————— Mise en page et défilement
   private layout(): void {
     this.width = this.el.clientWidth || window.innerWidth;
-    const h = (this.height = this.el.clientHeight || window.innerHeight);
+    const h = this.el.clientHeight || window.innerHeight;
     // Même mise à l'échelle que le SVG (« slice », calé en bas).
     this.scale = Math.max(this.width / ART_W, h / ART_H);
     const size = BALL * this.scale;
@@ -279,14 +285,8 @@ export class Panorama {
     this.ball.style.bottom = `${(ART_H - PLATFORM_Y) * this.scale - size * 0.06}px`;
     this.ballY = h - (ART_H - PLATFORM_Y) * this.scale - size / 2;
     if (this.gl) {
-      // Le boulet est posé sur le sol, juste devant l'ouverture de la salle.
       this.gl.resize(this.width, h);
-      const a = this.gl.project(0, -BALL / 2, 0, 40);
-      const b = this.gl.project(0, BALL / 2, 0, 40);
-      const s = b.x - a.x;
-      this.ball.style.width = this.ball.style.height = `${s}px`;
-      this.ball.style.bottom = `${h - a.y - s * 0.06}px`;
-      this.ballY = a.y - s / 2;
+      this.ball.style.display = 'none';
     }
     this.offset = this.slot * this.step;
     this.apply();
@@ -313,8 +313,6 @@ export class Panorama {
         el.style.opacity = String(fade);
         el.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
       }
-      const r = (this.ball.clientWidth || BALL) / 2;
-      this.ballImg.style.transform = `rotate(${(this.offset / r) * (180 / Math.PI)}deg)`;
       return;
     }
     // Chaque salle se place au plus près de l'écran, de part et d'autre : la boucle n'a pas de bout.

@@ -11,6 +11,8 @@
   import { VORTEX } from '/src/ui/panorama-art.ts';
   const places = ['repaire', 'aztec', 'egypt', 'medieval', 'steam', 'future'].map((id, i) => ({ id, open: i < 4, vortex: VORTEX[id] }));
   const r = Rooms3D.create(c, places);
+  r.setBall('/src/assets/art/boulets/captive-aztec.angry.0.png');
+  window.slide = (a, b, ms) => { const t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / ms); off = a + (b - a) * k; r.setOffset(off); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
   const fit = () => r.resize(innerWidth, innerHeight);
   addEventListener('resize', fit); fit();
   let off = Number(new URLSearchParams(location.search).get('o') ?? 1), x0 = null, o0 = 0;

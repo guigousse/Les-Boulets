@@ -6,14 +6,19 @@
  * côté, de salle en salle, en boucle.
  *
  * Relief : les faces peintes à plat par Gemini (tools/art/menu3d.py) ont une
- * carte de normales (le relief des pierres accroche la lumière) ; le cadre du
- * portail et ceux des portes sont en saillie, avec des marches et des piliers ;
+ * carte de normales (le relief des pierres accroche la lumière) ; le fond est
+ * plat, seul le cadre du portail (et ses marches) et ceux des portes sont en
+ * saillie ; une corniche raccorde murs et plafond ;
  * des torches qui vacillent et la lueur du portail éclairent la salle ; les
  * angles s'assombrissent (occlusion ambiante).
  *
  * Au fond de chaque ère, le portail : un tourbillon aux couleurs de l'ère qui
  * tourne derrière l'ouverture, ou une grille et un cadenas si l'ère est fermée.
  * Au fond du Repaire, la cheminée, la bibliothèque et l'armoire (à toucher).
+ *
+ * La scène s'arrête au bord avant des murs. Le boulet roule au sol, dans
+ * l'axe des portes : en changeant de salle, il passe par la porte (les murs le
+ * cachent comme il faut).
  */
 import * as THREE from 'three';
 import BOX from '../assets/menu3d/box.json';
@@ -25,6 +30,13 @@ const FOV = 50;
 /** Lumières par salle (torches, portail ou feu) ; seules les trois salles les plus proches sont éclairées. */
 const LIGHTS_PER_ROOM = 4;
 const LIT_ROOMS = 3;
+/** Diamètre du boulet (unités du monde) ; il roule dans l'axe des portes. */
+const BALL = 84;
+const BALL_Z = -(BOX.door.z0 + BOX.door.z1) / 2;
+/** Avance maximale du boulet sur la caméra quand on change de salle. */
+const BALL_LEAD = 140;
+/** Corniche entre murs et plafond : hauteur, saillie. */
+const CORNICE = [34, 16] as const;
 /** Couleur des torches de chaque lieu. */
 const TORCH: Record<string, string> = {
   repaire: '#ffa050',
@@ -53,7 +65,7 @@ export interface Room3DPlace {
 /** Ce que le doigt a touché. */
 export type Room3DHit = { room: number; kind: 'portal' | 'library' | 'wardrobe' };
 
-function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -72,7 +84,7 @@ function srgb(t: THREE.Texture): THREE.Texture {
  */
 function aoTexture(edges: { side: 'top' | 'bottom' | 'left' | 'right'; size: number; from?: number; to?: number }[]): THREE.CanvasTexture {
   const S = 128;
-  const [c, g] = canvas(S, S);
+  const [c, g] = makeCanvas(S, S);
   g.fillStyle = '#fff';
   g.fillRect(0, 0, S, S);
   for (const e of edges) {
@@ -97,7 +109,7 @@ function aoTexture(edges: { side: 'top' | 'bottom' | 'left' | 'right'; size: num
 /** Tourbillon du portail aux couleurs de l'ère, dessiné une fois (le plan tourne). */
 function vortexTexture([deep, arm, core]: [string, string, string]): THREE.Texture {
   const s = 512;
-  const [c, g] = canvas(s, s);
+  const [c, g] = makeCanvas(s, s);
   const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
   grd.addColorStop(0, core);
   grd.addColorStop(0.28, arm);
@@ -133,7 +145,7 @@ function vortexTexture([deep, arm, core]: [string, string, string]): THREE.Textu
 /** Ère fermée : l'ouverture est sombre, barrée d'une grille, avec un cadenas. */
 function lockedTexture(): THREE.Texture {
   const s = 512;
-  const [c, g] = canvas(s, s);
+  const [c, g] = makeCanvas(s, s);
   const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
   grd.addColorStop(0, '#2a2630');
   grd.addColorStop(1, '#0c0a10');
@@ -180,6 +192,19 @@ function planarUV(f: (x: number, y: number) => [number, number]): THREE.UVGenera
 /** Coordonnées de texture du sol au point (x, z) d'une salle : le sol va de -(w+t)/2 à (w+t)/2, du fond au devant. */
 function floorUV(x: number, z: number): [number, number] {
   return [(x + (BOX.w + BOX.t) / 2) / (BOX.w + BOX.t), (BOX.front - z) / (BOX.d + BOX.front)];
+}
+
+/** Recalcule les coordonnées de texture d'une géométrie (dans le repère de la salle, après `place`). */
+function remapUV(geo: THREE.BufferGeometry, place: (v: THREE.Vector3) => void, f: (v: THREE.Vector3) => [number, number]): void {
+  const pos = geo.getAttribute('position');
+  const uv = geo.getAttribute('uv');
+  const v = new THREE.Vector3();
+  for (let k = 0; k < pos.count; k++) {
+    v.fromBufferAttribute(pos, k);
+    place(v);
+    uv.setXY(k, ...f(v));
+  }
+  uv.needsUpdate = true;
 }
 
 /** Une texture vue par un autre morceau : même image, autre cadrage. */
@@ -238,6 +263,19 @@ export class Rooms3D {
   private width = 1;
   private height = 1;
   private readonly loader = new THREE.TextureLoader();
+  /** Le boulet : une image toujours de face, qui tourne en roulant, et son ombre au sol. */
+  private readonly ball = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.05 }));
+  private readonly shadow: THREE.Mesh;
+  /** Plongeon dans un portail en cours : départ, arrivée, durée. */
+  private diving: { from: THREE.Vector3; to: THREE.Vector3; t0: number; ms: number } | null = null;
+  /**
+   * Avance du boulet sur la caméra (unités), dans le sens du mouvement : il passe la porte avant elle,
+   * et on voit le mur de biais (de face, son chant le cacherait). Au repos, il revient au centre.
+   */
+  private lead = 0;
+  private lastCam = 0;
+  private lastT = 0;
+  private speed = 0;
   private readonly ao = {
     back: aoTexture([
       { side: 'left', size: 0.18 },
@@ -297,6 +335,23 @@ export class Rooms3D {
       this.pool.push(l);
       this.scene.add(l);
     }
+    this.ball.scale.set(BALL, BALL, 1);
+    this.ball.position.set(0, BALL / 2, BALL_Z);
+    this.ball.visible = false;
+    this.scene.add(this.ball);
+    const [sc, sg] = makeCanvas(64, 64);
+    const grd = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(0,0,0,.55)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    sg.fillStyle = grd;
+    sg.fillRect(0, 0, 64, 64);
+    this.shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(BALL * 1.1, BALL * 0.45),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }),
+    );
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.position.set(0, 0.6, BALL_Z);
+    this.scene.add(this.shadow);
     places.forEach((p, i) => {
       const r = this.room(p, i);
       this.rooms.push(r);
@@ -333,8 +388,12 @@ export class Rooms3D {
     this.camera.aspect = aspect;
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const dist = BOX.w / 2 / (half * aspect);
-    this.camera.position.set(0, BOX.eye, dist);
-    this.camera.lookAt(0, BOX.eye, 0);
+    // La scène s'arrête au bord avant des murs : sur un écran plus haut que la salle, le vide qui reste
+    // va surtout en haut (sous le bandeau), un peu en bas (sous les flèches).
+    const H2 = dist * half;
+    const eye = 2 * H2 > BOX.h ? H2 - (2 * H2 - BOX.h) * 0.2 : Math.min(Math.max(BOX.eye, H2), BOX.h - H2);
+    this.camera.position.set(0, eye, dist);
+    this.camera.lookAt(0, eye, 0);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
   }
@@ -343,6 +402,39 @@ export class Rooms3D {
   setOffset(rooms: number): void {
     this.camX = rooms * Rooms3D.STEP;
     this.place();
+  }
+
+  /** Image du boulet (URL) : il apparaît au sol, dans l'axe des portes. */
+  setBall(url: string): void {
+    const img = new Image();
+    img.onload = () => {
+      const [c, g] = makeCanvas(256, 256);
+      g.drawImage(img, 0, 0, 256, 256);
+      const m = this.ball.material;
+      m.map?.dispose();
+      m.map = srgb(new THREE.CanvasTexture(c));
+      m.map.center.set(0.5, 0.5);
+      m.needsUpdate = true;
+      this.ball.visible = !this.diving;
+    };
+    img.src = url;
+  }
+
+  /** Le boulet bondit dans le portail de la salle (ms : durée du saut). */
+  dive(room: number, ms: number): void {
+    const g = this.rooms[room]?.group;
+    const [x, y, z] = this.portalCenter(room);
+    this.diving = { from: this.ball.position.clone(), to: new THREE.Vector3(x + (g?.position.x ?? 0), y, z - 10), t0: performance.now(), ms };
+  }
+
+  /** Le boulet ressort : de nouveau au sol. */
+  land(): void {
+    this.diving = null;
+    this.lead = 0;
+    this.ball.position.set(0, BALL / 2, BALL_Z);
+    this.ball.scale.set(BALL, BALL, 1);
+    this.ball.visible = !!this.ball.material.map;
+    this.shadow.visible = true;
   }
 
   /** Point d'une salle (repère de la salle) projeté à l'écran (px, depuis le coin du canvas). */
@@ -392,6 +484,27 @@ export class Rooms3D {
       const k = s.flicker ? 0.86 + 0.08 * Math.sin((t / 1000 + s.seed!) * 9.1) + 0.06 * Math.sin((t / 1000 + s.seed!) * 23.7 + 1.3) : 1;
       l.intensity = s.power * k;
     }
+    // Le boulet roule avec la caméra (un tour par périmètre parcouru), ou plonge dans le portail.
+    if (this.diving) {
+      const { from, to, t0, ms } = this.diving;
+      const k = Math.min(1, (t - t0) / ms);
+      const e = k * k * (3 - 2 * k);
+      this.ball.position.lerpVectors(from, to, e);
+      this.ball.position.y += Math.sin(Math.PI * k) * 140;
+      this.ball.scale.setScalar(BALL * (1 - 0.7 * e));
+      this.ball.visible = k < 1 && !!this.ball.material.map;
+      this.shadow.visible = false;
+    } else {
+      const dt = Math.max(1, t - (this.lastT || t));
+      this.speed = 0.75 * this.speed + 0.25 * ((this.camX - this.lastCam) / dt);
+      const target = Math.max(-BALL_LEAD, Math.min(BALL_LEAD, this.speed * 220));
+      this.lead += (target - this.lead) * Math.min(1, dt / 120);
+      this.ball.position.set(this.lead, BALL / 2, BALL_Z);
+      this.shadow.position.x = this.lead;
+      this.ball.material.rotation = -(this.camX + this.lead) / (BALL / 2);
+    }
+    this.lastCam = this.camX;
+    this.lastT = t;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -464,6 +577,12 @@ export class Rooms3D {
     const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lambert(backTx, this.ao.back, true));
     back.position.set(0, h / 2, -d);
     g.add(back);
+    const backCornice = new THREE.Mesh(
+      new THREE.BoxGeometry(w, CORNICE[0], CORNICE[1]),
+      lambert(sub(backTx, 0, 1 - CORNICE[0] / h, 1, 1), undefined, false, { color: '#cfc6bc' }),
+    );
+    backCornice.position.set(0, h - CORNICE[0] / 2, -d + CORNICE[1] / 2);
+    g.add(backCornice);
     let portal: THREE.Mesh | null = null;
     let spin: THREE.Texture | null = null;
     const shape = (BOX.shapes as Shapes)[p.id];
@@ -489,12 +608,7 @@ export class Rooms3D {
         [fb.x1 - fb.x0 + 30, 32, 28, -d + 26 + 14],
       ] as const) {
         const geo = new THREE.BoxGeometry(sw, sh, sd);
-        const pos = geo.getAttribute('position');
-        const uv = geo.getAttribute('uv');
-        for (let k = 0; k < pos.count; k++) {
-          const [u, v] = floorUV(pos.getX(k), sz + pos.getZ(k) - (pos.getY(k) + sh / 2));
-          uv.setXY(k, u, v);
-        }
+        remapUV(geo, (v) => v.set(v.x, v.y + sh / 2, v.z + sz), (v) => floorUV(v.x, v.z - v.y));
         const s = new THREE.Mesh(geo, stepMat);
         s.position.set(0, sh / 2, sz);
         g.add(s);
@@ -514,7 +628,7 @@ export class Rooms3D {
       for (const [kind, [x0 = 0, y0 = 0, x1 = 0, y1 = 0]] of Object.entries(PROPS)) hitZone(x0, y0, x1, y1, -d + 6, kind as Room3DHit['kind']);
     }
 
-    // ——— Un côté de la salle (le mur gauche, son cadre de porte, le pilier du fond) ;
+    // ——— Un côté de la salle (le mur gauche, son cadre de porte, sa corniche) ;
     // l'autre côté en est le reflet, la porte reste au même endroit.
     const side = new THREE.Group();
     const wallTx = this.texture(p.id, 'wall');
@@ -548,9 +662,11 @@ export class Rooms3D {
       lambert(wallTx),
     );
     side.add(wallSpace(doorFrame));
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(34, h, 34), lambert(sub(backTx, 0, 0, 0.085, 1)));
-    pillar.position.set(-w / 2 + 17, h / 2, -d + 17);
-    side.add(pillar);
+    // Corniche en haut du mur : elle reprend le haut du mur peint, et cache la jonction avec le plafond.
+    const [ch, cd] = CORNICE;
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(d, ch, cd), lambert(sub(wallTx, 0, 1 - ch / h, 1, 1), undefined, false, { color: '#cfc6bc' }));
+    cornice.position.set(d / 2, h - ch / 2, cd / 2);
+    side.add(wallSpace(cornice));
     g.add(side);
     const mirror = side.clone();
     mirror.scale.x = -1;
@@ -561,20 +677,25 @@ export class Rooms3D {
     if (shape) light(0, BOX.lights.back[1] ?? 265, -d + 50, torch, 45000, 520);
     else light(0, 420, -d + 120, '#ffd9a0', 30000, 600);
 
-    // ——— Sol et plafond : du fond jusqu'au devant de la scène, et sous la moitié de chaque mur commun
-    // (la salle voisine couvre l'autre moitié) : centrés, comme leur peinture.
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w + t, d + BOX.front), lambert(floorTx, this.ao.floor));
+    // ——— Sol et plafond : du fond jusqu'au bord avant des murs (rien ne dépasse), et sous la moitié de
+    // chaque mur commun (la salle voisine couvre l'autre moitié) : centrés, comme leur peinture.
+    const floorGeo = new THREE.PlaneGeometry(w + t, d);
+    remapUV(floorGeo, (v) => v.set(v.x, 0, -v.y - d / 2), (v) => floorUV(v.x, v.z));
+    const floor = new THREE.Mesh(floorGeo, lambert(floorTx, this.ao.floor));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0, (BOX.front - d) / 2);
+    floor.position.set(0, 0, -d / 2);
     g.add(floor);
     const ceilTx = this.texture(p.id, 'ceil');
     // Le plafond ne reçoit guère que la lumière du sol : il garde une part de sa propre lumière (ciel, reflets peints).
+    const ceilGeo = new THREE.PlaneGeometry(w + t, d);
+    // La peinture du plafond va du fond (en bas de l'image) jusqu'à un peu en avant de l'ouverture : on en garde la salle.
+    remapUV(ceilGeo, (v) => v.set(v.x, 0, v.y - d / 2), (v) => [(v.x + (w + t) / 2) / (w + t), (v.z + d) / (d + BOX.frontCeil)]);
     const ceil = new THREE.Mesh(
-      new THREE.PlaneGeometry(w + t, d + BOX.frontCeil),
+      ceilGeo,
       lambert(ceilTx, this.ao.ceil, false, { emissive: '#ffffff', emissiveMap: ceilTx.map, emissiveIntensity: 0.45 }),
     );
     ceil.rotation.x = Math.PI / 2;
-    ceil.position.set(0, h, (BOX.frontCeil - d) / 2);
+    ceil.position.set(0, h, -d / 2);
     g.add(ceil);
 
     // ——— Le mur commun avec la salle de droite : son chant sur le devant, et l'embrasure de la porte.
