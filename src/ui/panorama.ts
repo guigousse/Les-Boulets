@@ -47,6 +47,8 @@ const WALL = 18;
 interface Room {
   panel: HTMLElement;
   room: HTMLElement;
+  /** Ce qui est sur le plan de l'écran (devant tout le reste de la salle), hors de la scène 3D. */
+  fore: HTMLElement;
   back: HTMLElement;
   art: SVGSVGElement;
   vol: RoomVolume | null;
@@ -202,12 +204,14 @@ export class Panorama {
     back.append(art);
     room.append(back);
 
+    const fore = document.createElement('div');
+    fore.className = 'pano-fore';
     const planes: Record<string, HTMLElement> = {};
-    const plane = (k: string, bg: string) => {
+    const plane = (k: string, bg: string, layer = room) => {
       const el = document.createElement('div');
       el.className = `pano-plane pano-${k}`;
       el.style.backgroundImage = bg;
-      room.append(el);
+      layer.append(el);
       planes[k] = el;
     };
     if (vol) {
@@ -216,13 +220,15 @@ export class Panorama {
       plane('floor', `url("${vol.tex.f}")`);
       plane('ceil', `url("${vol.tex.c}")`);
       // Ce qui dépasse du volume (le devant du sol, le haut) reste sur le plan de l'écran.
-      if (vol.floor < ART_H) plane('front', `url("${vol.url}")`);
-      if (vol.ceil > PAINTED_Y) plane('top', `url("${vol.url}")`);
+      // Ils ne sont dans la scène 3D : toujours devant le reste de leur salle, ils
+      // en sortent (le tri des plans du navigateur les rognait sinon).
+      if (vol.floor < ART_H) plane('front', `url("${vol.url}")`, fore);
+      if (vol.ceil > PAINTED_Y) plane('top', `url("${vol.url}")`, fore);
     }
     // Le chant du mur qui sépare cette salle de la suivante.
-    plane('wall', '');
-    panel.append(room);
-    return { panel, room, back, art, vol, planes };
+    plane('wall', '', fore);
+    panel.append(room, fore);
+    return { panel, room, fore, back, art, vol, planes };
   }
 
   /** Place les plans d'une salle pour la taille d'écran courante. */
@@ -233,10 +239,12 @@ export class Panorama {
     const oy = this.height - H;
     const v = R.vol;
     const vy = v ? v.box.vy : ART_H / 2;
-    R.room.style.left = `${(this.width - W) / 2}px`;
-    R.room.style.top = `${oy}px`;
-    R.room.style.width = `${W}px`;
-    R.room.style.height = `${H}px`;
+    for (const el of [R.room, R.fore]) {
+      el.style.left = `${(this.width - W) / 2}px`;
+      el.style.top = `${oy}px`;
+      el.style.width = `${W}px`;
+      el.style.height = `${H}px`;
+    }
     R.panel.style.perspective = `${EYE * s}px`;
     R.panel.style.perspectiveOrigin = `${this.width / 2}px ${oy + vy * s}px`;
     const place = (k: string, x: number, y: number, w: number, h: number, transform = '') => {
@@ -354,7 +362,7 @@ export class Panorama {
     const half = Math.floor(this.places.length / 2) * S;
     this.rooms.forEach((R, k) => {
       const x = ((((k * S - this.offset + half) % total) + total) % total) - half;
-      R.room.style.transform = `translate3d(${x}px,0,0)`;
+      R.room.style.transform = R.fore.style.transform = `translate3d(${x}px,0,0)`;
       // Seules la salle de la caméra et ses voisines sont montées ; la plus proche passe devant.
       const near = Math.abs(x) < S * 1.5;
       R.panel.style.display = near ? '' : 'none';

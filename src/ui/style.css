@@ -675,7 +675,8 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 /* Une scène par salle (son point de fuite) ; la salle et ses plans y sont en 3D. */
 .pano-panel { position: absolute; inset: 0; pointer-events: none; }
 .pano-room { position: absolute; transform-style: preserve-3d; will-change: transform; }
-.pano-plane { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-size: 100% 100%; background-repeat: no-repeat; }
+.pano-fore { position: absolute; will-change: transform; }
+.pano-plane { position: absolute; will-change: transform; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-size: 100% 100%; background-repeat: no-repeat; }
 .pano-front, .pano-top { background-size: auto; }
 .pano-back { overflow: hidden; }
 /* Le chant du mur commun : de la pierre sombre, éclairée par le milieu. */
