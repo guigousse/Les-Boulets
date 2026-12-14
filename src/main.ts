@@ -314,10 +314,9 @@ function celebrate(): void {
     knights: result.knightsFreed,
     coins: coins ? { ...coins, total: session.coinTotal, wallet: progress.coins } : null,
     onNext: nextLevel(lvl.level, lvl.world),
-    // Retour à la salle de l'ère, sans rouvrir la liste des niveaux.
     onHome: () => {
       showMenu();
-      screens.adventure(menuActions, { world: lvl.world });
+      screens.home(menuActions);
     },
     onReplay: () => start(lvl.level, lvl.world),
     tick: () => synth.countTick(),

@@ -79,23 +79,3 @@ Cadrage commun (portail centré, portes latérales vers la salle voisine, sol
 dégagé au centre pour le boulet) ; l'ouverture du portail est peinte en vert
 #00FF00, rendue transparente, et le jeu fait tourner le tourbillon derrière.
 Prompts pour une génération à la main : `tools/art/menu-prompts.md`.
-
-### Salles en 3D
-
-Le menu affiche d'abord les salles en 3D (`src/ui/rooms3d.ts`, three.js) :
-une même boîte pour toutes les salles (fond, murs, sol, plafond), avec un mur
-commun percé d'une porte entre deux salles voisines. Gemini peint chaque face
-à plat, à partir d'un gabarit coloré (portail vert, portes magenta, points
-jaunes pour les torches) :
-
-```
-python3 tools/art/menu3d.py                       # les 6 salles, toutes les faces
-python3 tools/art/menu3d.py egypt --faces back    # une face d'une salle
-python3 tools/art/menu3d.py --cut-only            # re-découpe les images brutes
-```
-
-Les faces vont dans `src/assets/menu3d/` (plus une carte de relief `-n`
-tirée de la luminance), la géométrie dans `box.json`. Le cadrage du portail
-est vérifié : la face est repeinte si le portail peint s'écarte du gabarit.
-Page d'essai : `npx vite`, puis `/tools/art/menu3d-test.html`. Sans WebGL,
-le menu revient aux salles peintes à plat.

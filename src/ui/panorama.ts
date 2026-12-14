@@ -3,15 +3,12 @@
  * (le Repaire, puis une par ère), reliées par des portes qui laissent voir la
  * salle voisine. On les fait défiler du doigt, en boucle (après la dernière
  * ère revient le Repaire) ; au lâcher, le panorama se cale sur la salle la
- * plus proche. Le boulet du joueur roule sur le sol, de salle en salle. Au
- * fond de chaque ère, le portail : touché, le boulet y plonge.
- *
- * Les salles sont en 3D (./rooms3d : WebGL, faces peintes par Gemini, mur
- * commun percé d'une porte entre deux salles). Sans WebGL, ou si des faces
- * manquent, elles sont peintes à plat (images Gemini) ou dessinées en SVG.
+ * plus proche. Le boulet du joueur roule sur le sol, de
+ * salle en salle. Au fond de chaque ère, le portail est peint sur son propre
+ * calque : cadre fixe, tourbillon qui tourne. Une salle peinte (image Gemini)
+ * remplace le dessin quand elle existe.
  */
-import { ART_H, ART_W, PANEL_ART, PANEL_TINT, paintedPortal, paintedProp, paintedRoom, PLATFORM_Y, portalCenter, portalSvg, REPAIRE_PROPS, VORTEX } from './panorama-art';
-import { Rooms3D } from './rooms3d';
+import { ART_H, ART_W, PANEL_ART, PANEL_TINT, paintedPortal, paintedProp, paintedRoom, PLATFORM_Y, portalCenter, portalSvg, REPAIRE_PROPS } from './panorama-art';
 
 /** Diamètre du boulet, dans le repère des salles. */
 const BALL = 58;
@@ -25,8 +22,6 @@ export interface PanoramaPlace {
   id: string;
   /** Le portail est-il ouvert (ères) ? */
   open?: boolean;
-  /** Nom du lieu (HTML), écrit sur le haut de la salle. */
-  name?: string;
 }
 
 export interface PanoramaHooks {
@@ -54,14 +49,6 @@ export class Panorama {
   private readonly ballImg: HTMLImageElement;
   private readonly portals: (SVGGElement | null)[] = [];
   private readonly panels: HTMLElement[] = [];
-  /** Les salles en 3D (null : salles à plat). */
-  private readonly gl: Rooms3D | null = null;
-  /** Noms des lieux, écrits sur le haut de chaque salle (ils glissent avec elle). */
-  private readonly names: HTMLElement[] = [];
-  /** Haut utile de l'écran (px), sous les boutons du haut. */
-  private nameTop = 60;
-  /** Hauteur du centre du boulet (px, depuis le haut). */
-  private ballY = 0;
   /**
    * Décalage courant (px), sans bornes : le panorama est une boucle, la salle
    * `slot` (modulo le nombre de salles) est au centre au repos.
@@ -94,38 +81,12 @@ export class Panorama {
     this.el.className = 'pano';
     this.track = document.createElement('div');
     this.track.className = 'pano-track';
-    if (Rooms3D.ready(places)) {
-      const canvas = document.createElement('canvas');
-      canvas.className = 'pano-gl';
-      this.gl = Rooms3D.create(
-        canvas,
-        places.map((p) => ({ id: p.id, open: !!p.open, vortex: VORTEX[p.id] })),
-      );
-      if (this.gl) {
-        this.el.append(canvas);
-        // Au Repaire, pas d'écriteau : on touche directement l'armoire ou la bibliothèque.
-        this.el.addEventListener('click', (e) => this.tap(e));
-        // Le boulet roule dans la scène (les murs le cachent quand il passe une porte).
-        this.gl.setBall(hooks.boulet());
-      }
-    }
-    if (!this.gl) {
-      places.forEach((p, i) => {
-        const panel = this.panel(p, i);
-        this.panels.push(panel);
-        this.track.append(panel);
-      });
-      this.el.append(this.track);
-    }
-
     places.forEach((p, i) => {
-      const n = document.createElement('div');
-      n.className = 'pano-name';
-      n.innerHTML = p.name ?? '';
-      this.names.push(n);
-      if (this.gl) this.el.append(n);
-      else this.panels[i]?.append(n);
+      const panel = this.panel(p, i);
+      this.panels.push(panel);
+      this.track.append(panel);
     });
+    this.el.append(this.track);
 
     this.ball = document.createElement('div');
     this.ball.className = 'pano-ball';
@@ -146,7 +107,6 @@ export class Panorama {
 
   destroy(): void {
     cancelAnimationFrame(this.anim);
-    this.gl?.destroy();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onKey);
   }
@@ -159,13 +119,11 @@ export class Panorama {
 
   refreshBoulet(): void {
     this.ballImg.src = this.hooks.boulet();
-    this.gl?.setBall(this.hooks.boulet());
   }
 
   /** Le boulet ressort du portail (la liste des niveaux se ferme). */
   returnBall(): void {
     this.busy = false;
-    this.gl?.land();
     this.ball.classList.remove('dive');
     this.ball.style.removeProperty('--dive-y');
   }
@@ -227,64 +185,28 @@ export class Panorama {
     g.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!this.interactive || this.busy || this.drag?.moved) return;
-      if (i === this.index && !open) {
+      if (i !== this.index) return this.goTo(i);
+      if (!open) {
         g.classList.remove('shake');
         void g.getBoundingClientRect();
         g.classList.add('shake');
+        this.hooks.onPortal(i);
+        return;
       }
-      this.portalTap(i);
+      this.dive(i);
     });
     return g;
   }
 
-  /** Entrer dans le lieu au centre : plonger dans son portail (ère), comme en le touchant. */
-  enter(): void {
-    if (!this.interactive || this.busy) return;
-    if (this.places[this.index]?.id !== 'repaire') this.portalTap(this.index);
-  }
-
-  /** Le boulet plonge dans le portail du lieu au centre, puis `then` (lancer un niveau). */
-  plunge(then: () => void): void {
-    if (!this.interactive || this.busy || !this.places[this.index]?.open) return;
-    this.dive(this.index, then);
-  }
-
-  /** Un portail est touché : celui d'une autre salle y mène ; fermé, il tremble ; ouvert, le boulet y plonge. */
-  private portalTap(i: number): void {
-    if (i !== this.index) return this.goTo(i);
-    if (!this.places[i]?.open) {
-      this.gl?.shake(i);
-      this.hooks.onPortal(i);
-      return;
-    }
-    this.dive(i);
-  }
-
-  /** Toucher dans les salles en 3D : on cherche le portail ou le meuble sous le doigt. */
-  private tap(e: MouseEvent): void {
-    if (!this.gl || !this.interactive || this.busy || this.drag?.moved) return;
-    const r = this.el.getBoundingClientRect();
-    const hit = this.gl.pick(e.clientX - r.left, e.clientY - r.top);
-    if (!hit) return;
-    if (hit.kind === 'portal') return this.portalTap(hit.room);
-    if (hit.room !== this.index) return this.goTo(hit.room);
-    if (hit.kind === 'wardrobe') this.hooks.onWardrobe();
-    else this.hooks.onLibrary();
-  }
-
   /** Le boulet bondit dans le portail, puis la liste des niveaux s'ouvre. */
-  private dive(i: number, then: () => void = () => this.hooks.onPortal(i)): void {
+  private dive(i: number): void {
     this.busy = true;
-    if (this.gl) {
-      this.gl.dive(i, 480);
-      window.setTimeout(then, 480);
-      return;
-    }
     const h = this.el.clientHeight;
     const portalY = h - (ART_H - portalCenter(this.places[i]?.id ?? '')[1]) * this.scale;
-    this.ball.style.setProperty('--dive-y', `${portalY - this.ballY}px`);
+    const ballY = h - (ART_H - PLATFORM_Y) * this.scale - (BALL * this.scale) / 2;
+    this.ball.style.setProperty('--dive-y', `${portalY - ballY}px`);
     this.ball.classList.add('dive');
-    window.setTimeout(then, 480);
+    window.setTimeout(() => this.hooks.onPortal(i), 480);
   }
 
   // ————————————————————————————————————— Mise en page et défilement
@@ -296,39 +218,11 @@ export class Panorama {
     const size = BALL * this.scale;
     this.ball.style.width = this.ball.style.height = `${size}px`;
     this.ball.style.bottom = `${(ART_H - PLATFORM_Y) * this.scale - size * 0.06}px`;
-    this.ballY = h - (ART_H - PLATFORM_Y) * this.scale - size / 2;
-    if (this.gl) {
-      this.gl.resize(this.width, h);
-      this.ball.style.display = 'none';
-    }
-    // Le haut utile de l'écran, sous l'encoche et les boutons du haut : le nom de la salle se centre en dessous.
-    const probe = document.getElementById('inset-probe');
-    this.nameTop = (probe ? parseFloat(getComputedStyle(probe).paddingTop) || 0 : 0) + 60;
-    // Sous la salle, l'écran est libre : l'interface s'y place (--room-bottom, px depuis le haut).
-    const bottom = this.gl ? this.gl.roomBottom() : h;
-    this.el.parentElement?.style.setProperty('--room-bottom', `${Math.round(bottom)}px`);
-    this.offset = this.slot * this.step;
+    this.offset = this.slot * this.width;
     this.apply();
   }
 
-  /** Pas entre deux salles (px) : en 3D, la salle et son mur commun, à l'échelle de l'ouverture de la salle. */
-  private get step(): number {
-    return this.gl ? (this.width * Rooms3D.STEP) / Rooms3D.WIDTH : this.width;
-  }
-
   private apply(): void {
-    if (this.gl) {
-      this.gl.setOffset(this.offset / this.step);
-      this.names.forEach((n, i) => {
-        const at = this.gl!.nameAnchor(i, this.nameTop);
-        // Seul le nom de la salle en face se lit : il s'efface quand elle quitte le centre.
-        const fade = at.shown ? Math.max(0, 1 - Math.abs(at.x - this.width / 2) / (this.width * 0.42)) : 0;
-        n.style.display = fade > 0 ? '' : 'none';
-        n.style.opacity = String(fade * fade);
-        n.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
-      });
-      return;
-    }
     // Chaque salle se place au plus près de l'écran, de part et d'autre : la boucle n'a pas de bout.
     const W = this.width;
     const total = W * this.places.length;
@@ -358,7 +252,7 @@ export class Panorama {
     this.slot = slot;
     this.index = target;
     if (changed) this.hooks.onPlace(target);
-    const to = slot * this.step;
+    const to = slot * this.width;
     cancelAnimationFrame(this.anim);
     if (!animate) {
       this.offset = to;
@@ -367,7 +261,7 @@ export class Panorama {
     }
     const from = this.offset;
     const t0 = performance.now();
-    const dur = Math.min(SNAP_MS * 1.6, SNAP_MS * (0.6 + Math.abs(to - from) / this.step));
+    const dur = Math.min(SNAP_MS * 1.6, SNAP_MS * (0.6 + Math.abs(to - from) / this.width));
     this.ball.classList.add('rolling');
     const step = (now: number) => {
       const k = Math.min(1, (now - t0) / dur);
@@ -413,9 +307,8 @@ export class Panorama {
       return;
     }
     // Un geste vif passe au lieu suivant, même s'il est court.
-    const at = this.offset / this.step;
-    let target = Math.round(at);
-    if (Math.abs(d.vx) > 0.45) target = d.vx < 0 ? Math.ceil(at - 0.02) : Math.floor(at + 0.02);
+    let target = Math.round(this.offset / this.width);
+    if (Math.abs(d.vx) > 0.45) target = d.vx < 0 ? Math.ceil(this.offset / this.width - 0.02) : Math.floor(this.offset / this.width + 0.02);
     // Le clic qui suit le lâcher ne doit pas toucher un portail.
     window.setTimeout(() => (this.drag = null), 0);
     this.goSlot(target);

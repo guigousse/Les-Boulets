@@ -617,7 +617,7 @@ const PORTAL_SHAPE: Record<string, PortalShape> = {
 };
 
 /** Couleurs du tourbillon : fond, bras, éclats. */
-export const VORTEX: Record<string, [string, string, string]> = {
+const VORTEX: Record<string, [string, string, string]> = {
   aztec: ['#10306a', '#4fc8ff', '#c8f4ff'],
   egypt: ['#6a3a08', '#ffb040', '#fff2b8'],
   medieval: ['#240a50', '#a85cff', '#f0caff'],
