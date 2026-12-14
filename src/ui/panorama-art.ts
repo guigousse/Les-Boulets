@@ -641,6 +641,8 @@ const VORTEX: Record<string, [string, string, string]> = {
 
 /** Centre du portail d'une ère (vers où plonge le boulet). */
 export function portalCenter(era: string): Pt {
+  const h = paintedRoom(era)?.meta.hole;
+  if (h) return [(h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2];
   const s = PORTAL_SHAPE[era];
   if (!s) return [200, 460];
   return s.kind === 'round' ? [s.cx, s.cy] : [(s.x0 + s.x1) / 2, (s.top + s.bottom) / 2 + 10];
@@ -749,4 +751,87 @@ export function portalSvg(era: string, open: boolean): string {
              <circle cx="0" cy="7" r="6" fill="#2a1b14"/><rect x="-3" y="7" width="6" height="14" fill="#2a1b14"/></g>`
     }
     <path class="hit" d="${shapeD(s, 10)}" fill="transparent"/>`;
+}
+
+// ————————————————————————————————————— Salles peintes (Gemini)
+//
+// Quand une salle peinte existe (src/assets/menu/<lieu>.webp, produite par
+// tools/art/menu.py), elle remplace le dessin : image 9:16 calée en bas du
+// repère 400 × 800, ouverture du portail transparente avec le tourbillon
+// derrière. rooms.json donne la place de l'ouverture (et, pour le Repaire,
+// celle des meubles à toucher).
+
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+interface RoomMeta {
+  hole?: Box;
+  props?: Record<string, Box>;
+}
+
+const ROOM_URLS = import.meta.glob('../assets/menu/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const ROOM_META = (Object.values(import.meta.glob('../assets/menu/rooms.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, RoomMeta>;
+
+/** Hauteur d'une salle peinte (9:16) et son haut dans le repère des salles. */
+const PAINTED_H = (ART_W * 16) / 9;
+const PAINTED_Y = ART_H - PAINTED_H;
+
+/** Boîte en fractions de l'image peinte → repère des salles. */
+const fromFrac = (x0: number, y0: number, x1: number, y1: number): Box => ({
+  x0: x0 * ART_W,
+  y0: PAINTED_Y + y0 * PAINTED_H,
+  x1: x1 * ART_W,
+  y1: PAINTED_Y + y1 * PAINTED_H,
+});
+/** Place des meubles du Repaire si rooms.json ne la précise pas (celle demandée dans le prompt). */
+const PROP_BOX: Record<string, Box> = { wardrobe: fromFrac(0.04, 0.46, 0.26, 0.74), library: fromFrac(0.32, 0.3, 0.68, 0.72) };
+
+/** La salle peinte d'un lieu, s'il y en a une. */
+export function paintedRoom(place: string): { image: string; meta: RoomMeta } | null {
+  const url = ROOM_URLS[`../assets/menu/${place}.webp`];
+  if (!url) return null;
+  return {
+    image: `<image href="${url}" x="0" y="${n(PAINTED_Y)}" width="${ART_W}" height="${n(PAINTED_H)}" preserveAspectRatio="none" pointer-events="none"/>`,
+    meta: ROOM_META[place] ?? {},
+  };
+}
+
+/** Zone à toucher d'un meuble du Repaire peint, et place de son écriteau. */
+export function paintedProp(cls: string): { hit: string; at: Pt } {
+  const b = ROOM_META.repaire?.props?.[cls] ?? PROP_BOX[cls] ?? fromFrac(0.3, 0.4, 0.7, 0.7);
+  return {
+    hit: `<rect x="${n(b.x0)}" y="${n(b.y0)}" width="${n(b.x1 - b.x0)}" height="${n(b.y1 - b.y0)}" fill="transparent"/>`,
+    at: [Math.max(66, Math.min(334, (b.x0 + b.x1) / 2)), b.y0 - 16],
+  };
+}
+
+/**
+ * Portail d'une salle peinte : derrière l'image (visible par l'ouverture),
+ * le halo et le tourbillon, ou une grille si l'ère est fermée ; devant, le
+ * cadenas et la zone à toucher.
+ */
+export function paintedPortal(era: string, open: boolean, image: string, hole: Box): string {
+  const c = VORTEX[era] ?? ['#10306a', '#4fc8ff', '#c8f4ff'];
+  const cx = (hole.x0 + hole.x1) / 2;
+  const cy = (hole.y0 + hole.y1) / 2;
+  const R = Math.hypot(hole.x1 - hole.x0, hole.y1 - hole.y0) / 2 + 4;
+  let bars = rect(hole.x0 - 4, hole.y0 - 4, hole.x1 - hole.x0 + 8, hole.y1 - hole.y0 + 8, '#14121a');
+  for (let x = cx - 60; x <= cx + 60; x += 20) bars += rect(x - 3, hole.y0 - 4, 6, hole.y1 - hole.y0 + 8, '#4a4650');
+  bars += rect(hole.x0 - 4, cy - 30, hole.x1 - hole.x0 + 8, 8, '#4a4650') + rect(hole.x0 - 4, cy + 40, hole.x1 - hole.x0 + 8, 8, '#4a4650');
+  const behind = open
+    ? `<ellipse class="glow" cx="${n(cx)}" cy="${n(cy)}" rx="${n(R)}" ry="${n(R)}" fill="url(#pglow)"/>
+       <g transform="translate(${n(cx)} ${n(cy)})"><g class="spin">${spiral(R, c, era.length * 7)}</g></g>`
+    : bars;
+  const lock = open
+    ? ''
+    : `<g class="lock" transform="translate(${n(cx)} ${n(cy)})">
+         <path d="M-18 -8 v-12 a18 18 0 0 1 36 0 v12" stroke="#c8c0b0" stroke-width="7" fill="none"/>
+         <rect x="-27" y="-10" width="54" height="42" rx="8" fill="#8a7a5a" stroke="#2a1b14" stroke-width="4"/>
+         <circle cx="0" cy="7" r="6" fill="#2a1b14"/><rect x="-3" y="7" width="6" height="14" fill="#2a1b14"/></g>`;
+  return `<defs>${rad('vbg', [[0, c[1], 0.9], [0.45, c[0]], [1, c[0]]])}${rad('pglow', [[0, '#fff', 0.5], [1, c[1], 0]])}</defs>
+    ${behind}${image}${lock}
+    <rect class="hit" x="${n(hole.x0 - 8)}" y="${n(hole.y0 - 8)}" width="${n(hole.x1 - hole.x0 + 16)}" height="${n(hole.y1 - hole.y0 + 16)}" fill="transparent"/>`;
 }

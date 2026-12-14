@@ -683,7 +683,7 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .pano-portal .spin { transform-box: fill-box; transform-origin: center; animation: portalSpin 6s linear infinite; }
 .pano-portal.locked .frame { filter: grayscale(.8) brightness(.7); }
 .pano-portal.locked .lock { filter: drop-shadow(0 3px 2px rgba(0,0,0,.6)); }
-.pano-portal.shake { transform-box: fill-box; transform-origin: center; animation: shake .4s; }
+.pano-portal.shake .lock, .pano-portal.shake .frame { transform-box: fill-box; transform-origin: center; animation: shake .4s; }
 @keyframes portalSpin { to { transform: rotate(360deg); } }
 @keyframes portalGlow { 50% { opacity: 1; transform: scale(1.06); } }
 /* Petites animations du décor : flammes, vapeur, engrenages, néons, drone. */

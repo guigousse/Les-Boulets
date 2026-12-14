@@ -4,9 +4,10 @@
  * salle voisine. On les fait défiler du doigt ; au lâcher, le panorama se
  * cale sur la salle la plus proche. Le boulet du joueur roule sur le sol, de
  * salle en salle. Au fond de chaque ère, le portail est peint sur son propre
- * calque : cadre fixe, tourbillon qui tourne.
+ * calque : cadre fixe, tourbillon qui tourne. Une salle peinte (image Gemini)
+ * remplace le dessin quand elle existe.
  */
-import { ART_H, ART_W, PANEL_ART, PANEL_TINT, PLATFORM_Y, portalCenter, portalSvg, REPAIRE_PROPS } from './panorama-art';
+import { ART_H, ART_W, PANEL_ART, PANEL_TINT, paintedPortal, paintedProp, paintedRoom, PLATFORM_Y, portalCenter, portalSvg, REPAIRE_PROPS } from './panorama-art';
 
 /** Diamètre du boulet, dans le repère des salles. */
 const BALL = 58;
@@ -124,15 +125,21 @@ export class Panorama {
     art.setAttribute('class', 'pano-art');
     art.setAttribute('viewBox', `0 0 ${ART_W} ${ART_H}`);
     art.setAttribute('preserveAspectRatio', 'xMidYMax slice');
-    art.innerHTML = scopeIds(PANEL_ART[p.id]?.() ?? '', `p${i}`);
+    // Salle peinte s'il y en a une (tools/art/menu.py), sinon dessinée en SVG.
+    const painted = paintedRoom(p.id);
+    art.innerHTML = painted ? '' : scopeIds(PANEL_ART[p.id]?.() ?? '', `p${i}`);
 
     if (p.id === 'repaire') {
       // Deux meubles à toucher : l'armoire (Vestiaire) et la bibliothèque (Talents).
-      for (const def of REPAIRE_PROPS)
-        art.append(this.prop(def.art(), def.cls, def.label, def.at, () => (def.hook === 'wardrobe' ? this.hooks.onWardrobe() : this.hooks.onLibrary())));
+      if (painted) art.innerHTML = painted.image;
+      for (const def of REPAIRE_PROPS) {
+        const onTap = () => (def.hook === 'wardrobe' ? this.hooks.onWardrobe() : this.hooks.onLibrary());
+        const spot = painted ? paintedProp(def.cls) : null;
+        art.append(this.prop(spot?.hit ?? def.art(), def.cls, def.label, spot?.at ?? def.at, onTap));
+      }
       this.portals.push(null);
     } else {
-      const g = this.portal(p.id, !!p.open, i);
+      const g = this.portal(p.id, !!p.open, i, painted?.meta.hole ? painted : null);
       art.append(g);
       this.portals.push(g);
     }
@@ -158,10 +165,12 @@ export class Panorama {
   }
 
   /** Calque du portail : halo, tourbillon qui tourne et cadre (fermé : grille et cadenas). */
-  private portal(era: string, open: boolean, i: number): SVGGElement {
+  private portal(era: string, open: boolean, i: number, painted: ReturnType<typeof paintedRoom>): SVGGElement {
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('class', `pano-portal ${open ? 'open' : 'locked'}`);
-    g.innerHTML = scopeIds(portalSvg(era, open), `p${i}q`);
+    // Salle peinte : l'image fait partie du calque (le tourbillon tourne derrière son ouverture).
+    const hole = painted?.meta.hole;
+    g.innerHTML = scopeIds(painted && hole ? paintedPortal(era, open, painted.image, hole) : portalSvg(era, open), `p${i}q`);
     g.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!this.interactive || this.busy || this.drag?.moved) return;

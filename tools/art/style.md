@@ -63,3 +63,19 @@ python3 tools/art/gen.py boulets --sheet skin-k-aimant --sheet skin-k-vapeur --s
   intègrent leur captif ou le cœur (triste, content, touchée).
 - Boulets : apparences à refaire avec la consigne « tenue sur les 12 images » ;
   certaines images « furieux » des chevaliers et captifs perdent aussi leur casque.
+
+## Salles du menu
+
+Le panorama de l'aventure (Repaire + une salle par ère) peut afficher des
+salles peintes par Gemini à la place des salles dessinées en SVG :
+
+```
+python3 tools/art/menu.py                 # génère les 6 salles (Nano Banana Pro)
+python3 tools/art/menu.py egypt --note "…"  # régénère une salle avec une précision
+python3 tools/art/menu.py --cut-only      # re-découpe des images posées à la main
+```
+
+Cadrage commun (portail centré, portes latérales vers la salle voisine, sol
+dégagé au centre pour le boulet) ; l'ouverture du portail est peinte en vert
+#00FF00, rendue transparente, et le jeu fait tourner le tourbillon derrière.
+Prompts pour une génération à la main : `tools/art/menu-prompts.md`.
