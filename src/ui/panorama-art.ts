@@ -11,8 +11,6 @@
 
 export const ART_W = 400;
 export const ART_H = 800;
-/** Le boulet est posé à cette hauteur (sur le sol de la salle). */
-export const PLATFORM_Y = 700;
 
 /** Lignes du décor communes à toutes les salles. */
 const FLOOR_Y0 = 612; // pied du mur du fond
@@ -263,13 +261,6 @@ function sideDoor(side: 'l' | 'r', neighbour: string, shape: 'arch' | 'pointed' 
     <ellipse cx="${(x0 + x1) / 2}" cy="${bottom + 14}" rx="48" ry="12" fill="${p.glow}" opacity=".22"/>`;
 }
 
-/** Porte condamnée (bout du panorama). */
-function sealedDoor(side: 'l' | 'r', shape: 'arch' | 'chamfer', fill: string, frame: string, detail: string): string {
-  const [x0, x1] = DOOR[side];
-  const d = shape === 'arch' ? archD(x0, x1, DOOR.top, FLOOR_Y0) : chamferD(x0, x1, DOOR.top + 10, FLOOR_Y0);
-  return `<path d="${d}" fill="${fill}"/>${detail}<path d="${d}" fill="none" stroke="${frame}" stroke-width="9" stroke-linejoin="round"/>`;
-}
-
 /** Marches sous le portail. */
 function steps(c: { top: string; face: string; line: string }, y0 = 588): string {
   let s = '';
@@ -306,7 +297,7 @@ function repaire(): string {
     </g>
     ${rect(PILLAR.l[0], 0, 34, FLOOR_Y0, '#5a3418')}${rect(PILLAR.r[0], 0, 34, FLOOR_Y0, '#5a3418')}
     ${rect(PILLAR.l[1] - 6, 0, 6, FLOOR_Y0, '#000', 'opacity=".2"')}${rect(PILLAR.r[0], 0, 6, FLOOR_Y0, '#000', 'opacity=".2"')}
-    ${sealedDoor('l', 'arch', '#3a2010', '#5a3418', '')}
+    ${sideDoor('l', 'future', 'arch', '#5a3418', '#4a2a14', 'dl')}
     ${sideDoor('r', 'aztec', 'arch', '#5a3418', '#4a2a14', 'dr')}
     ${torch(PILLAR.l[0] + 17, 420)}${torch(PILLAR.r[0] + 17, 420)}
     <path d="M200 0 V80" stroke="#2a1a10" stroke-width="2"/>
@@ -364,8 +355,9 @@ export function libraryArt(): string {
 
 /** Meubles touchables du Repaire : dessin, écriteau (centre). */
 export const REPAIRE_PROPS = [
-  { cls: 'wardrobe', label: 'Vestiaire', art: wardrobeArt, at: [72, 364] as Pt, hook: 'wardrobe' as const },
-  { cls: 'library', label: 'Talents', art: libraryArt, at: [200, 274] as Pt, hook: 'library' as const },
+  // Le panorama boucle : le Repaire a une porte de chaque côté, les meubles se rangent au centre.
+  { cls: 'wardrobe', label: 'Vestiaire', art: () => `<g transform="translate(212 612) scale(.9) translate(-8 -614)">${wardrobeArt()}</g>`, at: [252, 370] as Pt, hook: 'wardrobe' as const },
+  { cls: 'library', label: 'Talents', art: () => `<g transform="translate(100 610) scale(.62) translate(-124 -610)">${libraryArt()}</g>`, at: [148, 386] as Pt, hook: 'library' as const },
 ];
 
 // ————————————————————————————————————— Ère 1 : temple aztèque
@@ -595,13 +587,7 @@ function future(): string {
     ${[160, 190, 220].map((x, i) => rect(x, 226, 20, 6, i === 1 ? '#ff4fd8' : '#3ef0e8', 'opacity=".8"')).join('')}
     ${screen(18, 222, '#3ef0e8')}${screen(330, 222, '#ff4fd8')}
     ${sideDoor('l', 'steam', 'chamfer', '#3a4270', '#141832', 'dl')}
-    ${sealedDoor(
-      'r',
-      'chamfer',
-      '#141832',
-      '#3a4270',
-      `${[0, 1, 2, 3].map((i) => rect(DOOR.r[0] + 6, 440 + i * 40, DOOR.r[1] - DOOR.r[0] - 12, 30, '#22284c')).join('')}<path d="M${DOOR.r[0] + 6} 520 h${DOOR.r[1] - DOOR.r[0] - 12}" stroke="#ff4fd8" stroke-width="3" class="neon"/>`,
-    )}
+    ${sideDoor('r', 'repaire', 'chamfer', '#3a4270', '#141832', 'dr')}
     ${strut(PILLAR.l[0])}${strut(PILLAR.r[0])}
     ${floor({ base: '#2a3050', line: '#0c1024', tones: ['#323a60', '#222844'], seed: 55, cols: 6, rows: 4 })}${lines}
     <ellipse cx="200" cy="${FLOOR_Y0 + 30}" rx="120" ry="18" fill="url(#pad)"/>
@@ -671,8 +657,9 @@ function spiral(R: number, c: [string, string, string], seed: number): string {
       const rr = R * (0.1 + 0.9 * t);
       d += `${i ? 'L' : 'M'}${n(Math.cos(a) * rr)} ${n(Math.sin(a) * rr)}`;
     }
-    arms += `<path d="${d}" stroke="${c[1]}" stroke-width="${n(R * 0.16)}" opacity=".55" fill="none" stroke-linecap="round"/>
-      <path d="${d}" stroke="${c[2]}" stroke-width="${n(R * 0.06)}" opacity=".8" fill="none" stroke-linecap="round"/>`;
+    arms += `<path d="${d}" stroke="${c[1]}" stroke-width="${n(R * 0.26)}" opacity=".22" fill="none" stroke-linecap="round"/>
+      <path d="${d}" stroke="${c[1]}" stroke-width="${n(R * 0.14)}" opacity=".45" fill="none" stroke-linecap="round"/>
+      <path d="${d}" stroke="${c[2]}" stroke-width="${n(R * 0.045)}" opacity=".75" fill="none" stroke-linecap="round"/>`;
   }
   let specks = '';
   for (let i = 0; i < 26; i++) {
@@ -779,6 +766,12 @@ const ROOM_META = (Object.values(import.meta.glob('../assets/menu/rooms.json', {
 const PAINTED_H = (ART_W * 16) / 9;
 const PAINTED_Y = ART_H - PAINTED_H;
 
+/**
+ * Le boulet est posé à cette hauteur : sur le devant du sol des salles peintes
+ * (vers 73 % de leur hauteur), sinon sur le sol des salles dessinées.
+ */
+export const PLATFORM_Y = Object.keys(ROOM_URLS).length ? n(PAINTED_Y + 0.735 * PAINTED_H) : 700;
+
 /** Boîte en fractions de l'image peinte → repère des salles. */
 const fromFrac = (x0: number, y0: number, x1: number, y1: number): Box => ({
   x0: x0 * ART_W,
@@ -822,8 +815,9 @@ export function paintedPortal(era: string, open: boolean, image: string, hole: B
   for (let x = cx - 60; x <= cx + 60; x += 20) bars += rect(x - 3, hole.y0 - 4, 6, hole.y1 - hole.y0 + 8, '#4a4650');
   bars += rect(hole.x0 - 4, cy - 30, hole.x1 - hole.x0 + 8, 8, '#4a4650') + rect(hole.x0 - 4, cy + 40, hole.x1 - hole.x0 + 8, 8, '#4a4650');
   const behind = open
-    ? `<ellipse class="glow" cx="${n(cx)}" cy="${n(cy)}" rx="${n(R)}" ry="${n(R)}" fill="url(#pglow)"/>
-       <g transform="translate(${n(cx)} ${n(cy)})"><g class="spin">${spiral(R, c, era.length * 7)}</g></g>`
+    ? `<g transform="translate(${n(cx)} ${n(cy)})"><g class="spin">${spiral(R, c, era.length * 7)}</g></g>
+       <circle class="glow" cx="${n(cx)}" cy="${n(cy)}" r="${n(R * 0.45)}" fill="url(#pglow)"/>
+       <ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n((hole.x1 - hole.x0) / 2 + 6)}" ry="${n((hole.y1 - hole.y0) / 2 + 6)}" fill="url(#vrim)"/>`
     : bars;
   const lock = open
     ? ''
@@ -831,7 +825,8 @@ export function paintedPortal(era: string, open: boolean, image: string, hole: B
          <path d="M-18 -8 v-12 a18 18 0 0 1 36 0 v12" stroke="#c8c0b0" stroke-width="7" fill="none"/>
          <rect x="-27" y="-10" width="54" height="42" rx="8" fill="#8a7a5a" stroke="#2a1b14" stroke-width="4"/>
          <circle cx="0" cy="7" r="6" fill="#2a1b14"/><rect x="-3" y="7" width="6" height="14" fill="#2a1b14"/></g>`;
-  return `<defs>${rad('vbg', [[0, c[1], 0.9], [0.45, c[0]], [1, c[0]]])}${rad('pglow', [[0, '#fff', 0.5], [1, c[1], 0]])}</defs>
+  return `<defs>${rad('vbg', [[0, c[1], 0.9], [0.45, c[0]], [1, c[0]]])}${rad('pglow', [[0, '#fff', 0.7], [0.4, c[2], 0.35], [1, c[1], 0]])}
+      ${rad('vrim', [[0.55, '#000', 0], [1, '#000', 0.6]])}</defs>
     ${behind}${image}${lock}
     <rect class="hit" x="${n(hole.x0 - 8)}" y="${n(hole.y0 - 8)}" width="${n(hole.x1 - hole.x0 + 16)}" height="${n(hole.y1 - hole.y0 + 16)}" fill="transparent"/>`;
 }

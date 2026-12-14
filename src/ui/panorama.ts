@@ -1,8 +1,9 @@
 /**
  * Panorama de l'aventure : une enfilade de salles, une par écran portrait
  * (le Repaire, puis une par ère), reliées par des portes qui laissent voir la
- * salle voisine. On les fait défiler du doigt ; au lâcher, le panorama se
- * cale sur la salle la plus proche. Le boulet du joueur roule sur le sol, de
+ * salle voisine. On les fait défiler du doigt, en boucle (après la dernière
+ * ère revient le Repaire) ; au lâcher, le panorama se cale sur la salle la
+ * plus proche. Le boulet du joueur roule sur le sol, de
  * salle en salle. Au fond de chaque ère, le portail est peint sur son propre
  * calque : cadre fixe, tourbillon qui tourne. Une salle peinte (image Gemini)
  * remplace le dessin quand elle existe.
@@ -47,8 +48,14 @@ export class Panorama {
   private readonly ball: HTMLElement;
   private readonly ballImg: HTMLImageElement;
   private readonly portals: (SVGGElement | null)[] = [];
-  /** Décalage courant (px) : index × largeur d'écran au repos. */
+  private readonly panels: HTMLElement[] = [];
+  /**
+   * Décalage courant (px), sans bornes : le panorama est une boucle, la salle
+   * `slot` (modulo le nombre de salles) est au centre au repos.
+   */
   private offset = 0;
+  /** Position visée, en salles, sans bornes (index = slot modulo le nombre de salles). */
+  private slot = 0;
   private width = 1;
   private scale = 1;
   private anim = 0;
@@ -69,11 +76,16 @@ export class Panorama {
     start: number,
   ) {
     this.index = Math.max(0, Math.min(places.length - 1, start));
+    this.slot = this.index;
     this.el = document.createElement('div');
     this.el.className = 'pano';
     this.track = document.createElement('div');
     this.track.className = 'pano-track';
-    places.forEach((p, i) => this.track.append(this.panel(p, i)));
+    places.forEach((p, i) => {
+      const panel = this.panel(p, i);
+      this.panels.push(panel);
+      this.track.append(panel);
+    });
     this.el.append(this.track);
 
     this.ball = document.createElement('div');
@@ -119,7 +131,6 @@ export class Panorama {
   private panel(p: PanoramaPlace, i: number): HTMLElement {
     const panel = document.createElement('section');
     panel.className = `pano-panel pano-${p.id}`;
-    panel.style.left = `${i * 100}%`;
     panel.style.background = PANEL_TINT[p.id] ?? '#000';
     const art = document.createElementNS(SVG_NS, 'svg');
     art.setAttribute('class', 'pano-art');
@@ -207,23 +218,41 @@ export class Panorama {
     const size = BALL * this.scale;
     this.ball.style.width = this.ball.style.height = `${size}px`;
     this.ball.style.bottom = `${(ART_H - PLATFORM_Y) * this.scale - size * 0.06}px`;
-    this.offset = this.index * this.width;
+    this.offset = this.slot * this.width;
     this.apply();
   }
 
   private apply(): void {
-    this.track.style.transform = `translate3d(${-this.offset}px,0,0)`;
+    // Chaque salle se place au plus près de l'écran, de part et d'autre : la boucle n'a pas de bout.
+    const W = this.width;
+    const total = W * this.places.length;
+    const half = Math.floor(this.places.length / 2) * W;
+    this.panels.forEach((panel, k) => {
+      const x = ((((k * W - this.offset + half) % total) + total) % total) - half;
+      panel.style.transform = `translate3d(${x}px,0,0)`;
+      panel.style.visibility = Math.abs(x) < W ? '' : 'hidden';
+    });
     // Le boulet roule : un tour de roue pour chaque périmètre parcouru.
     const r = (BALL * this.scale) / 2;
     this.ballImg.style.transform = `rotate(${(this.offset / r) * (180 / Math.PI)}deg)`;
   }
 
+  /** Va à la salle i par le plus court chemin (i peut sortir de la liste : la boucle le ramène). */
   goTo(i: number, animate = true): void {
-    const target = Math.max(0, Math.min(this.places.length - 1, i));
+    const n = this.places.length;
+    let d = (((i - this.index) % n) + n) % n;
+    if (d > n / 2) d -= n;
+    this.goSlot(this.slot + d, animate);
+  }
+
+  private goSlot(slot: number, animate = true): void {
+    const n = this.places.length;
+    const target = ((slot % n) + n) % n;
     const changed = target !== this.index;
+    this.slot = slot;
     this.index = target;
     if (changed) this.hooks.onPlace(target);
-    const to = target * this.width;
+    const to = slot * this.width;
     cancelAnimationFrame(this.anim);
     if (!animate) {
       this.offset = to;
@@ -266,12 +295,7 @@ export class Panorama {
     d.vx = 0.7 * d.vx + 0.3 * ((e.clientX - d.lastX) / dt);
     d.t = now;
     d.lastX = e.clientX;
-    let off = d.off0 - dx;
-    // Au bout du panorama, il résiste.
-    const max = (this.places.length - 1) * this.width;
-    if (off < 0) off *= 0.35;
-    else if (off > max) off = max + (off - max) * 0.35;
-    this.offset = off;
+    this.offset = d.off0 - dx;
     this.apply();
   }
 
@@ -287,6 +311,6 @@ export class Panorama {
     if (Math.abs(d.vx) > 0.45) target = d.vx < 0 ? Math.ceil(this.offset / this.width - 0.02) : Math.floor(this.offset / this.width + 0.02);
     // Le clic qui suit le lâcher ne doit pas toucher un portail.
     window.setTimeout(() => (this.drag = null), 0);
-    this.goTo(target);
+    this.goSlot(target);
   }
 }

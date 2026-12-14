@@ -12,8 +12,8 @@ toucher aux feuillages), le jeu fait tourner le tourbillon derrière.
 
 Étapes :
   1. demande la salle à Gemini, avec en référence les images de direction
-     artistique (tools/art/raw/menu-ref-*.jpg) et, pour les ères, le Repaire
-     déjà généré (même cadrage) ; garde le résultat dans tools/art/raw/menu-<lieu>.png ;
+     artistique (tools/art/raw/menu-ref-*.jpg) et, pour les autres salles, la
+     salle aztèque déjà générée (même cadrage) ; garde le résultat dans tools/art/raw/menu-<lieu>.png ;
   2. découpe l'ouverture du portail, réduit l'image et l'écrit en
      src/assets/menu/<lieu>.webp ;
   3. note la place de l'ouverture dans src/assets/menu/rooms.json (repère
@@ -55,7 +55,10 @@ OUT_W = 1200
 # Repère des salles dans le jeu : 400 de large, image 9:16 calée en bas d'un cadre 400 × 800.
 ART_W, ART_H = 400, 800
 
+# Ordre du panorama (une boucle : le Repaire suit la dernière ère).
 ORDER = ["repaire", "aztec", "egypt", "medieval", "steam", "future"]
+# Salle générée en premier : elle sert de référence de cadrage aux autres.
+FIRST = "aztec"
 
 STYLE = (
     "Painted 2D mobile game background, polished cartoon fantasy style like the attached reference images: "
@@ -66,9 +69,8 @@ STYLE = (
 LAYOUT = """Composition (very important, keep it exactly):
 - Portrait 9:16 image of ONE room seen straight from the front, perfectly symmetrical, one-point perspective, camera at about the height of a small child, looking at the back wall.
 - Top 10% of the image: ceiling, sky opening or upper wall only (it will be hidden by the game interface).
-- Back wall: in the exact horizontal center stands {portal}. Its opening is about 30% of the image width and its center is at about 52% of the image height. Its base sits on 2-3 wide steps whose bottom is at about 72% of the image height.
-- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening.
-- Two tall pillars or wall sections frame the portal, with {flank}.
+{center}
+- On each side of the center: {flank}.
 - At the far LEFT edge and the far RIGHT edge of the image, one side doorway each (center at about 11% and 89% of the width, from about 48% to 72% of the height), cut into the side walls. {doors}
 - Floor: from 72% to 92% of the height, {floor}, seen in perspective. The middle of the floor (center, around 86% of the height) stays EMPTY and flat: a character will be added there later.
 - Bottom 8%: the front edge of the floor, a carved ledge or frieze.
@@ -87,10 +89,10 @@ GLIMPSE = {
 
 ROOMS = {
     "repaire": {
-        "theme": "The hero's cozy hideout: a warm wooden attic room with beams, plank walls, a round window showing a starry night sky above the center, hanging lantern, rugs, plants, little trophies.",
-        "portal": "NOT a portal but a big tall wooden bookcase full of colorful books, centered on the back wall (about 36% of the image width, from 30% to 72% of the height); this room has NO green area at all",
-        "flank": "wall torches or lanterns, and on the left side, in front of the left wall, a tall wooden wardrobe with two doors (between 4% and 26% of the width, from 46% to 74% of the height) instead of the left doorway",
-        "doors": "There is NO left doorway (the wardrobe stands there). The right doorway opens onto {right}.",
+        "theme": "The hero's cozy hideout: a warm wooden attic room with beams, plank walls, a round window showing a starry night sky high above the center, a hanging lantern, rugs, plants, little golden trophies.",
+        "portal": "a cozy stone fireplace with a crackling fire and a wooden mantel with little golden trophies (about 22% of the image width, from 50% to 72% of the height); this room has no portal and no pure green area",
+        "flank": "on the LEFT of the fireplace a tall wooden bookcase full of colorful books (between 21% and 39% of the width, from 36% to 73% of the height), and on the RIGHT of the fireplace a tall wooden wardrobe with two closed doors (between 61% and 79% of the width, from 40% to 73% of the height); a lantern on each side",
+        "doors": "The left doorway (wooden arch) opens onto {left}. The right doorway (wooden arch) opens onto {right}.",
         "floor": "wooden floor boards with a round red rug in the center",
     },
     "aztec": {
@@ -125,7 +127,7 @@ ROOMS = {
         "theme": "A futuristic space station chamber: dark blue metal panels, glowing cyan and magenta neon strips, holographic screens on the walls, ceiling light panels, sleek consoles.",
         "portal": "a big round high-tech portal ring with neon lights and segmented metal, its round opening",
         "flank": "sleek consoles with glowing screens and a small hovering drone",
-        "doors": "The left doorway (sliding sci-fi door, open) opens onto {left}. The right doorway is a CLOSED, sealed blast door with a magenta warning light (end of the station).",
+        "doors": "The left doorway (sliding sci-fi door, open) opens onto {left}. The right doorway (sliding sci-fi door, open) opens onto {right}.",
         "floor": "dark glossy floor panels with neon lines converging toward the portal",
     },
 }
@@ -134,10 +136,20 @@ ROOMS = {
 def prompt(place: str, note: str) -> str:
     i = ORDER.index(place)
     room = ROOMS[place]
-    left = GLIMPSE[ORDER[i - 1]] if i > 0 else ""
-    right = GLIMPSE[ORDER[i + 1]] if i + 1 < len(ORDER) else ""
+    # Le panorama est une boucle : après la dernière ère revient le Repaire.
+    left = GLIMPSE[ORDER[(i - 1) % len(ORDER)]]
+    right = GLIMPSE[ORDER[(i + 1) % len(ORDER)]]
+    if place == "repaire":
+        center = f"- Back wall: in the exact horizontal center stands {room['portal']}."
+    else:
+        center = (
+            f"- Back wall: in the exact horizontal center stands {room['portal']}. Its opening is about 30% of the image width "
+            "and its center is at about 52% of the image height. Its base sits on 2-3 wide steps whose bottom is at about 72% of the image height.\n"
+            "- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, "
+            "no texture, no reflection, sharp clean edge. Nothing in front of the opening. No other pure green anywhere near it."
+        )
     layout = LAYOUT.format(
-        portal=room["portal"],
+        center=center,
         flank=room["flank"],
         doors=room["doors"].format(left=left, right=right),
         floor=room["floor"],
@@ -146,7 +158,7 @@ def prompt(place: str, note: str) -> str:
         "Attached images 1 and 2 are the art direction reference: copy their painting style, level of detail, lighting and mood, "
         "not their exact layout, and leave out their characters, signs and interface."
     )
-    if place != "repaire":
+    if place != FIRST:
         refs += (
             " Attached image 3 is another room of the same game: keep exactly the same camera, framing, proportions, "
             "floor height, step height, doorway positions and painting style, only the theme changes."
@@ -156,8 +168,9 @@ def prompt(place: str, note: str) -> str:
 
 def generate(place: str, note: str) -> Image.Image:
     refs = [RAW / "menu-ref-room.jpg", RAW / "menu-ref-strip.jpg"]
-    if place != "repaire" and (RAW / "menu-repaire.png").exists():
-        refs.append(RAW / "menu-aztec.png" if place != "aztec" and (RAW / "menu-aztec.png").exists() else RAW / "menu-repaire.png")
+    # La première salle générée fixe le cadrage des autres.
+    if place != FIRST and (RAW / f"menu-{FIRST}.png").exists():
+        refs.append(RAW / f"menu-{FIRST}.png")
     parts: list[dict] = []
     for p in refs:
         mime = "image/png" if p.suffix == ".png" else "image/jpeg"
@@ -239,7 +252,7 @@ def to_room(box: list[float]) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("places", nargs="*", default=ORDER)
+    ap.add_argument("places", nargs="*", default=[FIRST] + [p for p in ORDER if p != FIRST])
     ap.add_argument("--cut-only", action="store_true")
     ap.add_argument("--note", default="")
     ap.add_argument("--prompts", action="store_true")

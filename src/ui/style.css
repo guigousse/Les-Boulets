@@ -671,8 +671,8 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .adventure { position: fixed; inset: 0; overflow: hidden; background: #08060a; }
 .pano { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
 #ui .pano.idle { pointer-events: none; }
-.pano-track { position: absolute; inset: 0; will-change: transform; }
-.pano-panel { position: absolute; top: 0; bottom: 0; width: 100%; }
+.pano-track { position: absolute; inset: 0; }
+.pano-panel { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; will-change: transform; }
 /* Une salle par écran, côte à côte : les portes latérales laissent voir la voisine. */
 .pano-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 /* Seuls le portail et les meubles captent les taps (le glisser est géré par .pano). */

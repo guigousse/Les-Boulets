@@ -1,35 +1,13 @@
 # Salles du menu : prompts Gemini (génération à la main)
 
-Écrit par `python3 tools/art/menu.py --prompts`. Joindre à chaque prompt les images 1 et 2 : `tools/art/raw/menu-ref-room.jpg` et `tools/art/raw/menu-ref-strip.jpg` ; pour les ères, l'image 3 : la salle aztèque déjà générée (pour l'aztèque : le Repaire). Format portrait **9:16**. Ranger chaque image dans `tools/art/raw/menu-<lieu>.png` puis lancer `python3 tools/art/menu.py --cut-only`.
-
-## repaire
-
-```
-Painted 2D mobile game background, polished cartoon fantasy style like the attached reference images: rich hand-painted textures, warm volumetric light, soft shadows, lots of small details (cracks, moss, ornaments), saturated but harmonious colors, clean readable shapes.
-
-Attached images 1 and 2 are the art direction reference: copy their painting style, level of detail, lighting and mood, not their exact layout, and leave out their characters, signs and interface.
-
-The hero's cozy hideout: a warm wooden attic room with beams, plank walls, a round window showing a starry night sky above the center, hanging lantern, rugs, plants, little trophies.
-
-Composition (very important, keep it exactly):
-- Portrait 9:16 image of ONE room seen straight from the front, perfectly symmetrical, one-point perspective, camera at about the height of a small child, looking at the back wall.
-- Top 10% of the image: ceiling, sky opening or upper wall only (it will be hidden by the game interface).
-- Back wall: in the exact horizontal center stands NOT a portal but a big tall wooden bookcase full of colorful books, centered on the back wall (about 36% of the image width, from 30% to 72% of the height); this room has NO green area at all. Its opening is about 30% of the image width and its center is at about 52% of the image height. Its base sits on 2-3 wide steps whose bottom is at about 72% of the image height.
-- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening.
-- Two tall pillars or wall sections frame the portal, with wall torches or lanterns, and on the left side, in front of the left wall, a tall wooden wardrobe with two doors (between 4% and 26% of the width, from 46% to 74% of the height) instead of the left doorway.
-- At the far LEFT edge and the far RIGHT edge of the image, one side doorway each (center at about 11% and 89% of the width, from about 48% to 72% of the height), cut into the side walls. There is NO left doorway (the wardrobe stands there). The right doorway opens onto a sunlit Aztec stone temple with green jungle leaves and blue portal light.
-- Floor: from 72% to 92% of the height, wooden floor boards with a round red rug in the center, seen in perspective. The middle of the floor (center, around 86% of the height) stays EMPTY and flat: a character will be added there later.
-- Bottom 8%: the front edge of the floor, a carved ledge or frieze.
-- Some foreground decoration only in the bottom-left and bottom-right corners.
-- NO characters, NO creatures, NO people, NO text, NO letters, NO signs, NO stars or level markers, NO user interface, NO buttons, NO frame or border.
-```
+Écrit par `python3 tools/art/menu.py --prompts`. Joindre à chaque prompt les images 1 et 2 : `tools/art/raw/menu-ref-room.jpg` et `tools/art/raw/menu-ref-strip.jpg` ; sauf pour la salle aztèque, l'image 3 : `tools/art/raw/menu-aztec.png`. Format portrait **9:16**. Ranger chaque image dans `tools/art/raw/menu-<lieu>.png` puis lancer `python3 tools/art/menu.py --cut-only`.
 
 ## aztec
 
 ```
 Painted 2D mobile game background, polished cartoon fantasy style like the attached reference images: rich hand-painted textures, warm volumetric light, soft shadows, lots of small details (cracks, moss, ornaments), saturated but harmonious colors, clean readable shapes.
 
-Attached images 1 and 2 are the art direction reference: copy their painting style, level of detail, lighting and mood, not their exact layout, and leave out their characters, signs and interface. Attached image 3 is another room of the same game: keep exactly the same camera, framing, proportions, floor height, step height, doorway positions and painting style, only the theme changes.
+Attached images 1 and 2 are the art direction reference: copy their painting style, level of detail, lighting and mood, not their exact layout, and leave out their characters, signs and interface.
 
 An ancient Aztec jungle temple: carved grey-green stone blocks, jade and gold ornaments, greek-key friezes, a golden sun-face disc above the portal, vines and moss, sunlight rays falling from an opening in the ceiling.
 
@@ -37,10 +15,31 @@ Composition (very important, keep it exactly):
 - Portrait 9:16 image of ONE room seen straight from the front, perfectly symmetrical, one-point perspective, camera at about the height of a small child, looking at the back wall.
 - Top 10% of the image: ceiling, sky opening or upper wall only (it will be hidden by the game interface).
 - Back wall: in the exact horizontal center stands a tall arched stone portal frame carved with jade and gold Aztec patterns. Its opening is about 30% of the image width and its center is at about 52% of the image height. Its base sits on 2-3 wide steps whose bottom is at about 72% of the image height.
-- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening.
-- Two tall pillars or wall sections frame the portal, with burning wall torches on the pillars and, in front of the pillars on the floor, carved stone idols and golden fire braziers.
+- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening. No other pure green anywhere near it.
+- On each side of the center: burning wall torches on the pillars and, in front of the pillars on the floor, carved stone idols and golden fire braziers.
 - At the far LEFT edge and the far RIGHT edge of the image, one side doorway each (center at about 11% and 89% of the width, from about 48% to 72% of the height), cut into the side walls. The left doorway opens onto a cozy wooden room lit by a warm orange fireplace glow. The right doorway opens onto a golden sandstone Egyptian temple with warm sunlight and sand.
 - Floor: from 72% to 92% of the height, worn stone tiles with moss, seen in perspective. The middle of the floor (center, around 86% of the height) stays EMPTY and flat: a character will be added there later.
+- Bottom 8%: the front edge of the floor, a carved ledge or frieze.
+- Some foreground decoration only in the bottom-left and bottom-right corners.
+- NO characters, NO creatures, NO people, NO text, NO letters, NO signs, NO stars or level markers, NO user interface, NO buttons, NO frame or border.
+```
+
+## repaire
+
+```
+Painted 2D mobile game background, polished cartoon fantasy style like the attached reference images: rich hand-painted textures, warm volumetric light, soft shadows, lots of small details (cracks, moss, ornaments), saturated but harmonious colors, clean readable shapes.
+
+Attached images 1 and 2 are the art direction reference: copy their painting style, level of detail, lighting and mood, not their exact layout, and leave out their characters, signs and interface. Attached image 3 is another room of the same game: keep exactly the same camera, framing, proportions, floor height, step height, doorway positions and painting style, only the theme changes.
+
+The hero's cozy hideout: a warm wooden attic room with beams, plank walls, a round window showing a starry night sky high above the center, a hanging lantern, rugs, plants, little golden trophies.
+
+Composition (very important, keep it exactly):
+- Portrait 9:16 image of ONE room seen straight from the front, perfectly symmetrical, one-point perspective, camera at about the height of a small child, looking at the back wall.
+- Top 10% of the image: ceiling, sky opening or upper wall only (it will be hidden by the game interface).
+- Back wall: in the exact horizontal center stands a cozy stone fireplace with a crackling fire and a wooden mantel with little golden trophies (about 22% of the image width, from 50% to 72% of the height); this room has no portal and no pure green area.
+- On each side of the center: on the LEFT of the fireplace a tall wooden bookcase full of colorful books (between 21% and 39% of the width, from 36% to 73% of the height), and on the RIGHT of the fireplace a tall wooden wardrobe with two closed doors (between 61% and 79% of the width, from 40% to 73% of the height); a lantern on each side.
+- At the far LEFT edge and the far RIGHT edge of the image, one side doorway each (center at about 11% and 89% of the width, from about 48% to 72% of the height), cut into the side walls. The left doorway (wooden arch) opens onto a dark futuristic space station corridor with cyan and magenta neon lights. The right doorway (wooden arch) opens onto a sunlit Aztec stone temple with green jungle leaves and blue portal light.
+- Floor: from 72% to 92% of the height, wooden floor boards with a round red rug in the center, seen in perspective. The middle of the floor (center, around 86% of the height) stays EMPTY and flat: a character will be added there later.
 - Bottom 8%: the front edge of the floor, a carved ledge or frieze.
 - Some foreground decoration only in the bottom-left and bottom-right corners.
 - NO characters, NO creatures, NO people, NO text, NO letters, NO signs, NO stars or level markers, NO user interface, NO buttons, NO frame or border.
@@ -59,8 +58,8 @@ Composition (very important, keep it exactly):
 - Portrait 9:16 image of ONE room seen straight from the front, perfectly symmetrical, one-point perspective, camera at about the height of a small child, looking at the back wall.
 - Top 10% of the image: ceiling, sky opening or upper wall only (it will be hidden by the game interface).
 - Back wall: in the exact horizontal center stands a tall rectangular Egyptian stone gate with a gold cavetto cornice and painted blue and red bands. Its opening is about 30% of the image width and its center is at about 52% of the image height. Its base sits on 2-3 wide steps whose bottom is at about 72% of the image height.
-- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening.
-- Two tall pillars or wall sections frame the portal, with two black cat statues with gold collars on pedestals and tall golden oil lamps.
+- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening. No other pure green anywhere near it.
+- On each side of the center: two black cat statues with gold collars on pedestals and tall golden oil lamps.
 - At the far LEFT edge and the far RIGHT edge of the image, one side doorway each (center at about 11% and 89% of the width, from about 48% to 72% of the height), cut into the side walls. The left doorway opens onto a sunlit Aztec stone temple with green jungle leaves and blue portal light. The right doorway opens onto a grey stone castle hall with torches and purple light.
 - Floor: from 72% to 92% of the height, sandstone tiles with light sand drifts, seen in perspective. The middle of the floor (center, around 86% of the height) stays EMPTY and flat: a character will be added there later.
 - Bottom 8%: the front edge of the floor, a carved ledge or frieze.
@@ -81,8 +80,8 @@ Composition (very important, keep it exactly):
 - Portrait 9:16 image of ONE room seen straight from the front, perfectly symmetrical, one-point perspective, camera at about the height of a small child, looking at the back wall.
 - Top 10% of the image: ceiling, sky opening or upper wall only (it will be hidden by the game interface).
 - Back wall: in the exact horizontal center stands a tall pointed gothic stone archway. Its opening is about 30% of the image width and its center is at about 52% of the image height. Its base sits on 2-3 wide steps whose bottom is at about 72% of the image height.
-- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening.
-- Two tall pillars or wall sections frame the portal, with burning wall torches on the pillars and suits of armor holding spears in front of them.
+- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening. No other pure green anywhere near it.
+- On each side of the center: burning wall torches on the pillars and suits of armor holding spears in front of them.
 - At the far LEFT edge and the far RIGHT edge of the image, one side doorway each (center at about 11% and 89% of the width, from about 48% to 72% of the height), cut into the side walls. The left doorway (pointed arch) opens onto a golden sandstone Egyptian temple with warm sunlight and sand. The right doorway (pointed arch) opens onto a copper steampunk workshop with gears and warm orange light.
 - Floor: from 72% to 92% of the height, grey flagstones with a long red carpet leading to the steps, and stone balustrades in the front corners, seen in perspective. The middle of the floor (center, around 86% of the height) stays EMPTY and flat: a character will be added there later.
 - Bottom 8%: the front edge of the floor, a carved ledge or frieze.
@@ -103,8 +102,8 @@ Composition (very important, keep it exactly):
 - Portrait 9:16 image of ONE room seen straight from the front, perfectly symmetrical, one-point perspective, camera at about the height of a small child, looking at the back wall.
 - Top 10% of the image: ceiling, sky opening or upper wall only (it will be hidden by the game interface).
 - Back wall: in the exact horizontal center stands a big round brass and copper portal ring with rivets, bolts and glowing cyan lights, its round opening. Its opening is about 30% of the image width and its center is at about 52% of the image height. Its base sits on 2-3 wide steps whose bottom is at about 72% of the image height.
-- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening.
-- Two tall pillars or wall sections frame the portal, with small boilers with gauges and pipes, steam vents.
+- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening. No other pure green anywhere near it.
+- On each side of the center: small boilers with gauges and pipes, steam vents.
 - At the far LEFT edge and the far RIGHT edge of the image, one side doorway each (center at about 11% and 89% of the width, from about 48% to 72% of the height), cut into the side walls. The left doorway (rectangular with cut corners, brass frame) opens onto a grey stone castle hall with torches and purple light. The right doorway (rectangular with cut corners) opens onto a dark futuristic space station corridor with cyan and magenta neon lights.
 - Floor: from 72% to 92% of the height, riveted metal floor plates with a central grate, brass railings in the front corners, seen in perspective. The middle of the floor (center, around 86% of the height) stays EMPTY and flat: a character will be added there later.
 - Bottom 8%: the front edge of the floor, a carved ledge or frieze.
@@ -125,9 +124,9 @@ Composition (very important, keep it exactly):
 - Portrait 9:16 image of ONE room seen straight from the front, perfectly symmetrical, one-point perspective, camera at about the height of a small child, looking at the back wall.
 - Top 10% of the image: ceiling, sky opening or upper wall only (it will be hidden by the game interface).
 - Back wall: in the exact horizontal center stands a big round high-tech portal ring with neon lights and segmented metal, its round opening. Its opening is about 30% of the image width and its center is at about 52% of the image height. Its base sits on 2-3 wide steps whose bottom is at about 72% of the image height.
-- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening.
-- Two tall pillars or wall sections frame the portal, with sleek consoles with glowing screens and a small hovering drone.
-- At the far LEFT edge and the far RIGHT edge of the image, one side doorway each (center at about 11% and 89% of the width, from about 48% to 72% of the height), cut into the side walls. The left doorway (sliding sci-fi door, open) opens onto a copper steampunk workshop with gears and warm orange light. The right doorway is a CLOSED, sealed blast door with a magenta warning light (end of the station).
+- The portal OPENING is filled with a perfectly flat, uniform, pure green color #00FF00: no swirl, no glow, no gradient, no texture, no reflection, sharp clean edge. Nothing in front of the opening. No other pure green anywhere near it.
+- On each side of the center: sleek consoles with glowing screens and a small hovering drone.
+- At the far LEFT edge and the far RIGHT edge of the image, one side doorway each (center at about 11% and 89% of the width, from about 48% to 72% of the height), cut into the side walls. The left doorway (sliding sci-fi door, open) opens onto a copper steampunk workshop with gears and warm orange light. The right doorway (sliding sci-fi door, open) opens onto a cozy wooden room lit by a warm orange fireplace glow.
 - Floor: from 72% to 92% of the height, dark glossy floor panels with neon lines converging toward the portal, seen in perspective. The middle of the floor (center, around 86% of the height) stays EMPTY and flat: a character will be added there later.
 - Bottom 8%: the front edge of the floor, a carved ledge or frieze.
 - Some foreground decoration only in the bottom-left and bottom-right corners.

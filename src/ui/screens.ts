@@ -147,8 +147,6 @@ export class Screens {
       const world = WORLDS[i - 1];
       applyEra(this.root, world?.id ?? null);
       this.root.dataset.place = p.id;
-      prev.toggleAttribute('disabled', i === 0);
-      nextBtn.toggleAttribute('disabled', i === places.length - 1);
       dots.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i));
       if (!world) {
         title.innerHTML = `<small>Le Repaire</small><b>Chez le boulet</b>`;
