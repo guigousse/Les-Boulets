@@ -798,18 +798,38 @@ i.star { font-style: normal; color: #ffd45c; text-shadow: 0 0 6px rgba(255,200,8
 .home-stack .btn { animation: cardIn .4s backwards; }
 .home-stack .btn:nth-child(2) { animation-delay: .06s; } .home-stack .btn:nth-child(3) { animation-delay: .12s; } .home-stack .btn:nth-child(4) { animation-delay: .18s; }
 
-/* Liste des niveaux d'une ère : elle monte du bas, devant le panorama */
+/* Liste des niveaux d'une ère : tous sur une page, en cartes de verre devant la salle (voile léger). */
 .era-sheet {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; max-height: 78%; display: flex; flex-direction: column;
-  background: var(--fret) top / 24px 10px repeat-x, linear-gradient(var(--panel-a), var(--panel-b));
-  border-top: 3px solid var(--frame); border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.6);
-  padding: 16px 14px calc(var(--sab) + 12px); animation: sheetUp .32s cubic-bezier(.2,1.2,.4,1);
+  position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column;
+  padding: calc(var(--sat) + 10px) 14px calc(var(--sab) + 12px);
+  background: linear-gradient(to bottom, rgba(8,6,10,.62), rgba(8,6,10,.28) 34%, rgba(8,6,10,.4) 70%, rgba(8,6,10,.78));
+  backdrop-filter: blur(2.5px); -webkit-backdrop-filter: blur(2.5px);
+  animation: sheetIn .28s ease-out;
 }
-.era-sheet.closing { animation: sheetDown .26s ease-in forwards; }
-@keyframes sheetUp { from { transform: translateY(100%); } }
-@keyframes sheetDown { to { transform: translateY(100%); } }
-.sheet-head { display: flex; align-items: center; gap: 10px; max-width: 460px; width: 100%; margin: 0 auto; }
+.era-sheet.closing { animation: sheetOut .24s ease-in forwards; }
+@keyframes sheetIn { from { opacity: 0; } }
+@keyframes sheetOut { to { opacity: 0; } }
+.sheet-head { display: flex; align-items: center; gap: 10px; max-width: 460px; width: 100%; margin: 0 auto; text-shadow: 0 2px 0 #000, 0 2px 10px #000; }
 .sheet-head > div { flex: 1; min-width: 0; }
-.sheet-head h2 { margin: 2px 0 0; font: 28px/1 var(--display); color: var(--title); text-shadow: 0 3px 0 var(--title-shadow), 0 4px 10px #000; }
-.sheet-body { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; margin-top: 6px; }
-.sheet-body .path { max-width: 460px; }
+.sheet-head h2 { margin: 2px 0 0; font: 30px/1 var(--display); color: #ffe7a0; text-shadow: 0 3px 0 #5a2c08, 0 4px 14px rgba(0,0,0,.95); }
+.sheet-head .btn { background: rgba(14,9,6,.55); backdrop-filter: blur(4px); }
+.sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; margin-top: 8px; }
+.era-sheet .era-goal, .era-sheet .era-soon, .era-sheet .path .node {
+  background: rgba(16,10,7,.58); border: 1.5px solid rgba(255,255,255,.16); border-radius: 16px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 8px 22px rgba(0,0,0,.35);
+}
+.era-sheet .era-goal { width: 100%; margin: 4px auto 0; }
+.era-sheet .path { flex: 1; width: 100%; max-width: 460px; margin: 10px auto 0; justify-content: flex-end; gap: 9px; }
+/* La liste ouverte, le nom écrit sur la salle s'efface (il serait en double). */
+.adventure.sheet-open .pano-name { opacity: 0 !important; transition: opacity .2s; }
+.era-sheet .path .node { padding: 8px 12px 8px 8px; gap: 12px; color: #fff; }
+.era-sheet .path .node::after { display: none; }
+.era-sheet .path .node::before { top: 12px; bottom: 12px; border-radius: 0 3px 3px 0; }
+.era-sheet .path .node .num { width: 46px; height: 46px; font-size: 21px; }
+.era-sheet .path .node .name { font-size: 18px; }
+.era-sheet .path .node .sub { margin-top: 1px; }
+.era-sheet .path .node .new { margin: 3px 0 0; }
+.era-sheet .path .node .portraits { margin-top: 3px; }
+.era-sheet .path .node .portraits img { width: 24px; height: 24px; }
+.era-sheet .path .node.next { border-color: color-mix(in srgb, var(--frame) 85%, #fff); box-shadow: 0 0 0 2px color-mix(in srgb, var(--frame) 45%, transparent), 0 8px 26px rgba(0,0,0,.45), 0 0 22px color-mix(in srgb, var(--frame) 35%, transparent); }
+.era-sheet .path .node.locked { opacity: .6; border-style: dashed; filter: grayscale(.6); }

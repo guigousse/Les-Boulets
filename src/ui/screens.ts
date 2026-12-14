@@ -223,8 +223,10 @@ export class Screens {
 
     const openSheet = (world: WorldDef) => {
       hud.classList.add('hidden');
+      this.root.classList.add('sheet-open');
       this.eraSheet(world, actions, () => {
         hud.classList.remove('hidden');
+        this.root.classList.remove('sheet-open');
         pano.returnBall();
       });
     };
@@ -277,7 +279,10 @@ export class Screens {
       </div>`;
   }
 
-  /** Liste des niveaux d'une ère, qui monte du bas devant le panorama. */
+  /**
+   * Liste des niveaux d'une ère : tous sur une page, en cartes de verre qui flottent devant la salle
+   * (on la devine derrière un voile léger). Le prochain niveau à jouer est mis en avant.
+   */
   private eraSheet(world: WorldDef, actions: MenuActions, onClose: () => void): void {
     this.root.querySelector('.era-sheet')?.remove();
     const sheet = el('div', `era-sheet era-${world.id}`);
@@ -339,17 +344,18 @@ export class Screens {
           <div class="name">${lvl.name}</div>
           <div class="sub">${lvl.load && unlocked ? `${this.starsMini(lvl.id)} ` : ''}${status}</div>
           ${lvl.introduces && unlocked && !rec?.completed ? `<div class="new">${lvl.introduces}</div>` : ''}
-          ${unlocked ? this.portraitRow(lvl, 30) : ''}
+          ${unlocked ? this.portraitRow(lvl, 24) : ''}
         </div>
         ${unlocked ? `<span class="go">${icon('play')}</span>` : ''}`;
       if (unlocked) node.addEventListener('click', () => this.levelDetail(lvl, world, actions));
-      if (unlocked && !rec?.completed && !focus) focus = node;
+      if (unlocked && !rec?.completed && !focus) {
+        focus = node;
+        node.classList.add('next');
+      }
       path.append(node);
     }
     body.append(path);
     this.root.append(sheet);
-    const target = focus as HTMLElement | null;
-    if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
   }
 
   /** « Secrets : 1 / 2 » (rien si le niveau n'en cache pas). */
