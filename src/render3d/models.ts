@@ -5,6 +5,8 @@ import type { Palette } from '../render/ambience';
 import type { Flipper } from '../core/physics';
 import { bake, ball, bar, box, cone, cyl, ring, slab } from './kit';
 import type { Part } from './kit';
+import { disc, grow, minus, poly as outline, solid } from './volumes';
+import type { Area } from './volumes';
 
 const TAU = Math.PI * 2;
 export const GOLD = '#ffc93a';
@@ -223,8 +225,8 @@ export function makePortal(pal: Palette): { root: THREE.Group; swirl: THREE.Mesh
   tex.colorSpace = THREE.SRGBColorSpace;
   const swirl = new THREE.Mesh(new THREE.CircleGeometry(31, 30), new THREE.MeshBasicMaterial({ map: tex }));
   root.add(arch, swirl);
-  root.rotation.x = -0.75;
-  root.position.y = 30;
+  root.rotation.x = -0.5;
+  root.position.set(0, 36, -10);
   return { root, swirl };
 }
 
@@ -245,12 +247,6 @@ export function makeCannon(): { root: THREE.Group; barrel: THREE.Group } {
 export function makeHeart(): THREE.Group {
   return bake([[ball(6, -4, 3, 0), '#ff3b52'], [ball(6, 4, 3, 0), '#ff3b52'], [cone(9.2, 13, 0, -6, 0, 14).rotateX(Math.PI).translate(0, -11, 0), '#ff3b52']]);
 }
-
-/** Rampe / mur d'élément posé sur le plateau. */
-export const wallParts = (ax: number, ay: number, bx: number, by: number, stone: string, cap: string): Part[] => [
-  [bar(ax, ay, bx, by, 9, 20, 0, 9), stone],
-  [bar(ax, ay, bx, by, 11, 5, 19, 11), cap, 1.2],
-];
 
 // ————————————————————————————————————— Niveaux 2 à 4
 
@@ -306,12 +302,12 @@ export function makeLever(pal: Palette): { root: THREE.Group; arm: THREE.Group }
 /** Aiguillage : planche de bois cerclée d'or, pivot de jade, plume au bout (le long de +x). */
 export function makeDiverter(len: number, pal: Palette): THREE.Group {
   const p: Part[] = [
-    [box(len + 6, 12, 13, len / 2, 8, 0), '#a86a30', 1.4],
-    [box(len + 6.6, 3, 13.6, len / 2, 13.4, 0), '#c88a4a', 0],
+    [box(len - 8, 12, 12, len / 2 + 2, 8, 0), '#a86a30', 1.4],
+    [box(len - 10, 2, 9.5, len / 2 + 2, 14.6, 0), '#c88a4a', 0],
   ];
-  for (let x = 14; x < len - 6; x += 18) p.push([box(4, 12.6, 13.8, x, 8, 0), GOLD, 0]);
-  p.push([ball(9, 0, 0, 0, 1.1, 0.45, 0.5).rotateY(-0.5).translate(len + 4, 15, 0), pal.red, 1]);
-  p.push([cyl(9, 10, 22, 0, 11, 0, 18), '#2fbf8a', 1.3], [cyl(5, 5, 3, 0, 23, 0, 14), GOLD, 1]);
+  for (let x = 14; x < len - 6; x += 18) p.push([box(4, 14, 13, x, 9, 0), GOLD, 0.7]);
+  p.push([ball(9, 0, 0, 0, 1.1, 0.45, 0.5).rotateY(-0.5).translate(len - 22, 19, 0), pal.red, 1]);
+  p.push([cyl(9, 10, 28, 0, 14, 0, 18), '#2fbf8a', 1.3], [cyl(5, 5, 3, 0, 29, 0, 14), GOLD, 1]);
   return bake(p, true);
 }
 
@@ -319,41 +315,25 @@ export function makeDiverter(len: number, pal: Palette): THREE.Group {
 export function makeBlock(poly: number[] | null, w: number): THREE.Group {
   const H = 26;
   const jade = '#1fae94';
-  if (!poly) {
-    const r = w / 2;
-    return bake([[cyl(r, r, H, 0, H / 2, 0, 28), jade, 1.6], [cyl(r * 0.72, r * 0.72, 2, 0, H + 0.6, 0, 24), '#5fe0c4', 0], [ring(r * 0.86, 1.6, 0, H + 0.4, 0), GOLD, 0.8]], true);
-  }
-  // Liseré : le même contour, rentré vers le centre.
-  const n = poly.length / 2;
-  let cx = 0;
-  let cz = 0;
-  for (let i = 0; i < n; i++) (cx += poly[i * 2]! / n), (cz += poly[i * 2 + 1]! / n);
-  const inset = (k: number): number[] => poly.map((v, i) => (i % 2 ? cz + (v - cz) * k : cx + (v - cx) * k));
+  const a = poly ? outline(poly) : disc(0, 0, w / 2);
   return bake([
-    [slab(poly, H, 0, 2.5), jade, 1.6],
-    [slab(inset(0.78), 2, H - 0.4, 0), GOLD, 0],
-    [slab(inset(0.62), 2.4, H - 0.2, 0), '#5fe0c4', 0],
+    solid(a, H, jade, { bevel: 2, ink: 1.4 }),
+    solid(minus(grow(a, -4), grow(a, -6.5)), 1.2, GOLD, { y: H, bevel: 0, ink: 0 }),
+    solid(grow(a, -6.5), 0.7, '#5fe0c4', { y: H, bevel: 0, ink: 0 }),
   ], true);
 }
 
-/** Paroi de lave : coulée rougeoyante dans une gouttière de pierre noire. */
-export function makeHazard(segs: [number, number, number, number][], ox: number, oz: number): { stone: THREE.Group; lava: THREE.Group } {
-  const s: Part[] = [];
-  const l: Part[] = [];
+/** Paroi de lave : muraille rougeoyante, plus haute que les murets qui la bordent. */
+export function makeHazard(area: Area, segs: [number, number, number, number][], ox: number, oz: number): THREE.Group {
+  const l: Part[] = [solid(area, 28, '#ff6a1a', { ink: 1.4 }), solid(grow(area, -2.2), 1.6, '#ffe04a', { y: 28, bevel: 0, ink: 0 })];
   for (const [ax, ay, bx, by] of segs) {
-    const [a, b, c, d] = [ax - ox, ay - oz, bx - ox, by - oz];
-    s.push([bar(a, b, c, d, 14, 8, 0, 12), '#3a2430', 1.2]);
-    // Une muraille de lave, plus haute que les murets : on la voit de loin.
-    l.push([bar(a, b, c, d, 8, 30, 0, 6), '#ff7a1a', 1.2]);
-    l.push([bar(a, b, c, d, 3.4, 2, 30, 2), '#ffe04a', 0]);
-    const len = Math.hypot(c - a, d - b);
-    for (let t = 8; t < len - 4; t += 11) {
+    const len = Math.hypot(bx - ax, by - ay);
+    for (let t = 6; t < len - 3; t += 12) {
       const k = t / len;
-      const h = 30 + ((t * 7) % 5);
-      l.push([ball(3, a + (c - a) * k, h, b + (d - b) * k, 1, 0.75, 1), t % 22 < 11 ? '#ffd23a' : '#ff9a1f', 0]);
+      l.push([ball(2.8, ax + (bx - ax) * k - ox, 29.4 + ((t * 7) % 3), ay + (by - ay) * k - oz, 1, 0.8, 1), t % 24 < 12 ? '#fff0a0' : '#ff9a1f', 0]);
     }
   }
-  return { stone: bake(s), lava: bake(l, true) };
+  return bake(l, true);
 }
 
 /** Texture d'eau : vaguelettes, et chevrons blancs si le courant coule (vers +u). */

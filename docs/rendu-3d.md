@@ -16,20 +16,40 @@ Prototype Three.js qui remplace seulement l'affichage. Physique, niveaux, règle
 | `kit.ts` | matériau toon, contours à l'encre, fusion des formes (`bake`), formes de base |
 | `models.ts` | boulet, bumper, flipper, cage, pièce, jarre, cibles, portail, canon, vanne, levier, aiguillage, bloc, lave, eau |
 | `scenery.ts` | sol peint, murs, végétation, couleurs par ambiance (`OUT`) |
+| `volumes.ts` | emprises au sol fusionnées et découpées (clipper-lib), puis mises en relief avec leur contour |
+| `moods.ts` | ambiances lumineuses et lumières (soleil, ciel, contre-jour, torches) |
 | `world3d.ts` | scène, caméra, lumières, entités, particules, traînée |
 
 ## Réglages
 
 - Caméra : `TILT` et `FOV` dans `world3d.ts`. `FACE_TILT` dans `models.ts` doit rester égal à `-TILT`.
-- Ombres : `shadow.mapSize` (1536), à baisser si un téléphone saccade.
+- Ombres : `mapSize` (2048) dans `moods.ts`, à baisser si un téléphone saccade.
+- Heure du jour : table `BY` dans `moods.ts` (une ambiance de section → un éclairage).
 - Tons des aplats : `ramp` dans `kit.ts`.
+
+## Volumes
+
+Rien ne doit se traverser. `solidsOf()` (`scenery.ts`) calcule l'emprise de tout ce qui est fixe, par priorité : lisses, lave, lance-pierres, murs d'éléments. Chacun est découpé par les précédents, et la maçonnerie par tous. Pour un nouvel objet posé contre un mur, passer son emprise dans `World3D.cut()` puis `solid()`. `volumes.test.ts` vérifie l'absence de chevauchement sur les niveaux aztèques.
+
+## Ambiances
+
+| Section | Éclairage |
+|---|---|
+| `dawn` | lever de soleil : lumière rasante à gauche, ombres mauves |
+| `jungle`, `lagoon` | matinée |
+| `market` | plein soleil |
+| `blaze` | coucher de soleil : lumière rasante à droite, torches vives |
+| `dusk` | crépuscule |
+| `obsidian` | clair de lune |
+
+D'une section à l'autre, la lumière glisse de l'une à l'autre.
 
 ## Ajouter un élément en 3D
 
 1. Créer son modèle dans `models.ts` avec `bake([...])`.
 2. Ajouter son cas dans `World3D.view()`.
 3. Ajouter son `kind` à `KINDS` (ou sa variante de cible à `VARIANTS`).
-4. Pour une nouvelle ambiance, ajouter ses couleurs dans `OUT` (`scenery.ts`).
+4. Pour une nouvelle ambiance, ajouter ses couleurs dans `OUT` (`scenery.ts`) et son éclairage dans `BY` (`moods.ts`).
 
 Sables mouvants et forges sont des zones du niveau, pas des entités : `supports()` les refuse tant qu'ils ne sont pas dessinés. Les courants sont dessinés (`addWater`) : un canal d'eau dont les chevrons suivent `currentDir()`.
 

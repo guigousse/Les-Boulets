@@ -4,27 +4,50 @@ import type { Ambience } from '../data/types';
 import type { Palette } from '../render/ambience';
 import { FONT } from '../render/ambience';
 import type { LevelRuntime, RuntimeRoom } from '../game/level-runtime';
+import { Hazard, Sling } from '../game/entities';
 import { rng } from '../render/decor';
-import { bake, ball, bar, box, cone, cyl, slab, toon } from './kit';
+import { bake, ball, box, cone, cyl, toon } from './kit';
 import type { Part } from './kit';
-import { GOLD, wallParts } from './models';
+import { GOLD } from './models';
+import { disc, grow, inter, minus, move, poly, rect, solid, strokes, tidy, union } from './volumes';
+import type { Area } from './volumes';
+
+/** Emprises de tout ce qui est fixe, en coordonnées du monde, découpées par priorité. */
+export interface Solids {
+  rails: Area;
+  lava: Area;
+  slings: Area;
+  walls: Area;
+  /** Tout ce qui précède : une pièce mobile s'y découpe. */
+  all: Area;
+}
+export const RAIL_H = 24;
+
+export function solidsOf(rt: LevelRuntime): Solids {
+  const segs = (role: (r: string) => boolean): [number, number, number, number][] => rt.statics.filter((s) => role(s.role)).map((s) => [s.ax, s.ay, s.bx, s.by]);
+  const pivots = rt.world.flippers.flatMap((f) => disc(f.px, f.py, f.r0 + 2));
+  const rails = minus(strokes(segs((r) => r !== 'dropGate' && r !== 'element'), 7), pivots);
+  const lava = minus(strokes(rt.entities.flatMap((e) => (e instanceof Hazard ? e.segs : [])), 8), rails);
+  const slings = minus(strokes(rt.entities.flatMap((e): [number, number, number, number][] => (e instanceof Sling ? [[e.seg.ax, e.seg.ay, e.seg.bx, e.seg.by]] : [])), 9), rails);
+  const walls = tidy(minus(strokes(segs((r) => r === 'element'), 9), rails, lava, slings));
+  return { rails, lava, slings, walls, all: union(rails, lava, slings, walls, pivots) };
+}
 
 /** Couleurs du monde autour de la table. */
 export interface Outdoor {
   sky: string;
   ground: string;
   leaves: [string, string, string];
-  sun: string;
 }
-const DAY: Outdoor = { sky: '#8fe0e6', ground: '#4c9a3c', leaves: ['#3fae49', '#72cf48', '#279058'], sun: '#fff0cf' };
+const DAY: Outdoor = { sky: '#8fe0e6', ground: '#4c9a3c', leaves: ['#3fae49', '#72cf48', '#279058'] };
 const OUT: Partial<Record<Ambience, Outdoor>> = {
   dawn: DAY,
-  jungle: { sky: '#9be8b8', ground: '#2f8040', leaves: ['#2c9a4a', '#5cc44a', '#1c7a50'], sun: '#f6ffd8' },
-  blaze: { sky: '#ffb05a', ground: '#b5522a', leaves: ['#e8762c', '#ffab36', '#c4472a'], sun: '#ffe0b0' },
-  dusk: { sky: '#a58ae0', ground: '#4a4088', leaves: ['#5a5ab8', '#7f7ae0', '#3f4a98'], sun: '#f0dcff' },
-  lagoon: { sky: '#8ff0ea', ground: '#1f8f8a', leaves: ['#24a878', '#5cd08a', '#168070'], sun: '#eafff4' },
-  obsidian: { sky: '#7a62c0', ground: '#3a2f62', leaves: ['#6a4ab0', '#9a6ae0', '#45358a'], sun: '#ecdcff' },
-  market: { sky: '#ffdca0', ground: '#7aa03a', leaves: ['#5aa83a', '#a0cc40', '#3f8a48'], sun: '#fff0d0' },
+  jungle: { sky: '#9be8b8', ground: '#2f8040', leaves: ['#2c9a4a', '#5cc44a', '#1c7a50'] },
+  blaze: { sky: '#ffb05a', ground: '#b5522a', leaves: ['#e8762c', '#ffab36', '#c4472a'] },
+  dusk: { sky: '#a58ae0', ground: '#4a4088', leaves: ['#5a5ab8', '#7f7ae0', '#3f4a98'] },
+  lagoon: { sky: '#8ff0ea', ground: '#1f8f8a', leaves: ['#24a878', '#5cd08a', '#168070'] },
+  obsidian: { sky: '#7a62c0', ground: '#3a2f62', leaves: ['#6a4ab0', '#9a6ae0', '#45358a'] },
+  market: { sky: '#ffdca0', ground: '#7aa03a', leaves: ['#5aa83a', '#a0cc40', '#3f8a48'] },
 };
 export const outdoor = (a: Ambience): Outdoor => OUT[a] ?? DAY;
 
@@ -106,6 +129,19 @@ function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette): THREE.
       g.stroke();
     }
   }
+  // Occlusion au pied des murs : elle ancre les volumes au sol.
+  g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(60,20,50,0.024)';
+  for (let w = 46; w > 8; w -= 1.8) {
+    g.lineWidth = w;
+    g.beginPath();
+    for (const q of rt.statics)
+      if (q.role !== 'dropGate' && Math.abs(q.room - room.index) < 2) {
+        g.moveTo(q.ax, q.ay - room.originY);
+        g.lineTo(q.bx, q.by - room.originY);
+      }
+    g.stroke();
+  }
   const pit = g.createLinearGradient(0, 612, 0, 690);
   pit.addColorStop(0, 'rgba(50,14,30,0)');
   pit.addColorStop(0.55, 'rgba(50,14,30,0.92)');
@@ -146,7 +182,7 @@ function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette): THREE.
 
 const flip = (p: number[], right: boolean): number[] => (right ? p.map((v, i) => (i % 2 ? v : 400 - v)) : p);
 
-export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb: Ambience): THREE.Group {
+export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb: Ambience, all: Solids): THREE.Group {
   const out = new THREE.Group();
   const O = outdoor(amb);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 700).rotateX(-Math.PI / 2).translate(200, 0, 350), toon({ map: floorTexture(room, rt, pal), vertexColors: false }));
@@ -160,6 +196,11 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
   const stone2 = mix(pal.wallLight, pal.wallDark, 0.58);
   const p: Part[] = [];
   const H = 19;
+  const local = (a: Area): Area => move(inter(a, rect(-4000, room.originY - 30, 4000, room.originY + 730)), 0, -room.originY);
+  const rails = local(all.rails);
+  const taken = local(all.all);
+  /** Maçonnerie : découpée le long des murs, pour qu'ils ne se traversent pas. */
+  const stoneSlab = (pts: number[], h: number, color: string, ink: number): void => void p.push(solid(minus(poly(pts), taken), h, color, { bevel: 1.5, ink }));
   const exit = room.def.exit?.side;
   for (const right of [false, true]) {
     const side = right ? 'right' : 'left';
@@ -174,7 +215,7 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
     let k = 0;
     while (y < bottom) {
       const h = Math.min(bottom - y, 44 + rand() * 30);
-      p.push([slab(flip([-8, y, 20, y, 20, y + h, -8, y + h], right), H + (k++ % 2) * 3, 0, 1.5), k % 2 ? stone : stone2, 1.2]);
+      stoneSlab(flip([-8, y, 20, y, 20, y + h, -8, y + h], right), H + (k++ % 2) * 2.4, k % 2 ? stone : stone2, 1);
       y += h;
     }
     if (exit !== side) {
@@ -184,19 +225,19 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
         arc.push(70 + Math.cos(a) * 50, 70 + Math.sin(a) * 50);
       }
       arc.push(-8, 70);
-      p.push([slab(flip(arc, right), H + 2, 0, 1.5), stone, 1.4]);
+      stoneSlab(flip(arc, right), H + 1.2, stone, 1);
     }
-    p.push([slab(flip(entry || pass ? [60, pass ? 543.5 : 525, 112, 600, 112, 622, 165, 700, 60, 700] : [-8, 500, 20, 500, 112, 600, 112, 622, 165, 700, -8, 700], right), H, 0, 1.5), stone, 1.4]);
+    stoneSlab(flip(entry || pass ? [60, pass ? 543.5 : 525, 112, 600, 112, 622, 165, 700, 60, 700] : [-8, 500, 20, 500, 112, 600, 112, 622, 165, 700, -8, 700], right), H, stone, 1);
     if (!entry && !pass) {
-      p.push([slab(flip([-8, 512, 14, 512, 100, 606, 100, 626, 148, 696, -8, 696], right), 5, H, 1.2), stone2, 1.1]);
-      p.push([slab(flip([-8, 560, 24, 560, 70, 612, 70, 640, 104, 690, -8, 690], right), 4, H + 5, 1.2), stone, 1.1]);
+      p.push(solid(poly(flip([-8, 512, 14, 512, 100, 606, 100, 626, 148, 696, -8, 696], right)), 5, stone2, { y: H, ink: 0.9 }));
+      p.push(solid(poly(flip([-8, 560, 24, 560, 70, 612, 70, 640, 104, 690, -8, 690], right)), 4, stone, { y: H + 5, ink: 0.9 }));
       // Glyphe en relief sur le grand coin de pierre.
       const gx = right ? 352 : 48;
       p.push([cyl(19, 20, 5, gx - (right ? -14 : 14), H + 11, 640, 24), pal.turquoise, 1.2], [cyl(11, 12, 5, gx - (right ? -14 : 14), H + 14, 640, 20), GOLD, 1], [ball(5, gx - (right ? -14 : 14), H + 17, 640, 1, 0.6, 1), pal.red, 0.8]);
     }
     if (!entry) {
       // Lance-pierre : bloc triangulaire.
-      p.push([slab(flip([62, 414, 95, 517, 62, 490], right), 17, 0, 1), '#ffb52e', 1.3]);
+      stoneSlab(flip([62, 414, 95, 517, 62, 490], right), 17, '#ffb52e', 1);
     }
     // Colonne-torche.
     const tx = right ? 396 : 4;
@@ -208,38 +249,50 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
   const hole = rt.statics.some((s) => s.room === room.index && s.role === 'dropGate') || exit === 'center';
   const spans = hole ? [[xl, 160], [240, xr]] : [[xl, xr]];
   for (const [a, b] of spans as [number, number][]) {
+    // D'un seul tenant, avec des dalles rapportées : pas de joints vus par la tranche.
+    stoneSlab([a, 0, b, 0, b, 20, a, 20], H, stone2, 1);
     const n = Math.max(1, Math.round((b - a) / 48));
-    for (let i = 0; i < n; i++) p.push([slab([a + ((b - a) * i) / n, 1, a + ((b - a) * (i + 1)) / n, 1, a + ((b - a) * (i + 1)) / n, 20, a + ((b - a) * i) / n, 20], H + (i % 2) * 3, 0, 1.2), i % 2 ? stone : stone2, 1.1]);
+    for (let i = 0; i < n; i++) p.push(solid(rect(a + ((b - a) * i) / n + 1.6, 2, a + ((b - a) * (i + 1)) / n - 1.6, 14.5), 1.4, stone, { y: H, bevel: 0.6, ink: 0 }));
   }
-  // Lisse turquoise le long de tout ce qui fait rebondir le boulet.
-  for (const s of rt.statics) {
-    if (s.room !== room.index) continue;
-    const ay = s.ay - room.originY;
-    const by = s.by - room.originY;
-    if (s.role === 'dropGate') p.push([bar(s.ax, ay, s.bx, by, 5, 4), GOLD, 1]);
-    else if (s.role === 'element') p.push(...wallParts(s.ax, ay, s.bx, by, stone, pal.red));
-    else p.push([bar(s.ax, ay, s.bx, by, 7, 24, 0, 4), '#19bfae', 1.1]);
-  }
+  // Lisse turquoise le long de tout ce qui fait rebondir le boulet : un seul volume.
+  const clip: [number, number] = [0, 700];
+  p.push(solid(rails, RAIL_H, '#16b09f', { clip, ink: 1.3 }), solid(grow(rails, -1.5), 1, '#5ff0d8', { y: RAIL_H, bevel: 0, ink: 0, clip }));
+  // Murs des éléments : corps de pierre sous un chapeau de couleur.
+  const walls = local(all.walls);
+  const cap = tidy(minus(grow(walls, 1), rails, local(all.lava), local(all.slings)));
+  p.push(solid(walls, 16, stone, { clip }), solid(cap, 6.5, pal.red, { y: 16, clip }), solid(grow(cap, -2.6), 0.8, mix(pal.red, '#ffffff', 0.35), { y: 22.5, bevel: 0, ink: 0, clip }));
+  const drops = rt.statics.filter((q) => q.room === room.index && q.role === 'dropGate').map((q) => [q.ax, q.ay - room.originY, q.bx, q.by - room.originY] as const);
+  if (drops.length) p.push(solid(minus(strokes(drops, 5), rails), 4, GOLD, { ink: 0.9 }));
 
   // Végétation et ruines.
   const v: Part[] = [];
   const rand = rng(room.index * 101 + 17);
   const L = O.leaves;
+  const spots: { x: number; z: number; r: number }[] = [];
   for (const s of [-1, 1]) {
     const X = (d: number): number => (s < 0 ? -d : 400 + d);
     for (let i = 0; i < 13; i++) {
       const z = i * 54 + rand() * 24;
       const r = 13 + rand() * 9;
-      const x = X(22 + rand() * 16);
+      const x = X(12 + r * 1.3 + rand() * 10);
       v.push([ball(r, x, 2, z, 1.2, 0.9, 1), L[i % 3]!, 1.6], [ball(r * 0.7, x + s * r, 4, z + r * 0.6, 1, 1, 1), L[(i + 1) % 3]!, 1.4]);
       if (rand() < 0.35) for (let k = 0; k < 3; k++) v.push([ball(3.4, x + (rand() - 0.5) * r, r * 0.85 + 2, z + (rand() - 0.5) * r), ['#ff5a8a', '#ffd23a', '#ffffff'][k]!, 0.8]);
     }
     for (let i = 0; i < 11; i++) {
       const z = i * 64 + rand() * 40;
-      const x = X(75 + rand() * 330);
       const h = 34 + rand() * 40;
       const r = 24 + rand() * 18;
       const kind = rand();
+      // Rayon au sol ; on cherche une place libre, sinon on s'abstient.
+      const foot = kind < 0.5 ? r * 1.25 : kind < 0.82 ? r * 1.5 : 56;
+      let x = 0;
+      let ok = false;
+      for (let t = 0; t < 12 && !ok; t++) {
+        x = X(66 + foot + rand() * 300);
+        ok = z > foot * 0.6 && z < 700 - foot * 0.6 && spots.every((q) => Math.hypot(q.x - x, q.z - z) > q.r + foot);
+      }
+      if (!ok) continue;
+      spots.push({ x, z, r: foot });
       if (kind < 0.5) {
         v.push([cyl(5, 8, h, x, h / 2 - 14, z, 8), '#8a5228'], [ball(r, x, h, z, 1, 0.85, 1), L[0]!, 2], [ball(r * 0.7, x + r * 0.6, h + 8, z + 6), L[1]!, 1.8], [ball(r * 0.62, x - r * 0.6, h + 5, z + 8), L[2]!, 1.8]);
       } else if (kind < 0.82) {
@@ -258,9 +311,9 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
   }
   if (room.index === 0) {
     // Socle de la table, face au joueur : frise à degrés, masque et végétation.
-    p.push([box(430, 60, 26, 200, -12, 713), stone2, 2], [box(436, 8, 30, 200, 20, 714), '#19bfae', 1.4]);
+    p.push([box(420, 60, 26, 200, -12, 714.5), stone2, 2], [box(420, 7, 30, 200, 21.5, 716.5), '#19bfae', 1.4]);
     for (let i = 0; i < 13; i++) p.push([box(17, 17, 6, 8 + i * 32, 0, 727, 0).rotateZ(0), i % 2 ? pal.red : GOLD, 1.1]);
-    for (const x of [-24, 424]) p.push([box(40, 84, 40, x, 0, 714), stone, 2], [box(48, 10, 48, x, 46, 714), GOLD, 1.5], [ball(13, x, 60, 714), pal.red, 1.5]);
+    for (const x of [-31, 431]) p.push([box(40, 84, 40, x, 0, 714), stone, 2], [box(48, 10, 48, x, 46, 714), GOLD, 1.5], [ball(13, x, 60, 714), pal.red, 1.5]);
     for (let i = 0; i < 26; i++) {
       const x = -130 + i * 26 + rand() * 14;
       const r = 20 + rand() * 13;

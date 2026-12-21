@@ -7,8 +7,8 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 
 export const INK = '#2a1408';
 
-/** Dégradé à trois tons : c'est lui qui donne les aplats de dessin animé. */
-const ramp = new THREE.DataTexture(new Uint8Array([120, 120, 190, 255, 255]), 5, 1, THREE.RedFormat);
+/** Dégradé à paliers : face éclairée, demi-teinte, face à l'ombre. */
+const ramp = new THREE.DataTexture(new Uint8Array([0, 0, 24, 80, 150, 215, 255, 255]), 8, 1, THREE.RedFormat);
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
 ramp.needsUpdate = true;
 
@@ -18,8 +18,11 @@ export const toon = (o: THREE.MeshToonMaterialParameters = {}): THREE.MeshToonMa
 export const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 const sharedToon = toon();
 
-/** Une forme, sa couleur et l'épaisseur de son contour (0 = sans). */
-export type Part = [geo: THREE.BufferGeometry, color: string, ink?: number];
+/**
+ * Une forme, sa couleur et l'épaisseur de son contour (0 = sans). `shell` :
+ * contour déjà construit. `foot` : hauteur sur laquelle le pied s'assombrit.
+ */
+export type Part = [geo: THREE.BufferGeometry, color: string, ink?: number, shell?: THREE.BufferGeometry, foot?: number];
 
 function plain(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const n = g.index ? g.toNonIndexed() : g.clone();
@@ -45,15 +48,24 @@ export function bake(parts: Part[], own = false): THREE.Group {
   const c = new THREE.Color();
   const fills: THREE.BufferGeometry[] = [];
   const inks: THREE.BufferGeometry[] = [];
-  for (const [geo, color, ink = 1.5] of parts) {
+  for (const [geo, color, ink = 1.5, shell, foot = 0] of parts) {
     const g = plain(geo);
     const n = g.attributes.position!.count;
     c.set(color);
     const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) c.toArray(col, i * 3);
+    const pos = g.attributes.position!;
+    for (let i = 0; i < n; i++) {
+      const k = foot ? 0.55 + 0.45 * Math.min(1, Math.max(0, pos.getY(i) / foot)) : 1;
+      col.set([c.r * k, c.g * k, c.b * k], i * 3);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     fills.push(g);
     if (ink > 0) inks.push(hull(g, ink));
+    if (shell) {
+      const q = plain(shell);
+      q.deleteAttribute('normal');
+      if (q.attributes.position!.count) inks.push(q);
+    }
   }
   const out = new THREE.Group();
   const mesh = new THREE.Mesh(mergeGeometries(fills), own ? toon() : sharedToon);
@@ -71,13 +83,37 @@ export function glow(g: THREE.Object3D, color: string, k: number): void {
 
 export function dispose(o: THREE.Object3D): void {
   o.traverse((m) => {
-    if (!(m instanceof THREE.Mesh)) return;
+    if (!(m instanceof THREE.Mesh) || m.userData.shared) return;
     m.geometry.dispose();
     const mat = m.material as THREE.MeshBasicMaterial;
     if (mat === (inkMat as THREE.Material) || (mat as THREE.Material) === sharedToon) return;
     mat.map?.dispose();
     mat.dispose();
   });
+}
+
+let blobGeo: THREE.PlaneGeometry | null = null;
+let blobMat: THREE.MeshBasicMaterial | null = null;
+/** Ombre de contact : tache douce qui ancre un objet au sol. */
+export function contact(r: number): THREE.Mesh {
+  if (!blobMat || !blobGeo) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    const d = g.createRadialGradient(32, 32, 8, 32, 32, 32);
+    d.addColorStop(0, 'rgba(40,12,40,0.62)');
+    d.addColorStop(0.6, 'rgba(40,12,40,0.3)');
+    d.addColorStop(1, 'rgba(40,12,40,0)');
+    g.fillStyle = d;
+    g.fillRect(0, 0, 64, 64);
+    blobGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    blobMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  }
+  const m = new THREE.Mesh(blobGeo, blobMat);
+  m.userData.shared = true;
+  m.scale.setScalar(r * 1.45);
+  m.position.y = 0.5;
+  return m;
 }
 
 // ————————————————————————————————————— Formes placées (y = hauteur)

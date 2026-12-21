@@ -15,11 +15,15 @@ import type { GameSession } from '../game/session';
 import { fireLevel } from '../game/scoring';
 import { FONT, PALETTES } from '../render/ambience';
 import type { Palette } from '../render/ambience';
-import { bake, ball, bar, box, dispose, glow, slab, toon } from './kit';
+import { bake, ball, bar, box, contact, dispose, glow, toon } from './kit';
 import type { Part } from './kit';
 import * as M from './models';
 import type { BouletModel } from './models';
-import { buildRoom, outdoor } from './scenery';
+import { Lights, moodOf } from './moods';
+import { buildRoom, outdoor, solidsOf } from './scenery';
+import type { Solids } from './scenery';
+import { grow, minus, move, poly, rect, solid, strokes } from './volumes';
+import type { Area } from './volumes';
 
 const KINDS = new Set(['bumper', 'sling', 'target', 'cage', 'coin', 'jar', 'crackedWall', 'door', 'exitGate', 'passage', 'portal', 'sluice', 'block', 'hazard', 'diverter', 'lever']);
 const VARIANTS = new Set(['glyph', 'flame', 'crystal']);
@@ -125,6 +129,29 @@ class TiltCamera {
   }
 }
 
+/** Bande droite, aux bouts carrés, entre deux points du plateau. */
+function quad(ax: number, az: number, bx: number, bz: number, w: number): Area {
+  const l = Math.hypot(bx - ax, bz - az) || 1;
+  const nx = (-(bz - az) / l) * (w / 2);
+  const nz = ((bx - ax) / l) * (w / 2);
+  return poly([ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz]);
+}
+
+function heroShade(r: number): THREE.Mesh {
+  const m = contact(r * 1.05);
+  m.position.y = -r - 0.4;
+  return m;
+}
+
+/** Rayon au sol des objets ronds, pour leur ombre de contact. */
+function footprint(e: AnyEntity): number {
+  if (e instanceof Bumper) return e.r * 1.08;
+  if (e instanceof Cage) return 28;
+  if (e instanceof Lever || e instanceof Sluice) return 19;
+  if (e instanceof Target || e instanceof Jar) return 16;
+  return 0;
+}
+
 interface View {
   root: THREE.Object3D;
   tick: (dt: number, s: GameSession) => void;
@@ -136,8 +163,9 @@ export class World3D {
   private gl: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private level = new THREE.Group();
-  private sun = new THREE.DirectionalLight('#fff', 2.9);
-  private sky = new THREE.HemisphereLight('#ffffff', '#b07a90', 1.05);
+  private lights = new Lights(this.scene);
+  private fresh = true;
+  private solids: Solids | null = null;
   private rt: LevelRuntime | null = null;
   private views = new Map<AnyEntity, View>();
   private rooms: THREE.Group[] = [];
@@ -164,24 +192,13 @@ export class World3D {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.PCFShadowMap;
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1536, 1536);
-    const sc = this.sun.shadow.camera;
-    sc.left = -330;
-    sc.right = 330;
-    sc.top = 470;
-    sc.bottom = -470;
-    sc.near = 50;
-    sc.far = 1500;
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 1.2;
     this.scene.fog = new THREE.Fog('#8fe0e6', 1000, 3000);
     const basic = (color: string, opacity: number): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: '#fffbe0' }), 80);
     this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), basic('#ffd68a', 0.32), 16);
     this.dots.frustumCulled = this.trail.frustumCulled = false;
     this.aimRing = new THREE.Mesh(new THREE.TorusGeometry(12, 2.4, 8, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff4a2a' }));
-    this.scene.add(this.sky, this.sun, this.sun.target, this.level, this.particles.mesh, this.dots, this.trail, this.aimRing, this.cannon.root, this.shield);
+    this.scene.add(this.level, this.particles.mesh, this.dots, this.trail, this.aimRing, this.cannon.root, this.shield);
   }
 
   /** Vrai si tout ce que contient le niveau a déjà son modèle 3D. */
@@ -213,12 +230,15 @@ export class World3D {
     this.views.clear();
     this.flames = [];
     this.arrows = [];
+    for (const w of this.waters) w.flow.dispose(), w.still.dispose();
     this.waters = [];
+    this.fresh = true;
+    this.solids = solidsOf(rt);
     this.trailPts = [];
     this.particles.clear();
     this.rooms = rt.rooms.map((r) => {
       const [pal, amb] = this.pal(rt, r.index);
-      const g = buildRoom(r, rt, pal, amb);
+      const g = buildRoom(r, rt, pal, amb, this.solids!);
       for (const x of [4, 396]) {
         const f = M.makeFlame();
         f.position.set(x, 41, 284);
@@ -245,9 +265,26 @@ export class World3D {
         }
     for (const c of rt.currents) this.addWater(rt, c);
     this.hero = M.makeBoulet(s.ball.r, s.skin, s.knightColor);
+    this.hero.root.add(heroShade(s.ball.r));
     this.level.add(this.hero.root);
     this.allies = [];
     this.zc = rt.rooms[s.currentRoom]!.originY + 350;
+  }
+
+  /** Emprise d'un objet, découpée par le décor fixe et ramenée à son origine. */
+  private cut(a: Area, e: AnyEntity): Area {
+    return move(minus(a, this.solids!.all), -e.x, -e.y);
+  }
+
+  /** Une pièce posée contre un mur ou dans un poteau flotte au-dessus. */
+  private coinHeight(e: Coin, rt: LevelRuntime): number {
+    const near = (s: { ax: number; ay: number; bx: number; by: number }): boolean => {
+      const dx = s.bx - s.ax;
+      const dy = s.by - s.ay;
+      const t = Math.max(0, Math.min(1, ((e.x - s.ax) * dx + (e.y - s.ay) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(e.x - s.ax - dx * t, e.y - s.ay - dy * t) < 14;
+    };
+    return rt.statics.some((q) => q.role !== 'dropGate' && near(q)) || rt.entities.some((q) => q instanceof Sling && near(q.seg)) ? 39 : 16;
   }
 
   private view(e: AnyEntity, s: GameSession): View {
@@ -263,8 +300,8 @@ export class World3D {
         glow(g, '#ffb050', k * 0.8);
       };
     } else if (e instanceof Sling) {
-      const oy = e.y;
-      const g = bake([[bar(e.seg.ax - e.x, e.seg.ay - oy, e.seg.bx - e.x, e.seg.by - oy, 9, 20, 0, 6), '#ff4a32']], true);
+      const a = move(minus(strokes([[e.seg.ax, e.seg.ay, e.seg.bx, e.seg.by]], 9), this.solids!.rails), -e.x, -e.y);
+      const g = bake([solid(a, 21, '#ff4a32'), solid(grow(a, -2.4), 0.8, '#ff9a80', { y: 21, bevel: 0, ink: 0 })], true);
       const inx = e.x < 200 ? 1 : -1;
       root.add(g);
       tick = () => {
@@ -308,11 +345,11 @@ export class World3D {
       };
     } else if (e instanceof Coin) {
       const g = M.makeCoin();
-      g.position.y = 16;
+      const h = this.coinHeight(e, s.runtime);
       root.add(g);
       tick = () => {
         g.rotation.y = this.time * 3 + e.x * 0.03;
-        g.position.y = 16 + Math.sin(this.time * 3 + e.x * 0.05) * 2;
+        g.position.y = h + Math.sin(this.time * 3 + e.x * 0.05) * 2;
       };
     } else if (e instanceof Jar) {
       root.add(M.makeJar(pal));
@@ -322,10 +359,11 @@ export class World3D {
       const n = Math.max(2, Math.round(Math.hypot(q.bx - q.ax, q.by - q.ay) / 24));
       const p: Part[] = [];
       for (let i = 0; i < n; i++) {
-        const at = (k: number): [number, number] => [q.ax + (q.bx - q.ax) * k - e.x, q.ay + (q.by - q.ay) * k - e.y];
-        p.push([bar(...at(i / n), ...at((i + 1) / n), 14, 20 + (i % 2) * 4, 0, -2.5), i % 2 ? '#d8a070' : '#b87a4e']);
-        const [x, z] = at((i + 0.5) / n);
-        p.push([box(2, 3, 13, x, 21 + (i % 2) * 4, z, 0.7), '#4a2410', 0]);
+        const at = (k: number): [number, number] => [q.ax + (q.bx - q.ax) * k, q.ay + (q.by - q.ay) * k];
+        p.push(solid(this.cut(quad(...at(i / n), ...at((i + 1) / n), 14), e), 19 + (i % 2) * 3, i % 2 ? '#d8a070' : '#b87a4e', { bevel: 1.8 }));
+        const [wx, wz] = at((i + 0.5) / n);
+        const [x, z] = [wx - e.x, wz - e.y];
+        p.push([box(2, 1.6, 10, x, 19 + (i % 2) * 3, z, 0.7), '#4a2410', 0]);
       }
       const g = bake(p, true);
       root.add(g);
@@ -337,9 +375,9 @@ export class World3D {
     } else if (e instanceof Door || e instanceof ExitGate) {
       const q = e.seg;
       const g = bake([
-        [bar(q.ax - e.x, q.ay - e.y, q.bx - e.x, q.by - e.y, 11, 25, 0, -2), '#ff5a3a'],
-        [bar(q.ax - e.x, q.ay - e.y, q.bx - e.x, q.by - e.y, 13, 5, 9, -2), M.GOLD, 1],
-        [ball(6.5, 0, 25, 2), M.GOLD, 1.1],
+        solid(this.cut(quad(q.ax, q.ay, q.bx, q.by, 10), e), 22, '#ff5a3a'),
+        solid(this.cut(quad(q.ax, q.ay, q.bx, q.by, 13), e), 5, M.GOLD, { y: 8, ink: 1 }),
+        [ball(6.5, 0, 23, 1), M.GOLD, 1.1],
       ]);
       root.add(g);
       tick = () => {
@@ -349,11 +387,12 @@ export class World3D {
     } else if (e instanceof SectionPassage) {
       if (e.side !== 'center') {
         // La trappe monte du sol et recouvre le couloir d'arrivée.
-        const X = (x: number): number => (e.side === 'left' ? x : 400 - x) - e.x;
-        const oy = e.originY - e.y;
+        const X = (x: number): number => (e.side === 'left' ? x : 400 - x);
+        const oy = e.originY;
+        const lip = strokes([[X(20), 500 + oy, X(60), 543.5 + oy]], 8);
         const g = bake([
-          [slab([X(20), 500 + oy, X(60), 543.5 + oy, X(60), 700 + oy, X(20), 700 + oy], 25, 0, 1.2), pal.wallLight],
-          [bar(X(20), 500 + oy, X(60), 543.5 + oy, 8, 28, 0, 4), '#19bfae', 1.1],
+          solid(this.cut(minus(poly([X(20), 500 + oy, X(60), 543.5 + oy, X(60), 700 + oy, X(20), 700 + oy]), lip), e), 21, pal.wallLight),
+          solid(this.cut(lip, e), 23, '#19bfae'),
         ]);
         root.add(g);
         tick = () => {
@@ -388,9 +427,9 @@ export class World3D {
         g.visible = e.up > 0.02;
       };
     } else if (e instanceof Hazard) {
-      const h = M.makeHazard(e.segs, e.x, e.y);
-      root.add(h.stone, h.lava);
-      tick = () => glow(h.lava, '#ff8a2a', 0.8 + Math.sin(this.time * 5 + e.x * 0.1) * 0.15 + e.burn * 1.2);
+      const g = M.makeHazard(move(minus(strokes(e.segs, 8), this.solids!.rails), -e.x, -e.y), e.segs, e.x, e.y);
+      root.add(g);
+      tick = () => glow(g, '#ff5a10', 0.45 + Math.sin(this.time * 5 + e.x * 0.1) * 0.12 + e.burn * 1.2);
     } else if (e instanceof Diverter) {
       const g = M.makeDiverter(e.len, pal);
       root.add(g);
@@ -409,9 +448,11 @@ export class World3D {
       tick = () => {
         o.swirl.rotation.z = -this.time * 3;
         (o.swirl.material as THREE.MeshBasicMaterial).color.set(e.active ? '#ffffff' : '#4a3a4a');
-        o.root.scale.setScalar(e.active ? 1 + Math.sin(this.time * 5) * 0.03 : 0.94);
+        o.root.scale.setScalar(0.86 * (e.active ? 1 + Math.sin(this.time * 5) * 0.03 : 0.96));
       };
     }
+    const r = footprint(e);
+    if (r) root.add(contact(r));
     this.level.add(root);
     return { root, tick };
   }
@@ -425,12 +466,8 @@ export class World3D {
     const d = c.y1 - c.y0;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate((c.x0 + c.x1) / 2, 1.2, (c.y0 + c.y1) / 2), toon({ map: flow, vertexColors: false, transparent: true, opacity: 0.9 }));
     m.receiveShadow = true;
-    const rim = bake([
-      [bar(c.x0, c.y0, c.x1, c.y0, 5, 4, 0, 5), pal.wallLight, 1],
-      [bar(c.x0, c.y1, c.x1, c.y1, 5, 4, 0, 5), pal.wallLight, 1],
-      [bar(c.x0, c.y0, c.x0, c.y1, 5, 4, 0, -5), pal.wallLight, 1],
-      [bar(c.x1, c.y0, c.x1, c.y1, 5, 4, 0, -5), pal.wallLight, 1],
-    ]);
+    const bed = rect(c.x0, c.y0, c.x1, c.y1);
+    const rim = bake([solid(minus(grow(bed, 4), bed, this.solids!.all), 4, pal.wallLight, { ink: 0.9 })]);
     this.level.add(m, rim);
     this.waters.push({ c, m, flow, still, dir: '' });
   }
@@ -571,16 +608,15 @@ export class World3D {
     this.xc += (200 + (b.x - 200) * 0.05 - this.xc) * Math.min(1, dt * 4);
     const k = s.shake * 0.7;
     this.camera.aim(this.xc, this.zc, this.camera.dist, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k);
-    this.sun.position.set(-150, 520, this.zc + 330);
-    this.sun.target.position.set(200, 0, this.zc);
     const O = outdoor(this.pal(rt, cur)[1]);
     const fog = this.scene.fog as THREE.Fog;
-    const m = Math.min(1, dt * 3);
+    const m = this.fresh ? 1 : Math.min(1, dt * 1.8);
+    this.fresh = false;
+    this.lights.update(moodOf(this.pal(rt, cur)[1]), m, this.zc, oy, this.time);
     fog.color.lerp(new THREE.Color(O.sky), m);
     fog.near = this.camera.dist + 120;
     fog.far = this.camera.dist + 1500;
     this.scene.background = fog.color;
-    this.sun.color.lerp(new THREE.Color(O.sun), m);
   }
 
   private updateCannon(s: GameSession): void {
@@ -635,6 +671,14 @@ export class World3D {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Voile coloré sur les bords : la teinte de l'heure du jour.
+    const { r, g, b } = this.lights.haze;
+    const veil = (a: number): string => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+    const edge = ctx.createRadialGradient(w / 2, h * 0.52, h * 0.3, w / 2, h * 0.52, h * 0.68);
+    edge.addColorStop(0, veil(0));
+    edge.addColorStop(1, veil(0.42));
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, w, h);
     const arc = (x: number, y: number, r: number, k: number, col: string): void => {
       const p = this.project(x, y, 30);
       for (const [lw, c, f] of [[8, 'rgba(40,16,6,0.75)', 1], [4.5, col, k]] as const) {
