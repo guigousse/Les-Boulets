@@ -22,6 +22,7 @@ import type { BoostId } from './data/shop';
 import type { BoostOffer } from './ui/screens';
 import type { CoinReport } from './game/progress';
 import { WorldRenderer } from './render/renderer';
+import { World3D } from './render3d/world3d';
 import { Screens } from './ui/screens';
 import { DRAFT_KEY, TEST_START_KEY, migrate, playable } from './editor/model';
 import { haptics } from './platform/haptics';
@@ -30,7 +31,7 @@ type Mode = 'menu' | 'playing' | 'paused' | 'over' | 'celebrate';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ui = document.getElementById('ui') as HTMLElement;
-const ctx = canvas.getContext('2d', { alpha: false })!;
+const ctx = canvas.getContext('2d')!;
 
 const storage: KVStorage = (() => {
   try {
@@ -61,7 +62,29 @@ synth.onReady = (c, dest) => music.attach(c, dest);
 // Le son ne peut démarrer qu'après un geste : le premier toucher, où qu'il soit.
 window.addEventListener('pointerdown', () => synth.unlock(), { once: true, capture: true });
 const screens = new Screens(ui, progress);
-const renderer = new WorldRenderer(WORLDS[0]!.theme);
+const flat = new WorldRenderer(WORLDS[0]!.theme);
+/** Rendu 3D cartoon ; absent si l'appareil n'a pas WebGL. */
+const solid = ((): World3D | null => {
+  try {
+    return new World3D(document.getElementById('gl') as HTMLCanvasElement);
+  } catch {
+    return null;
+  }
+})();
+let want3d = storage.getItem('boulets-vue') !== '2d';
+/** Le niveau en cours a tous ses modèles 3D. */
+let can3d = false;
+let renderer: WorldRenderer | World3D = flat;
+const viewBtn = document.getElementById('view') as HTMLButtonElement;
+function pickRenderer(): void {
+  renderer = solid && can3d && want3d ? solid : flat;
+  viewBtn.textContent = renderer === solid ? 'Voir en 2D' : 'Voir en 3D';
+}
+viewBtn.addEventListener('click', () => {
+  want3d = !want3d;
+  storage.setItem('boulets-vue', want3d ? '3d' : '2d');
+  pickRenderer();
+});
 const input = new Input(canvas);
 
 let mode: Mode = 'menu';
@@ -91,12 +114,15 @@ function resize(): void {
   canvas.height = Math.round(cssH * dpr);
   const cs = getComputedStyle(probe);
   insets = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
-  renderer.camera.resize(cssW, cssH, hudTop(insets) + BAR_H + 8, insets.bottom + 74);
+  for (const r of [flat, solid]) r?.camera.resize(cssW, cssH, hudTop(insets) + BAR_H + 8, insets.bottom + 74);
 }
 window.addEventListener('resize', resize);
 resize();
 // La police du décor (plaques d'indice) doit être chargée avant la mise en cache.
-void document.fonts?.load('20px "Lilita One"').then(() => renderer.invalidate());
+void document.fonts?.load('20px "Lilita One"').then(() => {
+  flat.invalidate();
+  solid?.invalidate();
+});
 
 const sink: FxSink = {
   fx: (kind, x, y, n) => renderer.particles.emit(kind, x, y, n),
@@ -184,8 +210,9 @@ function start(level: LevelEntry, world: WorldDef): void {
   synth.unlock();
   current = { level, world };
   screens.setEra(world.id);
-  renderer.setTheme(world.theme);
-  renderer.reset();
+  flat.setTheme(world.theme);
+  flat.reset();
+  solid?.reset();
   music.play(world.id as MusicId, { boss: !!level.isBoss });
   music.duck(false);
   session = new GameSession(
@@ -205,6 +232,8 @@ function start(level: LevelEntry, world: WorldDef): void {
           scoreGoal: level.scoreGoal,
         },
   );
+  can3d = World3D.supports(session.runtime);
+  pickRenderer();
   banked = 0;
   bankedDone = false;
   if (!testMode && level.introduces && !progress.record(level.id)?.completed) session.banner('NOUVEAU !', level.introduces, 'checkpoint');
@@ -331,6 +360,8 @@ let last = performance.now();
 /** Flippers tenus à l'image précédente : un petit « clac » haptique à chaque frappe. */
 let held = { left: false, right: false };
 function frame(now: number): void {
+  viewBtn.hidden = mode !== 'playing' || !can3d || !solid;
+  viewBtn.style.top = `${hudTop(insets) + BAR_H + 14}px`;
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (session) {

@@ -5,11 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#1b1410" />
-    <title>Les Boulets</title>
-    <meta name="claude:search" content="Jeu de flipper arcade sur mobile : on guide un petit boulet brun et poilu à travers des ruines aztèques empilées en sous-zones, avec flippers, bumpers, énigmes à cibles, ennemis et boss. Score, combo et multiplicateur, checkpoints, records et célébration de fin de niveau. Genre pinball, casse-briques, arcade." />
+    <title>Les Boulets 3D</title>
+    <meta name="claude:search" content="Jeu de flipper arcade en 3D cartoon sur mobile, avec bascule 2D/3D : on guide un petit boulet brun et poilu à travers des ruines aztèques empilées en sous-zones, avec flippers, bumpers, énigmes à cibles, ennemis et boss. Score, combo et multiplicateur, checkpoints, records et célébration de fin de niveau. Genre pinball, casse-briques, arcade." />
   </head>
   <body>
+    <canvas id="gl"></canvas>
     <canvas id="game"></canvas>
+    <button id="view" hidden>Voir en 2D</button>
     <div id="ui"></div>
     <script type="module" src="./src/main.ts"></script>
   </body>

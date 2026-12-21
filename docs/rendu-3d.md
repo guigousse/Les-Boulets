@@ -1,0 +1,50 @@
+# Rendu 3D cartoon
+
+Prototype Three.js qui remplace seulement l'affichage. Physique, niveaux, règles, HUD et menus sont inchangés.
+
+## Principe
+
+- `World3D` (`src/render3d/world3d.ts`) suit le même contrat que `WorldRenderer` : `camera.resize`, `particles.emit`, `setTheme`, `invalidate`, `reset`, `update`, `draw`. Il lit l'état de jeu et ne le modifie jamais.
+- Le plateau 2D est posé à plat : x → x, y → z, hauteur → y.
+- Deux canvas superposés : `#gl` (scène 3D) sous `#game` (HUD et textes, fond transparent en 3D).
+- `main.ts` choisit le rendu : `World3D.supports(runtime)` renvoie faux si un élément du niveau n'a pas de modèle, et le niveau reste alors en 2D. Le bouton `#view` bascule à la main (clé `boulets-vue`).
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `kit.ts` | matériau toon, contours à l'encre, fusion des formes (`bake`), formes de base |
+| `models.ts` | boulet, bumper, flipper, cage, pièce, jarre, cibles, portail, canon |
+| `scenery.ts` | sol peint, murs, végétation, couleurs par ambiance (`OUT`) |
+| `world3d.ts` | scène, caméra, lumières, entités, particules, traînée |
+
+## Réglages
+
+- Caméra : `TILT` et `FOV` dans `world3d.ts`. `FACE_TILT` dans `models.ts` doit rester égal à `-TILT`.
+- Ombres : `shadow.mapSize` (1536), à baisser si un téléphone saccade.
+- Tons des aplats : `ramp` dans `kit.ts`.
+
+## Ajouter un élément en 3D
+
+1. Créer son modèle dans `models.ts` avec `bake([...])`.
+2. Ajouter son cas dans `World3D.view()`.
+3. Ajouter son `kind` à `KINDS` (ou sa variante de cible à `VARIANTS`).
+4. Pour une nouvelle ambiance, ajouter ses couleurs dans `OUT` (`scenery.ts`).
+
+Courants, sables mouvants et forges sont des zones du niveau, pas des entités : `supports()` les refuse tant qu'ils ne sont pas dessinés.
+
+## État
+
+Base : branche `claude/eager-newton-cysc0v` (dbaa727).
+
+- En 3D : Ruines Aztèques, niveau 1.
+- À compléter pour les niveaux 2 à 4, encore en 2D :
+  - niveau 2 : courant d'eau (`currents`) et vanne (`sluice`) ;
+  - niveau 3 : `block` et `hazard` ;
+  - niveau 4 : `hazard`, `diverter` et `lever`.
+- Encore en 2D : le boss Serpent de Jade et les ères 2 à 5.
+- Les boulets, pièces et objets peints (`tools/art`) n'ont pas été repris : la 3D a ses propres modèles.
+- Passage central entre sections : prévu dans `scenery.ts`, jamais vu à l'écran (aucun niveau aztèque ne l'utilise).
+- À vérifier : la fluidité sur un vrai téléphone, jamais mesurée.
+
+Test rapide : `npm run dev`, puis `/?dev&level=aztec-1`.
