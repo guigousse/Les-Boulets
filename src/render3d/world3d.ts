@@ -6,22 +6,22 @@
 import * as THREE from 'three';
 import type { Ambience, Theme } from '../data/types';
 import { characterFor } from '../data/boulets';
-import { Bumper, Cage, Coin, CrackedWall, Door, ExitGate, Jar, Portal, SectionPassage, Sling, Target } from '../game/entities';
+import { Block, Bumper, Cage, Coin, CrackedWall, Diverter, Door, ExitGate, Hazard, Jar, Lever, Portal, SectionPassage, Sling, Sluice, Target } from '../game/entities';
 import type { AnyEntity, FxKind } from '../game/entities';
 import type { Flipper } from '../core/physics';
-import type { LevelRuntime } from '../game/level-runtime';
+import type { Current, LevelRuntime } from '../game/level-runtime';
 import { ALLY_TIME, CANNON_INTRO, SHIELD_Y } from '../game/session';
 import type { GameSession } from '../game/session';
 import { fireLevel } from '../game/scoring';
 import { FONT, PALETTES } from '../render/ambience';
 import type { Palette } from '../render/ambience';
-import { bake, ball, bar, box, dispose, glow, slab } from './kit';
+import { bake, ball, bar, box, dispose, glow, slab, toon } from './kit';
 import type { Part } from './kit';
 import * as M from './models';
 import type { BouletModel } from './models';
 import { buildRoom, outdoor } from './scenery';
 
-const KINDS = new Set(['bumper', 'sling', 'target', 'cage', 'coin', 'jar', 'crackedWall', 'door', 'exitGate', 'passage', 'portal']);
+const KINDS = new Set(['bumper', 'sling', 'target', 'cage', 'coin', 'jar', 'crackedWall', 'door', 'exitGate', 'passage', 'portal', 'sluice', 'block', 'hazard', 'diverter', 'lever']);
 const VARIANTS = new Set(['glyph', 'flame', 'crystal']);
 const TILT = 0.86;
 const FOV = 36;
@@ -152,6 +152,7 @@ export class World3D {
   private trail: THREE.InstancedMesh;
   private trailPts: { x: number; z: number }[] = [];
   private arrows: { m: THREE.Mesh; u: LevelRuntime['updrafts'][number]; k: number }[] = [];
+  private waters: { c: Current; m: THREE.Mesh; flow: THREE.Texture; still: THREE.Texture; dir: string }[] = [];
   private zc = 0;
   private xc = 200;
   private time = 0;
@@ -186,7 +187,7 @@ export class World3D {
   /** Vrai si tout ce que contient le niveau a déjà son modèle 3D. */
   static supports(rt: LevelRuntime): boolean {
     return (
-      !rt.currents.length && !rt.quicksands.length && !rt.forges.length &&
+      !rt.quicksands.length && !rt.forges.length &&
       rt.entities.every((e) => KINDS.has(e.kind) && (!(e instanceof Target) || VARIANTS.has(e.variant)))
     );
   }
@@ -212,6 +213,7 @@ export class World3D {
     this.views.clear();
     this.flames = [];
     this.arrows = [];
+    this.waters = [];
     this.trailPts = [];
     this.particles.clear();
     this.rooms = rt.rooms.map((r) => {
@@ -241,6 +243,7 @@ export class World3D {
           this.level.add(m);
           this.arrows.push({ m, u, k });
         }
+    for (const c of rt.currents) this.addWater(rt, c);
     this.hero = M.makeBoulet(s.ball.r, s.skin, s.knightColor);
     this.level.add(this.hero.root);
     this.allies = [];
@@ -358,6 +361,48 @@ export class World3D {
           g.visible = e.shut > 0;
         };
       }
+    } else if (e instanceof Sluice) {
+      const v = M.makeSluice(pal);
+      const sign = M.makeFlowSign(pal);
+      sign.root.position.set(0, 44, -6);
+      root.add(v.root, sign.root);
+      const linked = s.runtime.currents.find((c) => c.sluice === e.id);
+      tick = () => {
+        const k = e.flash / 0.3;
+        v.wheel.rotation.y = -e.turn * 2;
+        v.wheel.scale.setScalar(1 + k * 0.12);
+        glow(v.wheel, '#9fe8ff', k * 0.8);
+        const dir = linked ? s.runtime.currentDir(linked) : 'off';
+        sign.arrow.visible = dir !== 'off';
+        sign.cross.visible = dir === 'off';
+        sign.arrow.rotation.z = { up: Math.PI / 2, down: -Math.PI / 2, left: Math.PI, right: 0, off: 0 }[dir];
+        sign.root.position.y = 44 + Math.sin(this.time * 3 + e.x) * 2;
+      };
+    } else if (e instanceof Block) {
+      const poly = e.poly && e.poly.map((v, i) => v - (i % 2 ? e.y : e.x));
+      const g = M.makeBlock(poly, e.geom.w);
+      root.add(g);
+      tick = () => {
+        // Enfoncé, il descend sous le plateau.
+        g.position.y = -27 * (1 - e.up);
+        g.visible = e.up > 0.02;
+      };
+    } else if (e instanceof Hazard) {
+      const h = M.makeHazard(e.segs, e.x, e.y);
+      root.add(h.stone, h.lava);
+      tick = () => glow(h.lava, '#ff8a2a', 0.8 + Math.sin(this.time * 5 + e.x * 0.1) * 0.15 + e.burn * 1.2);
+    } else if (e instanceof Diverter) {
+      const g = M.makeDiverter(e.len, pal);
+      root.add(g);
+      tick = () => void (g.rotation.y = -e.angle);
+    } else if (e instanceof Lever) {
+      const l = M.makeLever(pal);
+      root.add(l.root);
+      tick = () => {
+        const k = e.flash / 0.3;
+        l.arm.rotation.z = -e.tilt * 0.7;
+        glow(l.arm, '#fff0b0', k * 0.9);
+      };
     } else if (e instanceof Portal) {
       const o = M.makePortal(pal);
       root.add(o.root);
@@ -369,6 +414,50 @@ export class World3D {
     }
     this.level.add(root);
     return { root, tick };
+  }
+
+  /** Canal d'eau d'un courant : plan animé dans un bassin de pierre. */
+  private addWater(rt: LevelRuntime, c: Current): void {
+    const [pal] = this.pal(rt, c.room);
+    const flow = M.waterTexture(pal, true);
+    const still = M.waterTexture(pal, false);
+    const w = c.x1 - c.x0;
+    const d = c.y1 - c.y0;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate((c.x0 + c.x1) / 2, 1.2, (c.y0 + c.y1) / 2), toon({ map: flow, vertexColors: false, transparent: true, opacity: 0.9 }));
+    m.receiveShadow = true;
+    const rim = bake([
+      [bar(c.x0, c.y0, c.x1, c.y0, 5, 4, 0, 5), pal.wallLight, 1],
+      [bar(c.x0, c.y1, c.x1, c.y1, 5, 4, 0, 5), pal.wallLight, 1],
+      [bar(c.x0, c.y0, c.x0, c.y1, 5, 4, 0, -5), pal.wallLight, 1],
+      [bar(c.x1, c.y0, c.x1, c.y1, 5, 4, 0, -5), pal.wallLight, 1],
+    ]);
+    this.level.add(m, rim);
+    this.waters.push({ c, m, flow, still, dir: '' });
+  }
+
+  /** Les chevrons de l'eau suivent le sens du courant, qui change avec la vanne. */
+  private updateWaters(dt: number, rt: LevelRuntime): void {
+    const T = 88;
+    for (const w of this.waters) {
+      const dir = rt.currentDir(w.c);
+      const mat = w.m.material as THREE.MeshToonMaterial;
+      if (dir !== w.dir) {
+        w.dir = dir;
+        mat.map = dir === 'off' ? w.still : w.flow;
+        mat.needsUpdate = true;
+        // UV : u le long du courant, v en travers.
+        const uv = w.m.geometry.attributes.uv as THREE.BufferAttribute;
+        const pos = w.m.geometry.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < uv.count; i++) {
+          const x = pos.getX(i) / T;
+          const z = pos.getZ(i) / T;
+          const [u, v] = dir === 'left' ? [-x, z] : dir === 'up' ? [-z, x] : dir === 'down' ? [z, x] : [x, z];
+          uv.setXY(i, u, v);
+        }
+        uv.needsUpdate = true;
+      }
+      if (dir !== 'off') w.flow.offset.x -= dt * (w.c.strength / 1600) * 1.6;
+    }
   }
 
   private look(b: BouletModel, dx: number, dy: number): void {
@@ -424,6 +513,7 @@ export class World3D {
         c.rotation.z = Math.sin(t * 0.6 + k) * 0.12;
       });
     });
+    this.updateWaters(dt, rt);
     for (const a of this.arrows) {
       const on = rt.updraftActive(a.u) && Math.abs(a.u.room - cur) < 2;
       const k = (this.time * 0.7 + a.k / 3) % 1;

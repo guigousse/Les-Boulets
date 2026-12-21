@@ -14,7 +14,7 @@ Prototype Three.js qui remplace seulement l'affichage. Physique, niveaux, règle
 | Fichier | Rôle |
 |---|---|
 | `kit.ts` | matériau toon, contours à l'encre, fusion des formes (`bake`), formes de base |
-| `models.ts` | boulet, bumper, flipper, cage, pièce, jarre, cibles, portail, canon |
+| `models.ts` | boulet, bumper, flipper, cage, pièce, jarre, cibles, portail, canon, vanne, levier, aiguillage, bloc, lave, eau |
 | `scenery.ts` | sol peint, murs, végétation, couleurs par ambiance (`OUT`) |
 | `world3d.ts` | scène, caméra, lumières, entités, particules, traînée |
 
@@ -31,17 +31,16 @@ Prototype Three.js qui remplace seulement l'affichage. Physique, niveaux, règle
 3. Ajouter son `kind` à `KINDS` (ou sa variante de cible à `VARIANTS`).
 4. Pour une nouvelle ambiance, ajouter ses couleurs dans `OUT` (`scenery.ts`).
 
-Courants, sables mouvants et forges sont des zones du niveau, pas des entités : `supports()` les refuse tant qu'ils ne sont pas dessinés.
+Sables mouvants et forges sont des zones du niveau, pas des entités : `supports()` les refuse tant qu'ils ne sont pas dessinés. Les courants sont dessinés (`addWater`) : un canal d'eau dont les chevrons suivent `currentDir()`.
 
 ## État
 
 Base : branche `claude/eager-newton-cysc0v` (dbaa727).
 
-- En 3D : Ruines Aztèques, niveau 1.
-- À compléter pour les niveaux 2 à 4, encore en 2D :
-  - niveau 2 : courant d'eau (`currents`) et vanne (`sluice`) ;
-  - niveau 3 : `block` et `hazard` ;
-  - niveau 4 : `hazard`, `diverter` et `lever`.
+- En 3D : Ruines Aztèques, niveaux 1 à 4.
+  - niveau 2 : canal d'eau (`currents`) et vanne (`sluice`) à roue, avec la flèche du sens du courant ;
+  - niveau 3 : blocs de jade (`block`, enfoncés sous le plateau quand ils s'effacent) et murailles de lave (`hazard`) ;
+  - niveau 4 : levier à plume (`lever`) et aiguillage en bois (`diverter`).
 - Encore en 2D : le boss Serpent de Jade et les ères 2 à 5.
 - Les boulets, pièces et objets peints (`tools/art`) n'ont pas été repris : la 3D a ses propres modèles.
 - Passage central entre sections : prévu dans `scenery.ts`, jamais vu à l'écran (aucun niveau aztèque ne l'utilise).

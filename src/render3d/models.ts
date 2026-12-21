@@ -251,3 +251,140 @@ export const wallParts = (ax: number, ay: number, bx: number, by: number, stone:
   [bar(ax, ay, bx, by, 9, 20, 0, 9), stone],
   [bar(ax, ay, bx, by, 11, 5, 19, 11), cap, 1.2],
 ];
+
+// ————————————————————————————————————— Niveaux 2 à 4
+
+/** Vanne : roue à aubes en bois couchée sur un plot de pierre ; elle tourne à chaque coup. */
+export function makeSluice(pal: Palette): { root: THREE.Group; wheel: THREE.Group } {
+  const root = new THREE.Group();
+  root.add(bake([[cyl(15, 18, 7, 0, 3.5, 0, 20), pal.wallDark], [ring(15.5, 1.8, 0, 7, 0), GOLD, 0.9]]));
+  const p: Part[] = [[cyl(16, 16, 7, 0, 14, 0, 22), '#9a6232'], [cyl(12.5, 12.5, 7.6, 0, 14, 0, 18), '#c88a4a', 0]];
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * TAU;
+    p.push([box(9, 11, 5, 0, 0, 0, -a).translate(Math.cos(a) * 18, 14, Math.sin(a) * 18), k % 2 ? '#7a4a20' : '#a86a30', 1]);
+  }
+  for (let k = 0; k < 3; k++) p.push([box(25, 2.4, 3.4, 0, 17.9, 0, (k * Math.PI) / 3), '#5a3418', 0]);
+  p.push([cyl(5, 5, 4, 0, 19, 0, 14), GOLD, 0.9]);
+  const wheel = bake(p, true);
+  root.add(wheel);
+  return { root, wheel };
+}
+
+/** Flèche de la vanne : sens du courant relié, ou croix quand il est coupé. */
+export function makeFlowSign(pal: Palette): { root: THREE.Group; arrow: THREE.Group; cross: THREE.Group } {
+  const root = new THREE.Group();
+  root.add(bake([[cyl(11, 11, 3, 0, 0, 0, 22).rotateX(Math.PI / 2), pal.water, 1.2]]));
+  const arrow = bake([
+    [box(10, 3, 2, -1.5, 0, 2.2), '#ffffff', 0],
+    [cone(4.2, 6, 0, 0, 0, 3).rotateZ(-Math.PI / 2).translate(5, 0, 2.2), '#ffffff', 0],
+  ]);
+  const cross = bake([
+    [box(12, 3, 2, 0, 0, 2.2).rotateZ(0.785), '#ffffff', 0],
+    [box(12, 3, 2, 0, 0, 2.2).rotateZ(-0.785), '#ffffff', 0],
+  ]);
+  root.add(arrow, cross);
+  root.rotation.x = FACE_TILT;
+  return { root, arrow, cross };
+}
+
+/** Levier à plume : socle rond, manche de bois et panache de trois plumes. */
+export function makeLever(pal: Palette): { root: THREE.Group; arm: THREE.Group } {
+  const root = new THREE.Group();
+  root.add(bake([[cyl(15, 17, 8, 0, 4, 0, 22), pal.wallDark], [cyl(12, 14, 3, 0, 9, 0, 20), pal.wallLight, 0.9], [ring(14, 1.8, 0, 8, 0), GOLD, 0.9]]));
+  const p: Part[] = [[cyl(2.6, 3, 30, 0, 15, 0, 8), '#5a3418'], [ball(5, 0, 0, 0), GOLD, 1]];
+  const cols = ['#2fbf5a', '#ffc23a', '#d8402a'];
+  [-0.55, 0, 0.55].forEach((t, i) =>
+    p.push([ball(5.2, 0, 0, 0, 0.6, 2.1, 0.32).translate(0, 9, 0).rotateZ(t).translate(0, 29, 0), cols[i]!, 0.9]),
+  );
+  p.push([ball(3.2, 0, 30, 0), GOLD, 0.8]);
+  const arm = bake(p, true);
+  arm.position.y = 9;
+  root.add(arm);
+  return { root, arm };
+}
+
+/** Aiguillage : planche de bois cerclée d'or, pivot de jade, plume au bout (le long de +x). */
+export function makeDiverter(len: number, pal: Palette): THREE.Group {
+  const p: Part[] = [
+    [box(len + 6, 12, 13, len / 2, 8, 0), '#a86a30', 1.4],
+    [box(len + 6.6, 3, 13.6, len / 2, 13.4, 0), '#c88a4a', 0],
+  ];
+  for (let x = 14; x < len - 6; x += 18) p.push([box(4, 12.6, 13.8, x, 8, 0), GOLD, 0]);
+  p.push([ball(9, 0, 0, 0, 1.1, 0.45, 0.5).rotateY(-0.5).translate(len + 4, 15, 0), pal.red, 1]);
+  p.push([cyl(9, 10, 22, 0, 11, 0, 18), '#2fbf8a', 1.3], [cyl(5, 5, 3, 0, 23, 0, 14), GOLD, 1]);
+  return bake(p, true);
+}
+
+/** Bloc de construction : jade taillé, liseré d'or sur le dessus. */
+export function makeBlock(poly: number[] | null, w: number): THREE.Group {
+  const H = 26;
+  const jade = '#1fae94';
+  if (!poly) {
+    const r = w / 2;
+    return bake([[cyl(r, r, H, 0, H / 2, 0, 28), jade, 1.6], [cyl(r * 0.72, r * 0.72, 2, 0, H + 0.6, 0, 24), '#5fe0c4', 0], [ring(r * 0.86, 1.6, 0, H + 0.4, 0), GOLD, 0.8]], true);
+  }
+  // Liseré : le même contour, rentré vers le centre.
+  const n = poly.length / 2;
+  let cx = 0;
+  let cz = 0;
+  for (let i = 0; i < n; i++) (cx += poly[i * 2]! / n), (cz += poly[i * 2 + 1]! / n);
+  const inset = (k: number): number[] => poly.map((v, i) => (i % 2 ? cz + (v - cz) * k : cx + (v - cx) * k));
+  return bake([
+    [slab(poly, H, 0, 2.5), jade, 1.6],
+    [slab(inset(0.78), 2, H - 0.4, 0), GOLD, 0],
+    [slab(inset(0.62), 2.4, H - 0.2, 0), '#5fe0c4', 0],
+  ], true);
+}
+
+/** Paroi de lave : coulée rougeoyante dans une gouttière de pierre noire. */
+export function makeHazard(segs: [number, number, number, number][], ox: number, oz: number): { stone: THREE.Group; lava: THREE.Group } {
+  const s: Part[] = [];
+  const l: Part[] = [];
+  for (const [ax, ay, bx, by] of segs) {
+    const [a, b, c, d] = [ax - ox, ay - oz, bx - ox, by - oz];
+    s.push([bar(a, b, c, d, 14, 8, 0, 12), '#3a2430', 1.2]);
+    // Une muraille de lave, plus haute que les murets : on la voit de loin.
+    l.push([bar(a, b, c, d, 8, 30, 0, 6), '#ff7a1a', 1.2]);
+    l.push([bar(a, b, c, d, 3.4, 2, 30, 2), '#ffe04a', 0]);
+    const len = Math.hypot(c - a, d - b);
+    for (let t = 8; t < len - 4; t += 11) {
+      const k = t / len;
+      const h = 30 + ((t * 7) % 5);
+      l.push([ball(3, a + (c - a) * k, h, b + (d - b) * k, 1, 0.75, 1), t % 22 < 11 ? '#ffd23a' : '#ff9a1f', 0]);
+    }
+  }
+  return { stone: bake(s), lava: bake(l, true) };
+}
+
+/** Texture d'eau : vaguelettes, et chevrons blancs si le courant coule (vers +u). */
+export function waterTexture(pal: Palette, flow: boolean): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = pal.water;
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = pal.waterLight;
+  g.lineWidth = 5;
+  g.lineCap = 'round';
+  for (const y of [22, 86]) {
+    g.beginPath();
+    for (let x = 0; x <= 128; x += 4) g.lineTo(x, y + Math.sin((x / 128) * TAU) * 6);
+    g.stroke();
+  }
+  if (flow) {
+    g.strokeStyle = 'rgba(255,255,255,0.9)';
+    g.lineWidth = 9;
+    g.lineJoin = 'round';
+    for (const [x, y] of [[40, 54], [104, 118]] as const) {
+      g.beginPath();
+      g.moveTo(x - 14, y - 18);
+      g.lineTo(x, y - 4);
+      g.lineTo(x - 14, y + 10);
+      g.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
