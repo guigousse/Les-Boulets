@@ -100,3 +100,4 @@
 2026-12-14 menu : choix des niveaux simplifié (liste dans un panneau de verre)
 2026-12-14T16:29Z refonte de l'interface (salle, niveaux, lancement, fenêtres)
 2026-12-14T16:34Z retour au menu d'avant la 3D
+2026-12-21T23:57Z rendu 3D des niveaux aztèques 1 à 4 (volumes propres, ombres marquées, ambiances selon l'heure)
