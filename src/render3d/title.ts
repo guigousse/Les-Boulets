@@ -16,7 +16,7 @@ const HOLD = 2.1;
 
 /** Lettres déjà fabriquées : elles resservent d'une consigne à l'autre. */
 const cache = new Map<string, THREE.Group>();
-function letter(ch: string): THREE.Group {
+export function letter(ch: string): THREE.Group {
   let g = cache.get(ch);
   if (!g) {
     const a = fromRings(FONT[ch]!.p);

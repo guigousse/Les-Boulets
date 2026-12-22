@@ -75,6 +75,53 @@ export function bake(parts: Part[], own = false): THREE.Group {
   return out;
 }
 
+const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+/** Formes lumineuses : néons, écrans, regards. Elles ignorent ombres et éclairage. */
+export function bakeLit(parts: Part[]): THREE.Group {
+  const g = bake(parts);
+  const m = g.children[0] as THREE.Mesh;
+  m.material = litMat;
+  m.castShadow = m.receiveShadow = false;
+  return g;
+}
+/** Matière translucide : verre, bulle, champ d'énergie. */
+export const glass = (color: string, opacity: number): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+
+/** Souffle de petites boules : vapeur, flammes, vent. Il file le long de +x. */
+export class Stream {
+  readonly root = new THREE.Group();
+  private mesh: THREE.InstancedMesh;
+  private r: number[] = [];
+  constructor(colors: string[], private n = 26, opacity = 0.8) {
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), glass('#ffffff', opacity), n);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 3;
+    const c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      // Étalement régulier mais sans motif visible.
+      this.r.push(((i * 0.618) % 1) * 2 - 1);
+      this.mesh.setColorAt(i, c.set(colors[i % colors.length]!));
+    }
+    this.root.add(this.mesh);
+  }
+  /** `k` : force (0 = éteint) ; largeur `w0` au départ, `w1` au bout ; `size` : grosseur des bouffées. */
+  set(k: number, time: number, len: number, w0: number, w1: number, size: number, o: { y?: number; rise?: number; back?: boolean; speed?: number } = {}): void {
+    this.mesh.visible = k > 0.02;
+    if (!this.mesh.visible) return;
+    const { y = 18, rise = 0, back = false, speed = 1.4 } = o;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < this.n; i++) {
+      let t = (time * speed + i / this.n) % 1;
+      const s = size * k * Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.02)) ** 0.7 * (0.7 + 0.5 * ((i * 0.37) % 1)) * (back ? 1.2 - t * 0.6 : 0.6 + t * 0.7);
+      if (back) t = 1 - t;
+      const r = this.r[i]!;
+      m.makeScale(s, s, s).setPosition(t * len, y + t * rise + Math.sin(i * 2.4) * 4, r * (w0 + (w1 - w0) * t));
+      this.mesh.setMatrixAt(i, m);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 /** Fait briller un objet créé avec `own`. */
 export function glow(g: THREE.Object3D, color: string, k: number): void {
   const m = (g.children[0] as THREE.Mesh | undefined)?.material;
@@ -86,8 +133,8 @@ export function dispose(o: THREE.Object3D): void {
     if (!(m instanceof THREE.Mesh) || m.userData.shared) return;
     m.geometry.dispose();
     const mat = m.material as THREE.MeshBasicMaterial;
-    if (mat === (inkMat as THREE.Material) || (mat as THREE.Material) === sharedToon) return;
-    mat.map?.dispose();
+    if (mat === (inkMat as THREE.Material) || (mat as THREE.Material) === litMat || (mat as THREE.Material) === sharedToon) return;
+    if (!mat.map?.userData.shared) mat.map?.dispose();
     mat.dispose();
   });
 }
@@ -146,6 +193,7 @@ function haloMap(beams: boolean): THREE.CanvasTexture {
     g.fillStyle = '#000';
     g.fillRect(0, 0, 256, 256);
     t = new THREE.CanvasTexture(c);
+    t.userData.shared = true;
     halos.set(beams, t);
   }
   return t;

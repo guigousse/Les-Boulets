@@ -15,7 +15,12 @@ Prototype Three.js qui remplace seulement l'affichage. Physique, niveaux, règle
 |---|---|
 | `kit.ts` | matériau toon, contours à l'encre, fusion des formes (`bake`), formes de base |
 | `models.ts` | boulet, bumper, flipper, cage, pièce, jarre, cibles, portail, canon, vanne, levier, aiguillage, bloc, lave, eau |
-| `scenery.ts` | sol peint, murs, végétation, couleurs par ambiance (`OUT`) |
+| `scenery.ts` | sol peint, murs, maçonnerie |
+| `style.ts` | couleurs des objets par ère (`styleOf`) : lisses, flippers, cages, portails, flammes, sol |
+| `props.ts` | décor autour du plateau : couleurs par ambiance (`OUT`), végétation, monuments, emblème du sol |
+| `creatures.ts` | ennemis : gardes, chevalier, arbalétrier, mage, geôlier, automate, et la clé |
+| `bosses.ts` | les cinq boss et leurs expressions (`BossLook`) |
+| `gadgets.ts` | vue de chaque objet, cible, ennemi et boss des ères (`gadget`), sables et forges (`makeZone`) |
 | `volumes.ts` | emprises au sol fusionnées et découpées (clipper-lib), puis mises en relief avec leur contour |
 | `moods.ts` | ambiances lumineuses et lumières (soleil, ciel, contre-jour, torches) |
 | `title.ts` | consigne de la salle en lettres 3D, affichée une fois à l'arrivée |
@@ -38,7 +43,7 @@ Prototype Three.js qui remplace seulement l'affichage. Physique, niveaux, règle
 
 ## Volumes
 
-Rien ne doit se traverser. `solidsOf()` (`scenery.ts`) calcule l'emprise de tout ce qui est fixe, par priorité : lisses, lave, lance-pierres, murs d'éléments. Chacun est découpé par les précédents, et la maçonnerie par tous. Pour un nouvel objet posé contre un mur, passer son emprise dans `World3D.cut()` puis `solid()`. `volumes.test.ts` vérifie l'absence de chevauchement sur les niveaux aztèques.
+Rien ne doit se traverser. `solidsOf()` (`scenery.ts`) calcule l'emprise de tout ce qui est fixe, par priorité : lisses, lave, lance-pierres, murs d'éléments. Chacun est découpé par les précédents, et la maçonnerie par tous. Pour un nouvel objet posé contre un mur, passer son emprise dans `World3D.cut()` puis `solid()`. `volumes.test.ts` vérifie l'absence de chevauchement sur tous les niveaux de la campagne.
 
 ## Ambiances
 
@@ -51,28 +56,23 @@ Rien ne doit se traverser. `solidsOf()` (`scenery.ts`) calcule l'emprise de tout
 | `dusk` | crépuscule |
 | `obsidian` | clair de lune |
 
+Les ambiances des autres ères ont leur éclairage dans la même table (tombeau, braises, nuit froide, gaz, néon, alerte…). Les lieux aux tons brûlants ont un sol plus neutre (`WASH` dans `style.ts`) pour que les objets s'en détachent.
+
 D'une section à l'autre, la lumière glisse de l'une à l'autre.
 
 ## Ajouter un élément en 3D
 
-1. Créer son modèle dans `models.ts` avec `bake([...])`.
-2. Ajouter son cas dans `World3D.view()`.
+1. Créer son modèle avec `bake([...])` (`creatures.ts` pour un ennemi).
+2. Ajouter son cas dans `gadget()` (`gadgets.ts`), qui rend la fonction d'animation.
 3. Ajouter son `kind` à `KINDS` (ou sa variante de cible à `VARIANTS`).
-4. Pour une nouvelle ambiance, ajouter ses couleurs dans `OUT` (`scenery.ts`) et son éclairage dans `BY` (`moods.ts`).
+4. Pour une nouvelle ambiance, ajouter ses couleurs dans `OUT` (`props.ts`), son ère dans `style.ts` et son éclairage dans `BY` (`moods.ts`).
 
-Sables mouvants et forges sont des zones du niveau, pas des entités : `supports()` les refuse tant qu'ils ne sont pas dessinés. Les courants sont dessinés (`addWater`) : un canal d'eau dont les chevrons suivent `currentDir()`.
+`volumes.test.ts` échoue si un niveau de la campagne contient un objet sans modèle.
 
 ## État
 
-Base : branche `claude/eager-newton-cysc0v` (dbaa727).
-
-- En 3D : Ruines Aztèques, niveaux 1 à 4.
-  - niveau 2 : canal d'eau (`currents`) et vanne (`sluice`) à roue, avec la flèche du sens du courant ;
-  - niveau 3 : blocs de jade (`block`, enfoncés sous le plateau quand ils s'effacent) et murailles de lave (`hazard`) ;
-  - niveau 4 : levier à plume (`lever`) et aiguillage en bois (`diverter`).
-- Encore en 2D : le boss Serpent de Jade et les ères 2 à 5.
+- En 3D : toute la campagne, cinq ères et cinq boss.
+- Encore en 2D : les niveaux faits à l'éditeur avec un totem, un porte-bouclier, un déclencheur de bouclier ou un brouilleur, absents de la campagne.
 - Les boulets, pièces et objets peints (`tools/art`) n'ont pas été repris : la 3D a ses propres modèles.
-- Passage central entre sections : prévu dans `scenery.ts`, jamais vu à l'écran (aucun niveau aztèque ne l'utilise).
-- À vérifier : la fluidité sur un vrai téléphone, jamais mesurée.
 
 Test rapide : `npm run dev`, puis `/?dev&level=aztec-1`.

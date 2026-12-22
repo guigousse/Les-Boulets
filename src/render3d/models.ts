@@ -5,10 +5,11 @@ import type { Palette } from '../render/ambience';
 import type { Flipper } from '../core/physics';
 import { bake, ball, bar, box, cone, cyl, ring, slab } from './kit';
 import type { Part } from './kit';
+import type { Style } from './style';
 import { disc, grow, minus, poly as outline, solid } from './volumes';
 import type { Area } from './volumes';
 
-const TAU = Math.PI * 2;
+export const TAU = Math.PI * 2;
 export const GOLD = '#ffc93a';
 
 /** Inclinaison des visages vers la caméra. */
@@ -80,9 +81,9 @@ export function makeBoulet(r: number, look?: CharacterLook | null, knight?: stri
 }
 
 /** Bumper : totem trapu à la bouille grognonne, coiffé d'un disque solaire. */
-export function makeBumper(r: number, pal: Palette, alt: boolean): THREE.Group {
-  const cap = alt ? '#ff5a3a' : '#16c2ae';
-  const body = alt ? '#ffb347' : '#ff7a45';
+export function makeBumper(r: number, pal: Palette, alt: boolean, st: Style): THREE.Group {
+  const [cap, body] = st.bumpers[alt ? 1 : 0];
+  const GOLD = st.metal;
   const p: Part[] = [
     [cyl(r * 0.98, r * 1.04, 5, 0, 2.5, 0, 26), pal.wallDark],
     [cyl(r * 0.84, r * 0.9, 26, 0, 17, 0, 26), body],
@@ -104,9 +105,9 @@ export function makeBumper(r: number, pal: Palette, alt: boolean): THREE.Group {
   for (const x of [-0.26, 0, 0.26]) p.push([box(r * 0.19, 3.6, 2, x * r, 11, r * 0.94), '#ffffff', 0]);
   return bake(p, true);
 }
-const INKY = '#2a1006';
+export const INKY = '#2a1006';
 
-export function makeFlipper(f: Flipper): THREE.Group {
+export function makeFlipper(f: Flipper, st: Style): THREE.Group {
   const pts: number[] = [];
   const s = 10;
   for (let i = 0; i <= s; i++) {
@@ -119,23 +120,24 @@ export function makeFlipper(f: Flipper): THREE.Group {
   }
   const stripe = [6, -f.r0 * 0.42, f.length * 0.92, -f.r1 * 0.42, f.length * 0.92, f.r1 * 0.42, 6, f.r0 * 0.42];
   return bake([
-    [slab(pts, 17, 2, 2.5), '#1fc98a', 1.9],
-    [slab(stripe, 2.4, 18.4), '#c9ffe4', 0],
-    [cyl(8, 9, 5, 0, 21, 0), GOLD, 1.2],
-    [ball(4, 0, 24, 0, 1, 0.6, 1), '#f0432c', 0.9],
+    [slab(pts, 17, 2, 2.5), st.flipper, 1.9],
+    [slab(stripe, 2.4, 18.4), st.stripe, 0],
+    [cyl(8, 9, 5, 0, 21, 0), st.metal, 1.2],
+    [ball(4, 0, 24, 0, 1, 0.6, 1), st.sling, 0.9],
   ], true);
 }
 
-export function makeCage(): { base: THREE.Group; bars: THREE.Group } {
-  const base = bake([[cyl(25, 27, 5, 0, 2.5, 0, 24), '#8a5a2c'], [ring(24, 2.2, 0, 5.5, 0), GOLD, 0.8]]);
-  const p: Part[] = [[ring(21, 2.6, 0, 34, 0), '#b5793a', 1.1]];
+export function makeCage(st: Style): { base: THREE.Group; bars: THREE.Group } {
+  const c = st.cage;
+  const base = bake([[cyl(25, 27, 5, 0, 2.5, 0, 24), c.base], [ring(24, 2.2, 0, 5.5, 0), st.metal, 0.8]]);
+  const p: Part[] = [[ring(21, 2.6, 0, 34, 0), c.bars[1], 1.1]];
   for (let i = 0; i < 8; i++) {
     const a = ((i + 0.5) / 8) * TAU;
-    p.push([cyl(1.9, 2.1, 30, Math.cos(a) * 21, 20, Math.sin(a) * 21, 8), i % 2 ? '#c98a45' : '#a86a30', 0.9]);
+    p.push([cyl(1.9, 2.1, 30, Math.cos(a) * 21, 20, Math.sin(a) * 21, 8), c.bars[i % 2]!, 0.9]);
   }
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU;
-    p.push([ball(5, Math.cos(a) * 21, 35, Math.sin(a) * 21, 1.3, 0.6, 1.3), i % 2 ? '#4fc04a' : '#7ddc4c', 0.9]);
+    p.push([ball(5, Math.cos(a) * 21, 35, Math.sin(a) * 21, 1.3, 0.6, 1.3), c.knobs[i % 2]!, 0.9]);
   }
   return { base, bars: bake(p, true) };
 }
@@ -157,11 +159,11 @@ function coinModel(): THREE.Group {
   ]);
 }
 
-export function makeJar(pal: Palette): THREE.Group {
+export function makeJar(st: Style): THREE.Group {
   const prof = [[0, 0], [9, 0], [15, 10], [14, 20], [8, 27], [8, 30], [11, 33], [0, 33]].map(([x, y]) => new THREE.Vector2(x, y));
   return bake([
-    [new THREE.LatheGeometry(prof, 20), '#e8743a', 1.6],
-    [ring(14.8, 1.8, 0, 14, 0), pal.turquoise, 0],
+    [new THREE.LatheGeometry(prof, 20), st.jar[0], 1.6],
+    [ring(14.8, 1.8, 0, 14, 0), st.jar[1], 0],
     [ring(13, 1.4, 0, 21.5, 0), GOLD, 0],
     [cyl(8, 8, 1.5, 0, 33.4, 0), '#5a2410', 0],
     [ball(4, -2, 34, 1), GOLD, 0.7],
@@ -169,9 +171,9 @@ export function makeJar(pal: Palette): THREE.Group {
   ]);
 }
 
-const plate = (s: THREE.Shape, h: number, z: number): THREE.BufferGeometry => new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, z);
+export const plate = (s: THREE.Shape, h: number, z: number): THREE.BufferGeometry => new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, z);
 /** Trait courbe en relief : `up` = sourire ou paupière close, sinon arc vers le haut. */
-const curve = (r: number, t: number, x: number, y: number, z: number, up: boolean): THREE.BufferGeometry =>
+export const curve = (r: number, t: number, x: number, y: number, z: number, up: boolean): THREE.BufferGeometry =>
   new THREE.TorusGeometry(r, t, 6, 14, Math.PI * 0.8).rotateZ(Math.PI * 0.1 + (up ? Math.PI : 0)).translate(x, y, z);
 
 /**
@@ -253,9 +255,9 @@ export function makeTarget(variant: string, lit: boolean): THREE.Group {
 }
 
 /** Flamme en goutte, à trois tons, penchée vers la caméra. */
-export function makeFlame(): THREE.Group {
+export function makeFlame(tones: readonly [string, string, string] = ['#ff4a14', '#ff9a1c', '#fff2a0']): THREE.Group {
   const g = new THREE.Group();
-  [['#ff4a14', 10, 34], ['#ff9a1c', 7, 24], ['#fff2a0', 4, 14]].forEach(([c, r, h], i) => {
+  [[tones[0], 10, 34], [tones[1], 7, 24], [tones[2], 4, 14]].forEach(([c, r, h], i) => {
     const prof = [[0, 0], [0.62, 0.05], [0.95, 0.18], [1, 0.3], [0.78, 0.48], [0.45, 0.68], [0.18, 0.86], [0, 1]].map(([x, y]) => new THREE.Vector2(x! * (r as number), y! * (h as number)));
     const m = new THREE.Mesh(new THREE.LatheGeometry(prof, 12).rotateX(-0.45).translate(0, 0, i * 4), new THREE.MeshBasicMaterial({ color: c as string }));
     g.add(m);
@@ -263,24 +265,24 @@ export function makeFlame(): THREE.Group {
   return g;
 }
 
-export function makePortal(pal: Palette): { root: THREE.Group; swirl: THREE.Mesh } {
+export function makePortal(pal: Palette, st: Style): { root: THREE.Group; swirl: THREE.Mesh } {
   const p: Part[] = [];
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * TAU;
-    p.push([box(15, 11, 12).rotateZ(a + Math.PI / 2).translate(Math.cos(a) * 35, Math.sin(a) * 35, 0), i % 2 ? pal.wallLight : '#16b5a4', 1.4]);
+    p.push([box(15, 11, 12).rotateZ(a + Math.PI / 2).translate(Math.cos(a) * 35, Math.sin(a) * 35, 0), i % 2 ? pal.wallLight : st.portal[0], 1.4]);
   }
-  p.push([new THREE.OctahedronGeometry(8).translate(0, 45, 3), GOLD, 1.3]);
+  p.push([new THREE.OctahedronGeometry(8).translate(0, 45, 3), st.metal, 1.3]);
   const root = new THREE.Group();
   const arch = bake(p);
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#ff9a1f';
+  g.fillStyle = st.portal[1];
   g.arc(64, 64, 64, 0, TAU);
   g.fill();
   g.lineCap = 'round';
   for (let k = 0; k < 4; k++) {
-    g.strokeStyle = k % 2 ? '#fff6c0' : '#ffd84f';
+    g.strokeStyle = k % 2 ? st.portal[3] : st.portal[2];
     g.lineWidth = 11;
     g.beginPath();
     for (let i = 0; i <= 30; i++) {
@@ -380,14 +382,13 @@ export function makeDiverter(len: number, pal: Palette): THREE.Group {
 }
 
 /** Bloc de construction : jade taillé, liseré d'or sur le dessus. */
-export function makeBlock(poly: number[] | null, w: number): THREE.Group {
+export function makeBlock(poly: number[] | null, w: number, st: Style): THREE.Group {
   const H = 26;
-  const jade = '#1fae94';
   const a = poly ? outline(poly) : disc(0, 0, w / 2);
   return bake([
-    solid(a, H, jade, { bevel: 2, ink: 1.4 }),
-    solid(minus(grow(a, -4), grow(a, -6.5)), 1.2, GOLD, { y: H, bevel: 0, ink: 0 }),
-    solid(grow(a, -6.5), 0.7, '#5fe0c4', { y: H, bevel: 0, ink: 0 }),
+    solid(a, H, st.block[0], { bevel: 2, ink: 1.4 }),
+    solid(minus(grow(a, -4), grow(a, -6.5)), 1.2, st.metal, { y: H, bevel: 0, ink: 0 }),
+    solid(grow(a, -6.5), 0.7, st.block[1], { y: H, bevel: 0, ink: 0 }),
   ], true);
 }
 

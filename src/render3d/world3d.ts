@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { Ambience, Theme } from '../data/types';
 import { characterFor } from '../data/boulets';
-import { Block, BonusCoin, Bumper, Cage, Coin, CrackedWall, Diverter, Door, ExitGate, Hazard, Jar, Lever, Portal, SectionPassage, Sling, Sluice, Target } from '../game/entities';
+import { Block, BonusCoin, BossEntity, Bumper, Cage, Coin, CrackedWall, Diverter, Door, DragonBoss, Enemy, ExitGate, Hazard, Jar, Lever, Portal, WallPipe, SectionPassage, Sling, Sluice, Target } from '../game/entities';
 import type { AnyEntity, FxKind } from '../game/entities';
 import type { Flipper } from '../core/physics';
 import type { Current, LevelRuntime } from '../game/level-runtime';
@@ -21,13 +21,20 @@ import * as M from './models';
 import type { BouletModel } from './models';
 import { Lights, moodOf } from './moods';
 import { Title } from './title';
-import { buildRoom, outdoor, solidsOf } from './scenery';
+import { LIFT, gadget, makeZone, tubeHeight } from './gadgets';
+import type { Ctx } from './gadgets';
+import { outdoor } from './props';
+import { styleOf } from './style';
+import type { Style } from './style';
+import { buildRoom, solidsOf } from './scenery';
 import type { Solids } from './scenery';
 import { grow, minus, move, poly, rect, solid, strokes } from './volumes';
 import type { Area } from './volumes';
 
-const KINDS = new Set(['bumper', 'sling', 'target', 'cage', 'coin', 'jar', 'crackedWall', 'door', 'exitGate', 'passage', 'portal', 'sluice', 'block', 'hazard', 'diverter', 'lever']);
-const VARIANTS = new Set(['glyph', 'flame', 'crystal']);
+const KINDS = new Set(['bumper', 'sling', 'target', 'cage', 'coin', 'jar', 'crackedWall', 'door', 'exitGate', 'passage', 'portal', 'sluice', 'block', 'hazard', 'diverter', 'lever',
+  'redCoin', 'mirror', 'boss', 'guard', 'swordsman', 'crossbow', 'mage', 'roamer', 'gateButton', 'sideGate', 'keyPickup', 'vortex', 'sunSource', 'scarab', 'sunGlyph', 'hourglass', 'sandGate',
+  'steamVent', 'pipe', 'gear', 'train', 'automaton', 'piston', 'fan', 'antigrav', 'forceField', 'booster', 'ramp']);
+const VARIANTS = new Set(['glyph', 'flame', 'crystal', 'ankh', 'eye', 'bell', 'crest', 'brazier', 'gauge', 'node']);
 const TILT = 0.86;
 const FOV = 36;
 const FX: Record<string, string[]> = {
@@ -38,6 +45,12 @@ const FX: Record<string, string[]> = {
   free: ['#ffd45c', '#7dff8a', '#ffffff', '#ff8ac0'],
   flame: ['#ff7a2a', '#ffd45c', '#ff3d1f'],
   coin: ['#ffe27a', '#fff6c8', '#ffc23a'],
+  water: ['#8fe8ff', '#ffffff', '#4ac0e8'],
+  sand: ['#ffe0a0', '#e8b45c', '#fff2c8'],
+  steam: ['#ffffff', '#f0e8e0', '#e0d6cc'],
+  neon: ['#5ffcff', '#ff6ad8', '#ffffff'],
+  warp: ['#c08aff', '#f0e0ff', '#8a5ae0'],
+  jam: ['#c08aff', '#ff6ad8', '#ffffff'],
   ember: ['#ff8a2a', '#ffd45c', '#ff3d1f'],
 };
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; max: number; s: number; c: THREE.Color; }
@@ -192,6 +205,9 @@ export class World3D {
   private trailPts: { x: number; z: number }[] = [];
   private arrows: { m: THREE.Mesh; u: LevelRuntime['updrafts'][number]; k: number }[] = [];
   private waters: { c: Current; m: THREE.Mesh; flow: THREE.Texture; still: THREE.Texture; dir: string }[] = [];
+  private zones: { room: number; root: THREE.Group; tick: (dt: number) => void }[] = [];
+  /** Rayons de Râ : cœur blanc et gaine dorée, réutilisés d'une image à l'autre. */
+  private rays: THREE.Group[] = [];
   private zc = 0;
   private xc = 200;
   private time = 0;
@@ -215,10 +231,7 @@ export class World3D {
 
   /** Vrai si tout ce que contient le niveau a déjà son modèle 3D. */
   static supports(rt: LevelRuntime): boolean {
-    return (
-      !rt.quicksands.length && !rt.forges.length &&
-      rt.entities.every((e) => KINDS.has(e.kind) && (!(e instanceof Target) || VARIANTS.has(e.variant)))
-    );
+    return rt.entities.every((e) => KINDS.has(e.kind) && (!(e instanceof Target) || VARIANTS.has(e.variant)));
   }
 
   setTheme(_t: Theme): void {}
@@ -234,6 +247,25 @@ export class World3D {
     return [PALETTES[a], a];
   }
 
+  private style(rt: LevelRuntime, room: number): Style {
+    return styleOf(this.pal(rt, room)[1]);
+  }
+
+  /** De quoi construire un objet d'une salle. */
+  private ctx(s: GameSession, room: number, root: THREE.Group): Ctx {
+    const st = this.style(s.runtime, room);
+    return {
+      s, root, st, tilt: TILT, pal: this.pal(s.runtime, room)[0], time: () => this.time,
+      cut: (a, e) => this.cut(a, e),
+      emit: (k, x, y, n) => this.particles.emit(k, x, y, n),
+      flame: () => {
+        const f = M.makeFlame(st.flame);
+        this.flames.push(f);
+        return f;
+      },
+    };
+  }
+
   private build(s: GameSession): void {
     const rt = s.runtime;
     this.rt = rt;
@@ -245,6 +277,7 @@ export class World3D {
     this.arrows = [];
     for (const w of this.waters) w.flow.dispose(), w.still.dispose();
     this.waters = [];
+    this.zones = [];
     this.fresh = true;
     this.solids = solidsOf(rt);
     this.told.clear();
@@ -255,7 +288,7 @@ export class World3D {
       const [pal, amb] = this.pal(rt, r.index);
       const g = buildRoom(r, rt, pal, amb, this.solids!);
       for (const x of [4, 396]) {
-        const f = M.makeFlame();
+        const f = M.makeFlame(styleOf(amb).flame);
         f.position.set(x, 41, 284);
         g.add(f);
         this.flames.push(f);
@@ -264,7 +297,7 @@ export class World3D {
       return g;
     });
     this.flippers = rt.world.flippers.map((f) => {
-      const m = M.makeFlipper(f);
+      const m = M.makeFlipper(f, this.style(rt, rt.flipperRoom.get(f) ?? 0));
       m.position.set(f.px, 0, f.py);
       this.level.add(m);
       return { f, m };
@@ -279,6 +312,13 @@ export class World3D {
           this.arrows.push({ m, u, k });
         }
     for (const c of rt.currents) this.addWater(rt, c);
+    for (const [list, kind] of [[rt.quicksands, 'sand'], [rt.forges, 'forge']] as const)
+      for (const q of list) {
+        const root = new THREE.Group();
+        root.position.set((q.x0 + q.x1) / 2, 0, (q.y0 + q.y1) / 2);
+        this.level.add(root);
+        this.zones.push({ room: q.room, root, tick: makeZone(q, kind, this.ctx(s, q.room, root)) });
+      }
     this.hero = M.makeBoulet(s.ball.r, s.skin, s.knightColor);
     this.hero.root.add(heroShade(s.ball.r));
     this.level.add(this.hero.root);
@@ -326,10 +366,13 @@ export class World3D {
 
   private view(e: AnyEntity, s: GameSession): View {
     const [pal] = this.pal(s.runtime, e.room);
+    const st = this.style(s.runtime, e.room);
     const root = new THREE.Group();
     let tick: View['tick'] = () => {};
-    if (e instanceof Bumper) {
-      const g = M.makeBumper(e.r, pal, Math.round(e.x) > 200);
+    const own = gadget(e, this.ctx(s, e.room, root));
+    if (own) tick = own;
+    else if (e instanceof Bumper) {
+      const g = M.makeBumper(e.r, pal, Math.round(e.x) > 200, st);
       root.add(g);
       tick = () => {
         const k = e.flash / 0.18;
@@ -338,73 +381,15 @@ export class World3D {
       };
     } else if (e instanceof Sling) {
       const a = move(minus(strokes([[e.seg.ax, e.seg.ay, e.seg.bx, e.seg.by]], 9), this.solids!.rails), -e.x, -e.y);
-      const g = bake([solid(a, 21, '#ff4a32'), solid(grow(a, -2.4), 0.8, '#ff9a80', { y: 21, bevel: 0, ink: 0 })], true);
+      const g = bake([solid(a, 21, st.sling), solid(grow(a, -2.4), 0.8, st.slingTop, { y: 21, bevel: 0, ink: 0 })], true);
       const inx = e.x < 200 ? 1 : -1;
       root.add(g);
       tick = () => {
         g.position.x = (e.flash / 0.15) * 7 * inx;
         glow(g, '#ffd060', (e.flash / 0.15) * 0.9);
       };
-    } else if (e instanceof Target) {
-      const sun = e.variant !== 'flame' && e.variant !== 'crystal';
-      const [so, sl] = sun ? [M.makeSun(false), M.makeSun(true)] : [null, null];
-      const off = so?.root ?? M.makeTarget(e.variant, false);
-      const on = sl?.root ?? M.makeTarget(e.variant, true);
-      root.add(off, on);
-      const fl = e.variant === 'flame' ? M.makeFlame() : null;
-      if (fl) {
-        fl.position.y = 19;
-        fl.scale.setScalar(1.15);
-        on.add(fl);
-        this.flames.push(fl);
-      }
-      if (!sl) glow(on, '#ff9a20', 0.28);
-      // Lumière : une nappe au sol, un halo derrière l'objet et des rayons qui tournent.
-      const tint = e.variant === 'crystal' ? '#3fd8ff' : e.variant === 'flame' ? '#ff7a22' : '#ffb52a';
-      const pool = halo();
-      const aura = halo();
-      const beams = halo(true);
-      pool.mesh.position.y = 1.2;
-      beams.mesh.position.y = 1.6;
-      aura.mesh.position.set(0, 24, -8);
-      aura.mesh.rotation.x = Math.PI / 2 - TILT;
-      const light = new THREE.Group();
-      light.add(pool.mesh, beams.mesh, aura.mesh);
-      root.add(light);
-      let since = e.lit ? 9 : -1;
-      tick = (dt) => {
-        since = e.lit ? (since < 0 ? 0 : since + dt) : -1;
-        // Au réveil : un éclat bref, puis une lumière qui respire.
-        const burst = since < 0 ? 0 : Math.max(0, 1 - since / 0.7) ** 2;
-        const breath = Math.sin(this.time * 2.6 + e.x) * 0.07;
-        root.visible = !e.hidden;
-        off.visible = !e.lit;
-        on.visible = light.visible = e.lit;
-        const k = 1 + e.flash * 1.2 + burst * 0.35;
-        off.scale.setScalar(k);
-        on.scale.setScalar(k);
-        root.scale.setScalar(Math.min(1, e.shown * 4));
-        if (so) so.head.rotation.z = Math.sin(this.time * 60) * e.flash * 0.5;
-        glow(off, '#fff0b0', e.flash * 3);
-        if (!e.lit) return;
-        pool.mesh.scale.setScalar(88 * (1 + breath + burst * 0.7));
-        aura.mesh.scale.setScalar(44 * (1 + breath + burst));
-        beams.mesh.scale.setScalar(108 * (1 + breath * 0.6 + burst * 0.5));
-        beams.mesh.rotation.y = this.time * 0.35;
-        pool.set(tint, 0.95 + burst);
-        aura.set(tint, 0.8 + burst);
-        beams.set('#ffe08a', 0.42 + breath + burst * 0.6);
-        if (sl) {
-          sl.rays.rotation.z = -this.time * 0.7;
-          sl.head.rotation.z = Math.sin(this.time * 3.2 + e.x) * 0.1;
-          sl.head.position.y = 26 + Math.abs(Math.sin(this.time * 3.2 + e.x)) * 2.5;
-          glow(sl.rays, '#ff8a10', 0.4 + burst);
-          glow(sl.head.children[1]!, '#ffa818', 0.32 + burst * 0.6);
-        }
-        if (Math.random() < dt * 1.6) this.particles.emit('gold', e.x, e.y, 1);
-      };
     } else if (e instanceof Cage) {
-      const c = M.makeCage();
+      const c = M.makeCage(st);
       root.add(c.base, c.bars);
       const b = e.life ? null : M.makeBoulet(12, characterFor(s.def.id, e.bouletId).look);
       const h = e.life ? M.makeHeart() : b!.root;
@@ -428,15 +413,16 @@ export class World3D {
         g.position.y = h + Math.sin(this.time * 3 + e.x * 0.05) * 2;
       };
     } else if (e instanceof Jar) {
-      root.add(M.makeJar(pal));
+      root.add(M.makeJar(st));
       tick = () => void (root.rotation.z = Math.sin(this.time * 9) * Math.max(0, Math.sin(this.time * 1.1)) * 0.06);
     } else if (e instanceof CrackedWall) {
       const q = e.seg;
+      const crack = st.era === 'future' ? ['#8f9df0', '#6a76d0'] as const : st.era === 'medieval' ? ['#b4bccc', '#8d96aa'] as const : ['#d8a070', '#b87a4e'] as const;
       const n = Math.max(2, Math.round(Math.hypot(q.bx - q.ax, q.by - q.ay) / 24));
       const p: Part[] = [];
       for (let i = 0; i < n; i++) {
         const at = (k: number): [number, number] => [q.ax + (q.bx - q.ax) * k, q.ay + (q.by - q.ay) * k];
-        p.push(solid(this.cut(quad(...at(i / n), ...at((i + 1) / n), 14), e), 19 + (i % 2) * 3, i % 2 ? '#d8a070' : '#b87a4e', { bevel: 1.8 }));
+        p.push(solid(this.cut(quad(...at(i / n), ...at((i + 1) / n), 14), e), 19 + (i % 2) * 3, i % 2 ? crack[0] : crack[1], { bevel: 1.8 }));
         const [wx, wz] = at((i + 0.5) / n);
         const [x, z] = [wx - e.x, wz - e.y];
         p.push([box(2, 1.6, 10, x, 19 + (i % 2) * 3, z, 0.7), '#4a2410', 0]);
@@ -451,9 +437,9 @@ export class World3D {
     } else if (e instanceof Door || e instanceof ExitGate) {
       const q = e.seg;
       const g = bake([
-        solid(this.cut(quad(q.ax, q.ay, q.bx, q.by, 10), e), 22, '#ff5a3a'),
-        solid(this.cut(quad(q.ax, q.ay, q.bx, q.by, 13), e), 5, M.GOLD, { y: 8, ink: 1 }),
-        [ball(6.5, 0, 23, 1), M.GOLD, 1.1],
+        solid(this.cut(quad(q.ax, q.ay, q.bx, q.by, 10), e), 22, st.door),
+        solid(this.cut(quad(q.ax, q.ay, q.bx, q.by, 13), e), 5, st.metal, { y: 8, ink: 1 }),
+        [ball(6.5, 0, 23, 1), st.metal, 1.1],
       ]);
       root.add(g);
       tick = () => {
@@ -468,7 +454,7 @@ export class World3D {
         const lip = strokes([[X(20), 500 + oy, X(60), 543.5 + oy]], 8);
         const g = bake([
           solid(this.cut(minus(poly([X(20), 500 + oy, X(60), 543.5 + oy, X(60), 700 + oy, X(20), 700 + oy]), lip), e), 21, pal.wallLight),
-          solid(this.cut(lip, e), 23, '#19bfae'),
+          solid(this.cut(lip, e), 23, st.rail),
         ]);
         root.add(g);
         tick = () => {
@@ -495,7 +481,7 @@ export class World3D {
       };
     } else if (e instanceof Block) {
       const poly = e.poly && e.poly.map((v, i) => v - (i % 2 ? e.y : e.x));
-      const g = M.makeBlock(poly, e.geom.w);
+      const g = M.makeBlock(poly, e.geom.w, st);
       root.add(g);
       tick = () => {
         // Enfoncé, il descend sous le plateau.
@@ -519,7 +505,7 @@ export class World3D {
         glow(l.arm, '#fff0b0', k * 0.9);
       };
     } else if (e instanceof Portal) {
-      const o = M.makePortal(pal);
+      const o = M.makePortal(pal, st);
       root.add(o.root);
       tick = () => {
         o.swirl.rotation.z = -this.time * 3;
@@ -573,6 +559,31 @@ export class World3D {
     }
   }
 
+  private updateRays(s: GameSession): void {
+    let n = 0;
+    for (const { pts } of s.beams)
+      for (let k = 2; k < pts.length; k += 2) {
+        const [ax, az, bx, bz] = [pts[k - 2]!, pts[k - 1]!, pts[k]!, pts[k + 1]!];
+        let g = this.rays[n];
+        if (!g) {
+          g = new THREE.Group();
+          const geo = new THREE.BoxGeometry(1, 1, 1);
+          g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#fffbe0' })), new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffb52a', transparent: true, opacity: 0.45, depthWrite: false })));
+          this.scene.add(g);
+          this.rays.push(g);
+        }
+        const w = 1 + Math.sin(this.time * 12) * 0.15;
+        g.visible = true;
+        g.position.set((ax + bx) / 2, 25, (az + bz) / 2);
+        g.rotation.y = -Math.atan2(bz - az, bx - ax);
+        const l = Math.hypot(bx - ax, bz - az);
+        g.children[0]!.scale.set(l, 3.4, 3.4 * w);
+        g.children[1]!.scale.set(l, 9, 12 * w);
+        n++;
+      }
+    for (; n < this.rays.length; n++) this.rays[n]!.visible = false;
+  }
+
   private look(b: BouletModel, dx: number, dy: number): void {
     const l = Math.hypot(dx, dy) || 1;
     b.face.rotation.set(M.FACE_TILT + (dy / l) * 0.3, (dx / l) * 0.42, 0, 'XYZ');
@@ -580,8 +591,8 @@ export class World3D {
     b.lids.visible = (this.time + b.root.id * 0.7) % 3.4 < 0.11;
   }
 
-  private moveBoulet(m: BouletModel, b: { x: number; y: number; vx: number; vy: number; r: number }, dt: number, frozen: boolean): void {
-    m.root.position.set(b.x, b.r + 1, b.y);
+  private moveBoulet(m: BouletModel, b: { x: number; y: number; vx: number; vy: number; r: number }, dt: number, frozen: boolean, lift = 0): void {
+    m.root.position.set(b.x, b.r + 1 + lift, b.y);
     const v = Math.hypot(b.vx, b.vy);
     if (!frozen && v > 5) {
       // Il roule sans glisser : axe perpendiculaire à la vitesse.
@@ -617,7 +628,10 @@ export class World3D {
     }
     for (const { f, m } of this.flippers) {
       m.rotation.y = -f.angle;
-      glow(m, '#40ffb0', f.pressed ? 0.35 : 0);
+      // Sort de mage : givre bleu ou confusion violette.
+      const bad = s.curse?.spell;
+      if (bad) glow(m, bad === 'frost' ? '#3ab0ff' : '#c030ff', 0.7 + Math.sin(this.time * 10) * 0.2);
+      else glow(m, '#fff0a0', f.pressed ? 0.3 : 0);
     }
     this.flames.forEach((f, i) => {
       const t = this.time * 11 + i * 2;
@@ -627,6 +641,11 @@ export class World3D {
       });
     });
     this.updateWaters(dt, rt);
+    for (const z of this.zones) {
+      z.root.visible = Math.abs(z.room - cur) < 2;
+      if (z.root.visible) z.tick(dt);
+    }
+    this.updateRays(s);
     for (const a of this.arrows) {
       const on = rt.updraftActive(a.u) && Math.abs(a.u.room - cur) < 2;
       const k = (this.time * 0.7 + a.k / 3) % 1;
@@ -642,11 +661,13 @@ export class World3D {
     if (this.lastSpeed - sp > 420) this.squash = 0.2;
     this.lastSpeed = sp;
     this.squash = Math.max(0, this.squash - dt);
-    this.moveBoulet(h, b, dt, b.frozen);
+    // Sur une rampe ou dans un tube, il passe au-dessus du plateau.
+    const lift = s.riding ? s.riding.ramp.height(s.riding.d, s.riding.route) * LIFT + 5 : s.piping && !(s.piping.from instanceof WallPipe) ? tubeHeight(s.piping.d, s.piping.len) + 5 : 0;
+    this.moveBoulet(h, b, dt, b.frozen && !s.riding && !s.piping, lift);
     const q = Math.sin((this.squash / 0.2) * Math.PI) * 0.22;
     h.root.scale.set(1.12 + q, 1.12 - q, 1.12 + q);
     if (s.cannon && s.cannon.fired < 0) this.look(h, Math.cos(s.cannon.aim), Math.sin(s.cannon.aim));
-    const fire = s.status === 'playing' ? fireLevel(s.run.multiplier) : 0;
+    const fire = s.status === 'playing' ? Math.max(fireLevel(s.run.multiplier), s.heat > 0 ? 1 : 0) : 0;
     glow(h.fur, fire === 2 ? '#3a8aff' : '#ff6a10', fire ? 0.5 + Math.sin(this.time * 14) * 0.15 : 0);
     if (fire && !b.frozen && Math.random() < 0.5) this.particles.emit('ember', b.x, b.y, 1);
     while (this.allies.length < s.allies.length) {
@@ -661,13 +682,13 @@ export class World3D {
     });
 
     // Traînée.
-    if (b.frozen) this.trailPts = [];
+    if (b.frozen && !s.riding && !s.piping) this.trailPts = [];
     else this.trailPts.push({ x: b.x, z: b.y });
     if (this.trailPts.length > 14) this.trailPts.shift();
     const mt = new THREE.Matrix4();
     this.trailPts.forEach((p, i) => {
       const r = b.r * 0.85 * (i / this.trailPts.length);
-      this.trail.setMatrixAt(i, mt.makeScale(r, r * 0.6, r).setPosition(p.x, b.r * 0.8, p.z));
+      this.trail.setMatrixAt(i, mt.makeScale(r, r * 0.6, r).setPosition(p.x, b.r * 0.8 + lift, p.z));
     });
     this.trail.count = sp > 350 ? this.trailPts.length : 0;
     this.trail.instanceMatrix.needsUpdate = true;
@@ -689,7 +710,7 @@ export class World3D {
     const fog = this.scene.fog as THREE.Fog;
     const m = this.fresh ? 1 : Math.min(1, dt * 1.8);
     this.fresh = false;
-    this.lights.update(moodOf(this.pal(rt, cur)[1]), m, this.zc, oy, this.time);
+    this.lights.update(moodOf(this.pal(rt, cur)[1]), m, this.zc, oy, this.time, this.style(rt, cur).glow);
     fog.color.lerp(new THREE.Color(O.sky), m);
     fog.near = this.camera.dist + 120;
     fog.far = this.camera.dist + 1500;
@@ -790,6 +811,40 @@ export class World3D {
     if (this.veil && veil !== this.veilKey) {
       this.veilKey = veil;
       this.veil.style.background = `radial-gradient(circle at 50% 52%, rgba(${veil},0) 44%, rgba(${veil},0.42) 100%)`;
+    }
+    // Points de vie : barre au-dessus des ennemis, grande barre à crans pour le boss.
+    const bar = (x: number, y: number, up: number, W: number, H: number, k: number, col: string, notches: number[] = []): { x: number; y: number } => {
+      const p = this.project(x, y, up);
+      p.x = Math.max(W / 2 + 8, Math.min(w - W / 2 - 8, p.x));
+      ctx.fillStyle = '#2a1006';
+      ctx.beginPath();
+      ctx.roundRect(p.x - W / 2 - 2.5, p.y - H / 2 - 2.5, W + 5, H + 5, H / 2 + 2);
+      ctx.fill();
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.roundRect(p.x - W / 2, p.y - H / 2, Math.max(H, W * k), H, H / 2);
+      if (k > 0) ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      if (k > 0) ctx.fillRect(p.x - W / 2 + H / 2, p.y - H / 2 + 1, Math.max(0, W * k - H), H * 0.3);
+      ctx.fillStyle = '#2a1006';
+      for (const n of notches) ctx.fillRect(p.x - W / 2 + W * n - 1, p.y - H / 2, 2.5, H);
+      return p;
+    };
+    for (const [e, v] of this.views) {
+      if (!v.shown || e.room !== s.currentRoom) continue;
+      if (e instanceof Enemy) bar(e.x, e.y, 78, 34, 5, e.hp / e.maxHp, e.hp / e.maxHp > 0.4 ? '#6ee05a' : '#ff6a3a');
+      if (!(e instanceof BossEntity)) continue;
+      const at = bar(e.x, e.y - 30, 120, 118, 9, e.hp / e.def.hp, '#ff4a3a', [1 / 3, 2 / 3]);
+      if (!(e instanceof DragonBoss) || s.isHot()) continue;
+      ctx.font = `11px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#2a1006';
+      ctx.strokeText('SEUL LE FEU L’ENTAME', at.x, at.y - 17);
+      ctx.fillStyle = '#ffb070';
+      ctx.fillText('SEUL LE FEU L’ENTAME', at.x, at.y - 17);
     }
     const arc = (x: number, y: number, r: number, k: number, col: string): void => {
       const p = this.project(x, y, 30);

@@ -5,9 +5,11 @@ import type { Palette } from '../render/ambience';
 import type { LevelRuntime, RuntimeRoom } from '../game/level-runtime';
 import { Hazard, Sling } from '../game/entities';
 import { rng } from '../render/decor';
-import { bake, ball, box, cone, cyl, toon } from './kit';
+import { bake, ball, box, cyl, toon } from './kit';
 import type { Part } from './kit';
-import { GOLD } from './models';
+import { emblem, footOf, hedge, landmark, monument, outdoor } from './props';
+import { styleOf } from './style';
+import type { Style } from './style';
 import { disc, grow, inter, minus, move, poly, rect, solid, strokes, tidy, union } from './volumes';
 import type { Area } from './volumes';
 
@@ -32,27 +34,9 @@ export function solidsOf(rt: LevelRuntime): Solids {
   return { rails, lava, slings, walls, all: union(rails, lava, slings, walls, pivots) };
 }
 
-/** Couleurs du monde autour de la table. */
-export interface Outdoor {
-  sky: string;
-  ground: string;
-  leaves: [string, string, string];
-}
-const DAY: Outdoor = { sky: '#8fe0e6', ground: '#4c9a3c', leaves: ['#3fae49', '#72cf48', '#279058'] };
-const OUT: Partial<Record<Ambience, Outdoor>> = {
-  dawn: DAY,
-  jungle: { sky: '#9be8b8', ground: '#2f8040', leaves: ['#2c9a4a', '#5cc44a', '#1c7a50'] },
-  blaze: { sky: '#ffb05a', ground: '#b5522a', leaves: ['#e8762c', '#ffab36', '#c4472a'] },
-  dusk: { sky: '#a58ae0', ground: '#4a4088', leaves: ['#5a5ab8', '#7f7ae0', '#3f4a98'] },
-  lagoon: { sky: '#8ff0ea', ground: '#1f8f8a', leaves: ['#24a878', '#5cd08a', '#168070'] },
-  obsidian: { sky: '#7a62c0', ground: '#3a2f62', leaves: ['#6a4ab0', '#9a6ae0', '#45358a'] },
-  market: { sky: '#ffdca0', ground: '#7aa03a', leaves: ['#5aa83a', '#a0cc40', '#3f8a48'] },
-};
-export const outdoor = (a: Ambience): Outdoor => OUT[a] ?? DAY;
-
 const mix = (a: string, b: string, k: number): string => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 
-function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette): THREE.CanvasTexture {
+function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, st: Style): THREE.CanvasTexture {
   const S = 2.2;
   const c = document.createElement('canvas');
   c.width = 400 * S;
@@ -60,12 +44,36 @@ function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette): THREE.
   const g = c.getContext('2d')!;
   g.scale(S, S);
   const rand = rng(room.index * 31 + 7);
-  const base = mix(pal.floorLight, '#fff2c8', 0.3);
+  const base = mix(pal.floorLight, ...st.wash);
   const line = mix(pal.floorLight, pal.floorDark, 0.75);
   g.fillStyle = line;
   g.fillRect(0, 0, 400, 700);
+  if (st.era === 'steam' || st.era === 'future') {
+    // Plaques régulières : tôle rivetée, ou panneaux aux joints lumineux.
+    const W = st.era === 'steam' ? 80 : 100;
+    const neon = st.era === 'future';
+    for (let y = 0; y < 700; y += W)
+      for (let x = 0; x < 400; x += W) {
+        g.fillStyle = mix(base, pal.floorDark, rand() * 0.24);
+        g.beginPath();
+        g.roundRect(x + 1.6, y + 1.6, W - 3.2, W - 3.2, neon ? 14 : 5);
+        g.fill();
+        if (neon) {
+          g.strokeStyle = mix(base, pal.turquoise, 0.3);
+          g.lineWidth = 1.6;
+          g.stroke();
+          continue;
+        }
+        g.fillStyle = mix(base, pal.floorDark, 0.55);
+        for (const [i, j] of [[9, 9], [W - 9, 9], [9, W - 9], [W - 9, W - 9]] as const) {
+          g.beginPath();
+          g.arc(x + i, y + j, 2.6, 0, 7);
+          g.fill();
+        }
+      }
+  }
   // Grandes dalles irrégulières, aux coins ronds.
-  for (let row = 0; row < 12; row++) {
+  else for (let row = 0; row < 12; row++) {
     let x = -(row % 2) * 34;
     while (x < 400) {
       const w = 58 + rand() * 34;
@@ -82,33 +90,10 @@ function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette): THREE.
       x += w;
     }
   }
-  // Calendrier solaire peint au centre.
+  // Emblème de l'ère, peint au centre.
   g.save();
   g.translate(200, 270);
-  const disc = (r: number, col: string, a = 1): void => {
-    g.globalAlpha = a;
-    g.fillStyle = col;
-    g.beginPath();
-    g.arc(0, 0, r, 0, 7);
-    g.fill();
-  };
-  disc(142, pal.turquoise, 0.5);
-  disc(133, base, 0.9);
-  g.globalAlpha = 0.6;
-  for (let i = 0; i < 16; i++) {
-    g.save();
-    g.rotate((i / 16) * Math.PI * 2);
-    g.fillStyle = i % 2 ? pal.red : pal.gold;
-    g.beginPath();
-    g.moveTo(-15, -84);
-    g.lineTo(0, i % 2 ? -112 : -128);
-    g.lineTo(15, -84);
-    g.fill();
-    g.restore();
-  }
-  disc(86, pal.turquoise, 0.45);
-  disc(78, mix(pal.gold, '#ffffff', 0.3), 0.75);
-  disc(52, base, 0.8);
+  emblem(g, st, base, { a: pal.turquoise, b: pal.red, gold: mix(pal.gold, '#ffffff', 0.15) });
   g.restore();
   g.globalAlpha = 1;
   // Couloir d'entrée et vidange.
@@ -165,7 +150,9 @@ const flip = (p: number[], right: boolean): number[] => (right ? p.map((v, i) =>
 export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb: Ambience, all: Solids): THREE.Group {
   const out = new THREE.Group();
   const O = outdoor(amb);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 700).rotateX(-Math.PI / 2).translate(200, 0, 350), toon({ map: floorTexture(room, rt, pal), vertexColors: false }));
+  const st = styleOf(amb);
+  const GOLD = st.metal;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 700).rotateX(-Math.PI / 2).translate(200, 0, 350), toon({ map: floorTexture(room, rt, pal, st), vertexColors: false }));
   floor.receiveShadow = true;
   out.add(floor);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3600, 702).rotateX(-Math.PI / 2).translate(200, -14, 350), toon({ color: O.ground, vertexColors: false }));
@@ -217,7 +204,7 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
     }
     if (!entry) {
       // Lance-pierre : bloc triangulaire.
-      stoneSlab(flip([62, 414, 95, 517, 62, 490], right), 17, '#ffb52e', 1);
+      stoneSlab(flip([62, 414, 95, 517, 62, 490], right), 17, st.lance, 1);
     }
     // Colonne-torche.
     const tx = right ? 396 : 4;
@@ -236,7 +223,7 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
   }
   // Lisse turquoise le long de tout ce qui fait rebondir le boulet : un seul volume.
   const clip: [number, number] = [0, 700];
-  p.push(solid(rails, RAIL_H, '#16b09f', { clip, ink: 1.3 }), solid(grow(rails, -1.5), 1, '#5ff0d8', { y: RAIL_H, bevel: 0, ink: 0, clip }));
+  p.push(solid(rails, RAIL_H, st.rail, { clip, ink: 1.3 }), solid(grow(rails, -1.5), 1, st.railTop, { y: RAIL_H, bevel: 0, ink: 0, clip }));
   // Murs des éléments : corps de pierre sous un chapeau de couleur.
   const walls = local(all.walls);
   const cap = tidy(minus(grow(walls, 1), rails, local(all.lava), local(all.slings)));
@@ -247,7 +234,6 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
   // Végétation et ruines.
   const v: Part[] = [];
   const rand = rng(room.index * 101 + 17);
-  const L = O.leaves;
   const far = new Map<string, Part[]>();
   const spots: { x: number; z: number; r: number }[] = [];
   for (const s of [-1, 1]) {
@@ -256,8 +242,7 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
       const z = i * 54 + rand() * 24;
       const r = 13 + rand() * 9;
       const x = X(12 + r * 1.3 + rand() * 10);
-      v.push([ball(r, x, 2, z, 1.2, 0.9, 1), L[i % 3]!, 1.6], [ball(r * 0.7, x + s * r, 4, z + r * 0.6, 1, 1, 1), L[(i + 1) % 3]!, 1.4]);
-      if (rand() < 0.35) for (let k = 0; k < 3; k++) v.push([ball(3.4, x + (rand() - 0.5) * r, r * 0.85 + 2, z + (rand() - 0.5) * r), ['#ff5a8a', '#ffd23a', '#ffffff'][k]!, 0.8]);
+      hedge(v, st, amb, O, x, z, r, s, i, rand);
     }
     for (let i = 0; i < 11; i++) {
       const z = i * 64 + rand() * 40;
@@ -265,7 +250,7 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
       const r = 24 + rand() * 18;
       const kind = rand();
       // Rayon au sol ; on cherche une place libre, sinon on s'abstient.
-      const foot = kind < 0.5 ? r * 1.25 : kind < 0.82 ? r * 1.5 : 56;
+      const foot = footOf(kind, r);
       let x = 0;
       let ok = false;
       for (let t = 0; t < 12 && !ok; t++) {
@@ -277,41 +262,25 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
       // Le lointain est rangé par petits paquets : hors champ, il n'est pas dessiné.
       const at = `${s}:${Math.floor(z / 175)}:${Math.floor(Math.abs(x - 200) / 190)}`;
       const v = far.get(at) ?? far.set(at, []).get(at)!;
-      if (kind < 0.5) {
-        v.push([cyl(5, 8, h, x, h / 2 - 14, z, 8), '#8a5228'], [ball(r, x, h, z, 1, 0.85, 1), L[0]!, 2], [ball(r * 0.7, x + r * 0.6, h + 8, z + 6), L[1]!, 1.8], [ball(r * 0.62, x - r * 0.6, h + 5, z + 8), L[2]!, 1.8]);
-      } else if (kind < 0.82) {
-        // Palmier.
-        v.push([cyl(4, 7, h * 1.5, x, h * 0.75 - 14, z, 8), '#a8703a']);
-        for (let k = 0; k < 7; k++) {
-          const a = (k / 7) * Math.PI * 2;
-          v.push([ball(r * 0.62, 0, 0, 0, 1.5, 0.22, 0.5).translate(r * 0.8, 0, 0).rotateZ(-0.35).rotateY(a).translate(x, h * 1.5 - 12, z), L[k % 2]!, 1.5]);
-        }
-      } else {
-        // Ruine à degrés.
-        for (let k = 0; k < 4; k++) v.push([box(76 - k * 18, 16, 76 - k * 18, x, -6 + k * 16, z), k % 2 ? stone : stone2, 1.8]);
-        v.push([box(16, 14, 16, x, 56, z), pal.red, 1.5]);
-      }
+      landmark(v, st, amb, O, kind, x, z, h, r, stone, stone2, pal.red);
     }
   }
   if (room.index === 0) {
     // Socle de la table, face au joueur : frise à degrés, masque et végétation.
-    p.push([box(420, 60, 26, 200, -12, 714.5), stone2, 2], [box(420, 7, 30, 200, 21.5, 716.5), '#19bfae', 1.4]);
+    p.push([box(420, 60, 26, 200, -12, 714.5), stone2, 2], [box(420, 7, 30, 200, 21.5, 716.5), st.rail, 1.4]);
     for (let i = 0; i < 13; i++) p.push([box(17, 17, 6, 8 + i * 32, 0, 727, 0).rotateZ(0), i % 2 ? pal.red : GOLD, 1.1]);
     for (const x of [-31, 431]) p.push([box(40, 84, 40, x, 0, 714), stone, 2], [box(48, 10, 48, x, 46, 714), GOLD, 1.5], [ball(13, x, 60, 714), pal.red, 1.5]);
     for (let i = 0; i < 26; i++) {
       const x = -130 + i * 26 + rand() * 14;
       const r = 20 + rand() * 13;
       const z = 772 + rand() * 60;
-      v.push([ball(r, x, -12, z, 1.2, 0.95, 1), L[i % 3]!, 1.8]);
-      if (i % 3 === 0) for (let k = 0; k < 3; k++) v.push([ball(4, x + (k - 1) * 9, r * 0.7 - 8, z + r * 0.5), ['#ff5a8a', '#ffd23a', '#ffffff'][(i + k) % 3]!, 0.9]);
+      hedge(v, st, amb, O, x, z, r, i % 2 ? 1 : -1, i, rand);
     }
     const front = new THREE.Mesh(new THREE.PlaneGeometry(3600, 900).rotateX(-Math.PI / 2).translate(200, -14, 1150), toon({ color: O.ground, vertexColors: false }));
     out.add(front);
   }
   if (room.index === rt.rooms.length - 1) {
-    // Grande pyramide au bout du niveau.
-    for (let k = 0; k < 6; k++) v.push([box(380 - k * 56, 34, 300 - k * 46, 200, 3 + k * 34, -230), k % 2 ? stone : stone2, 2.2]);
-    v.push([box(70, 40, 50, 200, 226, -230), pal.red, 2], [cone(34, 30, 200, 260, -230, 4), GOLD, 2]);
+    monument(v, st, stone, stone2, pal.red);
   }
   const near = bake(v);
   near.children[0]!.castShadow = false;

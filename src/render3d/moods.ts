@@ -32,6 +32,18 @@ const SUNSET: Mood = { name: 'Coucher de soleil', from: [1, 0.74, 0.22], sun: '#
 const DUSK: Mood = { name: 'Crépuscule', from: [1, 0.85, 0.1], sun: '#ff9ab0', power: 2.3, sky: '#8a90ff', bounce: '#6a4aa0', ambient: 1.05, rim: '#7aa0ff', rimPower: 0.5, torch: 60, haze: '40,20,100' };
 const NIGHT: Mood = { name: 'Clair de lune', from: [-0.75, 1.1, -0.15], sun: '#b8ccff', power: 2.7, sky: '#7a78f0', bounce: '#5a3a90', ambient: 1.05, rim: '#c080ff', rimPower: 0.55, torch: 75, haze: '14,8,50' };
 
+// Lieux clos et mondes à venir : la lumière vient des machines, du feu ou des étoiles.
+const TOMB: Mood = { name: 'Tombeau', from: [-0.7, 1.1, 0.3], sun: '#ffe0b0', power: 2.5, sky: '#8a9aff', bounce: '#4a4a90', ambient: 1.1, rim: '#5fd0ff', rimPower: 0.5, torch: 75, haze: '14,16,60' };
+const EMBERS: Mood = { name: 'Braises', from: [0.8, 0.95, 0.25], sun: '#ffe6d0', power: 3, sky: '#c8b0e8', bounce: '#7a4060', ambient: 1, rim: '#ff6a2a', rimPower: 0.6, torch: 70, haze: '70,14,10' };
+const COLD: Mood = { name: 'Oubliettes', from: [-0.75, 1.1, 0.1], sun: '#d0dcff', power: 2.9, sky: '#8aa0e8', bounce: '#4a4a78', ambient: 1.15, rim: '#ffb070', rimPower: 0.4, torch: 75, haze: '10,14,40' };
+const GASLIGHT: Mood = { name: 'Bec de gaz', from: [-0.85, 0.95, 0.3], sun: '#fff0d8', power: 3.2, sky: '#d0d0f0', bounce: '#7a6070', ambient: 0.85, rim: '#ffb060', rimPower: 0.35, torch: 50, haze: '70,34,16' };
+const VERDIGRIS: Mood = { name: 'Vert-de-gris', from: [0.75, 1.1, 0.3], sun: '#f4ffe0', power: 3, sky: '#b0f0d0', bounce: '#4a7a68', ambient: 0.9, rim: '#ffc080', rimPower: 0.35, torch: 40, haze: '14,54,40' };
+const STARLIGHT: Mood = { name: 'Lumière d’étoile', from: [-0.8, 1, 0.2], sun: '#f0f6ff', power: 3.3, sky: '#9ab0ff', bounce: '#4a4ab0', ambient: 1.15, rim: '#5ff0ff', rimPower: 0.6, torch: 34, haze: '10,14,60' };
+const BIOLUME: Mood = { name: 'Bioluminescence', from: [0.7, 1.15, 0.3], sun: '#e8fff0', power: 3, sky: '#8affd8', bounce: '#2a7a78', ambient: 1.1, rim: '#ff8ae0', rimPower: 0.45, torch: 30, haze: '4,50,46' };
+const VIOLET: Mood = { name: 'Intrication', from: [-0.7, 1.05, 0.2], sun: '#f4e4ff', power: 3, sky: '#b89aff', bounce: '#5a30b0', ambient: 1.2, rim: '#ff6ae0', rimPower: 0.6, torch: 34, haze: '34,8,80' };
+const NEON: Mood = { name: 'Néons', from: [0.8, 1, 0.2], sun: '#ffe0f6', power: 2.9, sky: '#9a9aff', bounce: '#6a30a0', ambient: 1.25, rim: '#3ff0ff', rimPower: 0.7, torch: 40, haze: '44,6,70' };
+const ALERT: Mood = { name: 'Alerte', from: [-0.8, 1, 0.2], sun: '#ffd8dc', power: 3, sky: '#ff9ac0', bounce: '#8a2050', ambient: 1.1, rim: '#ff3f6a', rimPower: 0.7, torch: 40, haze: '80,4,30' };
+
 const BY: Partial<Record<Ambience, Mood>> = {
   dawn: SUNRISE,
   jungle: MORNING,
@@ -40,6 +52,10 @@ const BY: Partial<Record<Ambience, Mood>> = {
   blaze: SUNSET,
   dusk: DUSK,
   obsidian: NIGHT,
+  desert: NOON, nile: MORNING, tomb: TOMB, sunset: SUNSET,
+  rampart: NOON, joust: SUNRISE, forge: EMBERS, dungeon: COLD, lair: EMBERS,
+  station: GASLIGHT, pipes: VERDIGRIS, factory: GASLIGHT, airship: SUNSET, boiler: EMBERS,
+  orbit: STARLIGHT, greenhouse: BIOLUME, quantum: VIOLET, neon: NEON, core: ALERT,
 };
 export const moodOf = (a: Ambience): Mood => BY[a] ?? NOON;
 
@@ -72,7 +88,7 @@ export class Lights {
   }
 
   /** `k` : part du chemin vers la nouvelle ambiance (1 = tout de suite). */
-  update(m: Mood, k: number, z: number, roomY: number, time: number): void {
+  update(m: Mood, k: number, z: number, roomY: number, time: number, flame = '#ff8a2a'): void {
     const c = new THREE.Color();
     this.sun.color.lerp(c.set(m.sun), k);
     this.rim.color.lerp(c.set(m.rim), k);
@@ -95,7 +111,7 @@ export class Lights {
       const k = 1 + Math.sin(time * 9 + i * 2) * 0.07 + Math.sin(time * 23 + i) * 0.04;
       t.mesh.position.set(i ? 372 : 28, 1, roomY + 286);
       t.mesh.scale.setScalar(118 * k);
-      t.set('#ff8a2a', (this.torch / 75) * k);
+      t.set(flame, (this.torch / 75) * k);
     });
   }
 }
