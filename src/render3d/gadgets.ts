@@ -9,7 +9,8 @@ import type { AnyEntity, FxKind, RampRoute } from '../game/entities';
 import type { GameSession } from '../game/session';
 import type { Palette } from '../render/ambience';
 import { characterFor } from '../data/boulets';
-import { Stream, bake, bakeLit, ball, box, cone, contact, cyl, glass, glow, halo, ring } from './kit';
+import { Smoke, Wind, barrier, gravityWell, swirl } from './effects';
+import { bake, bakeLit, ball, box, cone, contact, cyl, glass, glow, halo, ring } from './kit';
 import type { Part } from './kit';
 import * as M from './models';
 import { makeBoss } from './bosses';
@@ -35,8 +36,6 @@ export interface Ctx {
 }
 type Tick = (dt: number, s: GameSession) => void;
 const { GOLD, INKY, TAU, plate, curve } = M;
-const STEAM = ['#ffffff', '#f2ede6', '#ffffff', '#e4dcd2'];
-const FIRE = ['#ff5a1a', '#ffb02a', '#ffe45a', '#ff8a1c'];
 
 /** Hauteur des rampes et des tubes au-dessus du plateau. */
 export const LIFT = 50;
@@ -372,7 +371,7 @@ function boss(e: BossEntity, c: Ctx): Tick {
   root.add(dome);
   const warn = flat('#ff3a2a');
   const wave = flat('#ffe08a');
-  const jet = e instanceof DragonBoss ? new Stream(FIRE, 44, 0.9) : e instanceof ColossusBoss ? new Stream(STEAM, 40, 0.85) : null;
+  const jet = e instanceof DragonBoss ? new Smoke('fire', 46) : e instanceof ColossusBoss ? new Smoke('steam', 34) : null;
   if (jet) {
     // Le long de +x, tourné vers le bas du plateau.
     jet.root.rotation.y = -Math.PI / 2;
@@ -380,7 +379,7 @@ function boss(e: BossEntity, c: Ctx): Tick {
     root.add(jet.root);
   }
   const smoke = e instanceof ColossusBoss ? [-1, 1].map((s) => {
-    const q = new Stream(STEAM, 10, 0.8);
+    const q = new Smoke('soot', 9);
     q.root.position.set(s * 27, 100, -14);
     q.root.rotation.z = Math.PI / 2;
     root.add(q.root);
@@ -441,26 +440,21 @@ function field(e: AntiGrav | ForceField | Booster, c: Ctx): Tick {
   if (e instanceof AntiGrav) {
     const w = e.x1 - e.x0;
     const d = e.y1 - e.y0;
-    const zone = rect(-w / 2, -d / 2, w / 2, d / 2);
-    root.add(bake([solid(minus(zone, rect(-w / 2 + 4, -d / 2 + 4, w / 2 - 4, d / 2 - 4)), 3, '#8a6af0', { ink: 0.9 })]));
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(w - 8, d - 8).rotateX(-Math.PI / 2).translate(0, 1.6, 0), glass('#a88aff', 0.4));
-    const walls = new THREE.Mesh(new THREE.BoxGeometry(w - 4, 34, d - 4).translate(0, 18, 0), glass('#c0a8ff', 0.2));
-    const n = Math.round((w * d) / 1500);
-    const bub = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), glass('#f0e6ff', 0.75), n);
-    bub.frustumCulled = false;
-    root.add(pad, walls, bub);
-    const mt = new THREE.Matrix4();
-    return () => {
+    // Équerres aux coins ; tout le reste n'est que lumière.
+    const arm = 20;
+    const p: Part[] = [];
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      const q = union(rect(Math.min(x * w / 2, x * (w / 2 - arm)), Math.min(z * d / 2, z * (d / 2 - 5)), Math.max(x * w / 2, x * (w / 2 - arm)), Math.max(z * d / 2, z * (d / 2 - 5))), rect(Math.min(x * w / 2, x * (w / 2 - 5)), Math.min(z * d / 2, z * (d / 2 - arm)), Math.max(x * w / 2, x * (w / 2 - 5)), Math.max(z * d / 2, z * (d / 2 - arm))));
+      p.push(solid(q, 5, '#e6ecff', { ink: 1.1 }), [ball(2.6, x * (w / 2 - 2.5), 6, z * (d / 2 - 2.5)), '#5ff4ff', 0.6]);
+    }
+    const well = gravityWell(w, d);
+    root.add(bake(p), well.root);
+    let k = 0;
+    return (dt) => {
       const t = c.time();
-      const k = e.state === 'on' ? 1 : e.state === 'warn' ? (Math.sin(t * 24) > 0 ? 0.6 : 0.15) : 0.08;
-      (pad.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.36 * k;
-      (walls.material as THREE.MeshBasicMaterial).opacity = 0.2 * k;
-      for (let i = 0; i < n; i++) {
-        const z = d / 2 - 8 - ((t * (18 + (i % 4) * 7) * (0.2 + k) + i * 47) % (d - 16));
-        const r = (2 + (i % 3) * 1.4) * (0.4 + 0.6 * k);
-        bub.setMatrixAt(i, mt.makeScale(r, r, r).setPosition((((i * 0.618) % 1) - 0.5) * (w - 22) + Math.sin(t * 2 + i) * 3, 12 + (i % 5) * 5, z));
-      }
-      bub.instanceMatrix.needsUpdate = true;
+      const want = e.state === 'on' ? 1 : e.state === 'warn' ? (Math.sin(t * 24) > 0 ? 0.55 : 0.15) : 0;
+      k += (want - k) * Math.min(1, dt * 9);
+      well.set(k, t);
     };
   }
   if (e instanceof ForceField) {
@@ -469,17 +463,14 @@ function field(e: AntiGrav | ForceField | Booster, c: Ctx): Tick {
     for (const [x, z] of [[ax, az], [bx, bz]] as const) p.push([cyl(8, 10, 8, x, 4, z, 6), '#4a55a8', 1.2], [cyl(4.5, 5.5, 26, x, 18, z, 8), '#8f9df0', 1.1], [ball(6.5, x, 33, z), st.railTop, 1.1]);
     root.add(bake(p));
     const len = Math.hypot(bx - ax, bz - az);
-    const wall = new THREE.Group();
-    wall.add(new THREE.Mesh(new THREE.BoxGeometry(len, 26, 3).translate(0, 17, 0), glass('#4af0ff', 0.55)));
-    for (const y of [7, 17, 27]) wall.add(new THREE.Mesh(new THREE.BoxGeometry(len, 2.6, 4.4).translate(0, y, 0), new THREE.MeshBasicMaterial({ color: '#eaffff' })));
-    wall.rotation.y = -Math.atan2(bz - az, bx - ax);
-    root.add(wall);
+    const wall = barrier(len, 32);
+    wall.mesh.rotation.y = -Math.atan2(bz - az, bx - ax);
+    root.add(wall.mesh);
     return () => {
       const t = c.time();
-      wall.visible = e.solid || (e.state === 'warn' && Math.sin(t * 26) > 0.2);
-      wall.scale.set(1, e.solid ? 1 : 0.4, 1 + e.flash * 6);
-      wall.children.forEach((q, i) => i && (q.position.z = Math.sin(t * 22 + i * 2) * 1.6));
-      (wall.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.42 + Math.sin(t * 16) * 0.1 + e.flash;
+      wall.mesh.visible = e.solid || (e.state === 'warn' && Math.sin(t * 26) > 0.2);
+      wall.mesh.scale.y = e.solid ? 1 : 0.4;
+      wall.set(e.solid ? 1 : 0.7, t, e.flash);
     };
   }
   // Anneau d'accélération : arche au-dessus d'une piste fléchée.
@@ -514,7 +505,7 @@ function machine(e: SteamVent | Gear | Piston | Fan | PipeMouth, c: Ctx): Tick {
     g.rotation.y = -Math.atan2(e.dy, e.dx);
     const p: Part[] = [solid(rect(-len / 2, -half, -len / 2 + 22, half), 4, '#8a4a26', { ink: 1.1 })];
     for (let z = -half + 6; z < half - 3; z += 8) p.push([box(15, 1.4, 3.4, -len / 2 + 11, 4.4, z), '#2a1612', 0]);
-    const jet = new Stream(STEAM, 34, 0.82);
+    const jet = new Smoke('steam', 26);
     jet.root.position.x = -len / 2 + 11;
     g.add(bake(p), jet.root);
     root.add(g);
@@ -559,7 +550,7 @@ function machine(e: SteamVent | Gear | Piston | Fan | PipeMouth, c: Ctx): Tick {
     const blades = new THREE.Group();
     blades.position.set(4, 21, 0);
     blades.add(bake([...[0, 1, 2, 3].map((k): Part => [ball(6, 0, 7, 0, 0.3, 1.1, 0.75).rotateX((k / 4) * TAU), '#ffe6a0', 0.7]), [ball(4, 0, 0, 0), '#d8342f', 0.9]]));
-    const wind = new Stream(['#ffffff', '#dff6ff'], 22, 0.5);
+    const wind = new Wind(13);
     wind.root.position.x = 14;
     g.add(blades, wind.root);
     root.add(g);
@@ -567,7 +558,7 @@ function machine(e: SteamVent | Gear | Piston | Fan | PipeMouth, c: Ctx): Tick {
       g.rotation.y = -e.angle;
       blades.rotation.x = e.spin;
       g.scale.setScalar(1 + e.flash * 0.4);
-      wind.set(1, c.time(), e.range - 16, 10, 28, 4.5, { y: 18, speed: 2.2 });
+      wind.set(1, c.time(), e.range - 16, 9, 26, { y: 12, speed: 1.5 });
     };
   }
   // Bouche de tuyau : au mur, au plafond ou sur le terrain.
@@ -585,7 +576,7 @@ function machine(e: SteamVent | Gear | Piston | Fan | PipeMouth, c: Ctx): Tick {
   ], true));
   if (wall && e.mode === 'steam') for (let k = -1; k < 2; k++) g.add(bake([[box(2, 28, 3, 6.6, 18, k * 8), lip, 0.5]]));
   root.add(g);
-  const jet = wall && e.mode !== 'open' ? new Stream(e.mode === 'steam' ? STEAM : ['#ffffff', '#c8f0ff'], 30, e.mode === 'steam' ? 0.82 : 0.6) : null;
+  const jet = wall && e.mode !== 'open' ? (e.mode === 'steam' ? new Smoke('steam', 28) : new Wind(16, true)) : null;
   if (jet) {
     jet.root.position.x = 8;
     g.add(jet.root);
@@ -613,8 +604,8 @@ function machine(e: SteamVent | Gear | Piston | Fan | PipeMouth, c: Ctx): Tick {
     g.scale.setScalar(1 + e.flash * 0.35);
     if (!jet || !(e instanceof WallPipe)) return;
     const k = e.state === 'on' ? 1 : e.state === 'warn' ? 0.35 : 0;
-    if (e.mode === 'steam') jet.set(k, c.time(), e.state === 'on' ? e.reach : 26, 6, 26, 12, { speed: 2 });
-    else jet.set(k, c.time(), e.reach * 0.85, 8, 60, 5, { back: true, speed: 1.6 });
+    if (jet instanceof Smoke) jet.set(k, c.time(), e.state === 'on' ? e.reach : 26, 6, 26, 12, { speed: 2 });
+    else jet.set(k, c.time(), e.reach * 0.85, 8, 60, { y: 12, speed: 1.6 });
   };
 }
 
@@ -622,22 +613,16 @@ function machine(e: SteamVent | Gear | Piston | Fan | PipeMouth, c: Ctx): Tick {
 function egypt(e: Vortex | SunSource | Scarab | SunGlyph | Hourglass | SandGate, c: Ctx): Tick {
   const { root, st, s } = c;
   if (e instanceof Vortex) {
-    // Entonnoir : anneaux de sable de plus en plus sombres, spires qui tournent.
-    const p: Part[] = [];
-    for (let i = 0; i < 4; i++) p.push([new THREE.TorusGeometry(e.r * (1 - i * 0.22), 4.4 - i * 0.5, 6, 30).rotateX(Math.PI / 2).translate(0, 4 - i * 1.1, 0), ['#ffe0a0', '#e8b45c', '#c88a3a', '#9a5a24'][i]!, i ? 0 : 1.2]);
-    p.push([cyl(e.r * 0.94, e.r * 0.94, 0.8, 0, 0.8, 0, 30), '#b8782f', 0], [cyl(e.r * 0.2, e.r * 0.2, 1, 0, 1.4, 0, 18), '#4a2410', 0]);
-    const arms: Part[] = [];
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) {
-      const a = (k / 3) * TAU + i * 0.34;
-      const r = e.r * (0.94 - i * 0.085);
-      arms.push([ball(4.2 - i * 0.32, Math.cos(a) * r, 6 - i * 0.4, Math.sin(a) * r, 1.3, 0.6, 1), '#fff2c8', 0]);
-    }
-    const spin = bake(arms);
+    const eye = swirl(e.r, ['#ffe2a0', '#e0a048', '#5a2c10', '#fffbe6']);
+    eye.mesh.position.y = 3.2;
+    root.add(bake([[new THREE.TorusGeometry(e.r, 4.6, 7, 36).rotateX(Math.PI / 2).scale(1, 0.8, 1).translate(0, 2.6, 0), '#ffe6b0', 1.2]]), eye.mesh);
     const arrow = bakeLit([[cone(8, 13, 0, 0, 0, 3).scale(1, 1, 0.3).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(e.r + 15, 4, 0), '#ff5a32', 1]]);
     arrow.rotation.y = -e.out;
-    root.add(bake(p), spin, arrow);
-    return () => {
-      spin.rotation.y = c.time() * (s.spinning?.v === e ? 14 : 4);
+    root.add(arrow);
+    let turn = 0;
+    return (dt) => {
+      turn += dt * (s.spinning?.v === e ? 4 : 1);
+      eye.set(turn);
       arrow.position.set(Math.cos(e.out) * Math.sin(c.time() * 6) * 3, 0, Math.sin(e.out) * Math.sin(c.time() * 6) * 3);
     };
   }
@@ -733,12 +718,13 @@ export function gadget(e: AnyEntity, c: Ctx): Tick | null {
     const col = st.era === 'future' ? ['#5ff4ff', '#7a4af0'] : [st.metal, '#8a5ae0'];
     const p: Part[] = [[new THREE.TorusGeometry(20, 4.4, 9, 30).rotateX(Math.PI / 2).translate(0, 4, 0), col[0]!, 1.5]];
     for (let i = 0; i < 8; i++) p.push([ball(3, Math.cos((i / 8) * TAU) * 20, 8, Math.sin((i / 8) * TAU) * 20, 1, 0.7, 1), i % 2 ? st.rail : '#ffffff', 0.5]);
-    const glassy = bakeLit([[cyl(19, 19, 1, 0, 3, 0, 28), col[1]!, 0], [new THREE.TorusGeometry(12, 1.6, 5, 24, 4.4).rotateX(Math.PI / 2).translate(0, 4, 0), '#c8a8ff', 0], [new THREE.TorusGeometry(6, 1.6, 5, 20, 4.2).rotateX(Math.PI / 2).rotateY(2).translate(0, 4.2, 0), '#f0e4ff', 0]]);
+    const glassy = swirl(18.5, st.era === 'future' ? ['#4ad8ff', '#3a6af0', '#1a1470', '#f0ffff'] : ['#b48aff', '#7a4ae0', '#2a1260', '#ffffff'], 2);
+    glassy.mesh.position.y = 3.4;
     const h = halo();
     h.mesh.position.y = 1.4;
-    root.add(bake(p, true), glassy, h.mesh);
+    root.add(bake(p, true), glassy.mesh, h.mesh);
     return () => {
-      glassy.rotation.y = c.time() * 2;
+      glassy.set(c.time() * (e.armed ? 1 : 0.3));
       h.mesh.scale.setScalar(42 + Math.sin(c.time() * 3) * 4);
       h.set('#a87aff', e.armed ? 0.75 : 0.2);
     };
@@ -833,7 +819,7 @@ export function gadget(e: AnyEntity, c: Ctx): Tick | null {
   if (e instanceof Automaton) {
     const f = C.makeAutomaton();
     const go = walk(c, e, f);
-    const jet = new Stream(STEAM, 40, 0.75);
+    const jet = new Smoke('steam', 34);
     root.add(contact(20), jet.root);
     return () => {
       go(e.dir);

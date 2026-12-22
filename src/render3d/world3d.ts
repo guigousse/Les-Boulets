@@ -21,6 +21,8 @@ import * as M from './models';
 import type { BouletModel } from './models';
 import { Lights, moodOf } from './moods';
 import { Title } from './title';
+import { Bits, Wind } from './effects';
+import * as K from './kits';
 import { LIFT, gadget, makeZone, tubeHeight } from './gadgets';
 import type { Ctx } from './gadgets';
 import { outdoor } from './props';
@@ -37,68 +39,6 @@ const KINDS = new Set(['bumper', 'sling', 'target', 'cage', 'coin', 'jar', 'crac
 const VARIANTS = new Set(['glyph', 'flame', 'crystal', 'ankh', 'eye', 'bell', 'crest', 'brazier', 'gauge', 'node']);
 const TILT = 0.86;
 const FOV = 36;
-const FX: Record<string, string[]> = {
-  spark: ['#fff6c8', '#ffd45c', '#ff9a3a'],
-  stone: ['#c8b48e', '#a08a68', '#e8d8b0'],
-  leaf: ['#4fc04a', '#8ae04c', '#2f9a4a'],
-  gold: ['#ffd45c', '#fff0a0', '#ffae2e'],
-  free: ['#ffd45c', '#7dff8a', '#ffffff', '#ff8ac0'],
-  flame: ['#ff7a2a', '#ffd45c', '#ff3d1f'],
-  coin: ['#ffe27a', '#fff6c8', '#ffc23a'],
-  water: ['#8fe8ff', '#ffffff', '#4ac0e8'],
-  sand: ['#ffe0a0', '#e8b45c', '#fff2c8'],
-  steam: ['#ffffff', '#f0e8e0', '#e0d6cc'],
-  neon: ['#5ffcff', '#ff6ad8', '#ffffff'],
-  warp: ['#c08aff', '#f0e0ff', '#8a5ae0'],
-  jam: ['#c08aff', '#ff6ad8', '#ffffff'],
-  ember: ['#ff8a2a', '#ffd45c', '#ff3d1f'],
-};
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; max: number; s: number; c: THREE.Color; }
-
-/** Particules : petits cubes toon qui retombent et rebondissent sur le plateau. */
-class Bits {
-  readonly mesh: THREE.InstancedMesh;
-  private list: Bit[] = [];
-  constructor(private cap = 220) {
-    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), cap);
-    this.mesh.frustumCulled = false;
-    this.mesh.setColorAt(0, new THREE.Color());
-  }
-  emit(kind: FxKind, x: number, y: number, n: number): void {
-    const pal = FX[kind] ?? FX.spark!;
-    for (let i = 0; i < n; i++) {
-      if (this.list.length >= this.cap) this.list.shift();
-      const a = Math.random() * 6.283;
-      const v = 60 + Math.random() * 150;
-      const max = 0.45 + Math.random() * 0.5;
-      this.list.push({ x, y: 18, z: y, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 110 + Math.random() * 190, t: 0, max, s: 2 + Math.random() * 3, c: new THREE.Color(pal[i % pal.length]) });
-    }
-  }
-  clear(): void {
-    this.list = [];
-  }
-  update(dt: number): void {
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const e = new THREE.Euler();
-    this.list = this.list.filter((b) => (b.t += dt) < b.max);
-    this.list.forEach((b, i) => {
-      b.vy -= 620 * dt;
-      b.x += b.vx * dt;
-      b.z += b.vz * dt;
-      b.y += b.vy * dt;
-      if (b.y < 2) (b.y = 2), (b.vy *= -0.45);
-      const s = b.s * (1 - (b.t / b.max) ** 3);
-      m.compose(new THREE.Vector3(b.x, b.y, b.z), q.setFromEuler(e.set(b.t * 9, b.t * 7, 0)), new THREE.Vector3(s, s, s));
-      this.mesh.setMatrixAt(i, m);
-      this.mesh.setColorAt(i, b.c);
-    });
-    this.mesh.count = this.list.length;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
-  }
-}
-
 /** Caméra inclinée : elle cadre toute la salle entre le bandeau et les boutons. */
 class TiltCamera {
   readonly cam = new THREE.PerspectiveCamera(FOV, 1, 60, 5200);
@@ -175,7 +115,7 @@ interface View {
 
 export class World3D {
   readonly camera = new TiltCamera();
-  readonly particles = new Bits();
+  readonly particles = new Bits(TILT);
   private gl: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private level = new THREE.Group();
@@ -197,13 +137,14 @@ export class World3D {
   private flames: THREE.Group[] = [];
   private hero: BouletModel | null = null;
   private allies: BouletModel[] = [];
-  private cannon = M.makeCannon();
+  private cannon = K.makeCannon(styleOf('dawn'));
   private shield = bake([[bar(112, 0, 288, 0, 7, 16), '#ffe27a']], true);
   private dots: THREE.InstancedMesh;
   private aimRing: THREE.Mesh;
   private trail: THREE.InstancedMesh;
   private trailPts: { x: number; z: number }[] = [];
   private arrows: { m: THREE.Mesh; u: LevelRuntime['updrafts'][number]; k: number }[] = [];
+  private drafts: { w: Wind; u: LevelRuntime['updrafts'][number] }[] = [];
   private waters: { c: Current; m: THREE.Mesh; flow: THREE.Texture; still: THREE.Texture; dir: string }[] = [];
   private zones: { room: number; root: THREE.Group; tick: (dt: number) => void }[] = [];
   /** Rayons de Râ : cœur blanc et gaine dorée, réutilisés d'une image à l'autre. */
@@ -275,6 +216,7 @@ export class World3D {
     this.views.clear();
     this.flames = [];
     this.arrows = [];
+    this.drafts = [];
     for (const w of this.waters) w.flow.dispose(), w.still.dispose();
     this.waters = [];
     this.zones = [];
@@ -284,11 +226,17 @@ export class World3D {
     this.title.clear();
     this.trailPts = [];
     this.particles.clear();
+    this.scene.remove(this.cannon.root);
+    dispose(this.cannon.root);
+    this.cannon = K.makeCannon(this.style(rt, 0));
+    this.scene.add(this.cannon.root);
     this.rooms = rt.rooms.map((r) => {
       const [pal, amb] = this.pal(rt, r.index);
       const g = buildRoom(r, rt, pal, amb, this.solids!);
-      for (const x of [4, 396]) {
-        const f = M.makeFlame(styleOf(amb).flame);
+      const st = styleOf(amb);
+      for (const x of st.era === 'future' ? [] : [4, 396]) {
+        const f = M.makeFlame(st.flame);
+        if (st.era === 'steam') f.scale.setScalar(0.62);
         f.position.set(x, 41, 284);
         g.add(f);
         this.flames.push(f);
@@ -297,13 +245,20 @@ export class World3D {
       return g;
     });
     this.flippers = rt.world.flippers.map((f) => {
-      const m = M.makeFlipper(f, this.style(rt, rt.flipperRoom.get(f) ?? 0));
+      const m = K.makeFlipper(f, this.style(rt, rt.flipperRoom.get(f) ?? 0));
       m.position.set(f.px, 0, f.py);
       this.level.add(m);
       return { f, m };
     });
     const chev = new THREE.Shape([[-13, 6], [0, -7], [13, 6], [13, 13], [0, 0], [-13, 13]].map(([x, y]) => new THREE.Vector2(x, y)));
     const cg = new THREE.ShapeGeometry(chev).rotateX(Math.PI / 2);
+    for (const u of rt.updrafts) {
+      const w = new Wind(u.lane ? 5 : 10);
+      w.root.position.set(u.zone.cx, 0, u.zone.y1);
+      w.root.rotation.y = Math.PI / 2;
+      this.level.add(w.root);
+      this.drafts.push({ w, u });
+    }
     for (const u of rt.updrafts)
       if (!u.lane)
         for (let k = 0; k < 3; k++) {
@@ -372,12 +327,16 @@ export class World3D {
     const own = gadget(e, this.ctx(s, e.room, root));
     if (own) tick = own;
     else if (e instanceof Bumper) {
-      const g = M.makeBumper(e.r, pal, Math.round(e.x) > 200, st);
-      root.add(g);
-      tick = () => {
+      const b = K.makeBumper(e.r, st, Math.round(e.x) > 200);
+      root.add(b.root);
+      let a = e.x;
+      tick = (dt) => {
         const k = e.flash / 0.18;
-        g.scale.set(1 + k * 0.16, 1 - k * 0.22, 1 + k * 0.16);
-        glow(g, '#ffb050', k * 0.8);
+        b.root.scale.set(1 + k * 0.16, 1 - k * 0.22, 1 + k * 0.16);
+        glow(b.body, st.glow, k * 0.8);
+        // Le choc emballe la pièce tournante.
+        a += dt * b.speed * (1 + k * 8);
+        if (b.spin) b.spin.rotation.y = a;
       };
     } else if (e instanceof Sling) {
       const a = move(minus(strokes([[e.seg.ax, e.seg.ay, e.seg.bx, e.seg.by]], 9), this.solids!.rails), -e.x, -e.y);
@@ -389,7 +348,7 @@ export class World3D {
         glow(g, '#ffd060', (e.flash / 0.15) * 0.9);
       };
     } else if (e instanceof Cage) {
-      const c = M.makeCage(st);
+      const c = K.makeCage(st);
       root.add(c.base, c.bars);
       const b = e.life ? null : M.makeBoulet(12, characterFor(s.def.id, e.bouletId).look);
       const h = e.life ? M.makeHeart() : b!.root;
@@ -413,7 +372,7 @@ export class World3D {
         g.position.y = h + Math.sin(this.time * 3 + e.x * 0.05) * 2;
       };
     } else if (e instanceof Jar) {
-      root.add(M.makeJar(st));
+      root.add(K.makeJar(st));
       tick = () => void (root.rotation.z = Math.sin(this.time * 9) * Math.max(0, Math.sin(this.time * 1.1)) * 0.06);
     } else if (e instanceof CrackedWall) {
       const q = e.seg;
@@ -608,7 +567,10 @@ export class World3D {
     const rt = s.runtime;
     this.particles.update(dt);
     const cur = s.currentRoom;
-    this.rooms.forEach((g, i) => (g.visible = Math.abs(i - cur) < 2));
+    this.rooms.forEach((g, i) => {
+      g.visible = Math.abs(i - cur) < 2;
+      if (g.visible) (g.userData.tick as ((t: number) => void) | undefined)?.(this.time);
+    });
 
     // Entités.
     const live = new Set<AnyEntity>();
@@ -646,6 +608,11 @@ export class World3D {
       if (z.root.visible) z.tick(dt);
     }
     this.updateRays(s);
+    for (const { w, u } of this.drafts) {
+      const on = rt.updraftActive(u) && Math.abs(u.room - cur) < 2;
+      const half = (u.zone.x1 - u.zone.x0) / 2;
+      w.set(on ? (u.lane ? 0.4 : 0.85) : 0, this.time, u.zone.y1 - u.zone.y0, half * 0.6, half * 0.7, { y: 10, speed: 1.3 });
+    }
     for (const a of this.arrows) {
       const on = rt.updraftActive(a.u) && Math.abs(a.u.room - cur) < 2;
       const k = (this.time * 0.7 + a.k / 3) % 1;

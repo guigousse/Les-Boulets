@@ -14,7 +14,10 @@ Prototype Three.js qui remplace seulement l'affichage. Physique, niveaux, règle
 | Fichier | Rôle |
 |---|---|
 | `kit.ts` | matériau toon, contours à l'encre, fusion des formes (`bake`), formes de base |
-| `models.ts` | boulet, bumper, flipper, cage, pièce, jarre, cibles, portail, canon, vanne, levier, aiguillage, bloc, lave, eau |
+| `kits.ts` | objets communs taillés pour chaque ère : bumpers (deux par ère), flippers, cages, trésors, canon, torches, médaillons, colliers des lisses |
+| `effects.ts` | effets en shaders : vapeur et feu (`Smoke`), vent (`Wind`), gravité (`gravityWell`), barrière (`barrier`), tourbillon (`swirl`), éclats (`Bits`) |
+| `works.ts` | machinerie de l'ère vapeur : engrenages en marche, tuyaux, soupapes, puits vitré au centre du sol |
+| `models.ts` | boulet, pièce, cibles, portail, vanne, levier, aiguillage, bloc, lave, eau |
 | `scenery.ts` | sol peint, murs, maçonnerie |
 | `style.ts` | couleurs des objets par ère (`styleOf`) : lisses, flippers, cages, portails, flammes, sol |
 | `props.ts` | décor autour du plateau : couleurs par ambiance (`OUT`), végétation, monuments, emblème du sol |
@@ -40,6 +43,10 @@ Prototype Three.js qui remplace seulement l'affichage. Physique, niveaux, règle
 - Tous les objets du niveau sont fabriqués au lancement (`build` puis `warm`), pas à l'entrée d'une salle.
 - Pas de lampe ponctuelle : torches et cibles allumées éclairent par des nappes de lumière (`halo` dans `kit.ts`).
 - `adapt()` baisse la finesse d'affichage si la cadence passe sous 54 images par seconde.
+
+## Effets
+
+Le mouvement se calcule dans les shaders : un effet reçoit l'heure et sa force (`set(k, time, …)`), rien d'autre. `Smoke` et `Wind` soufflent le long de +x ; tourner `root` pour les orienter. Une nouvelle sorte d'éclat s'ajoute dans la table `FX` (couleurs, formes, gravité, taille).
 
 ## Volumes
 

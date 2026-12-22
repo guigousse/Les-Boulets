@@ -81,66 +81,7 @@ export function makeBoulet(r: number, look?: CharacterLook | null, knight?: stri
 }
 
 /** Bumper : totem trapu à la bouille grognonne, coiffé d'un disque solaire. */
-export function makeBumper(r: number, pal: Palette, alt: boolean, st: Style): THREE.Group {
-  const [cap, body] = st.bumpers[alt ? 1 : 0];
-  const GOLD = st.metal;
-  const p: Part[] = [
-    [cyl(r * 0.98, r * 1.04, 5, 0, 2.5, 0, 26), pal.wallDark],
-    [cyl(r * 0.84, r * 0.9, 26, 0, 17, 0, 26), body],
-    [cyl(r * 0.92, r, 6, 0, 32, 0, 26), cap],
-    [new THREE.SphereGeometry(r * 0.92, 24, 8, 0, TAU, 0, Math.PI / 2).scale(1, 0.45, 1).translate(0, 35, 0), cap],
-    [ring(r * 0.95, 2, 0, 34.5, 0), GOLD, 0.9],
-    [cyl(r * 0.3, r * 0.36, 4, 0, 35 + r * 0.4, 0), GOLD, 0.9],
-  ];
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU;
-    p.push([ball(r * 0.11, Math.cos(a) * r * 0.62, 35 + r * 0.31, Math.sin(a) * r * 0.62), '#fff1c4', 0]);
-  }
-  for (const s of [-1, 1]) {
-    p.push([ball(r * 0.29, s * r * 0.35, 21, r * 0.76, 1, 1.1, 0.6), '#ffffff', 0.9]);
-    p.push([ball(r * 0.13, s * r * 0.29, 20.5, r * 0.94), '#1c0a03', 0]);
-    p.push([box(r * 0.62, 3.4, 4, 0, 0, 0).rotateZ(s * 0.42).translate(s * r * 0.36, 27, r * 0.88), INKY, 0]);
-  }
-  p.push([box(r * 0.8, 7, 3, 0, 9.5, r * 0.87), '#4a1208', 0.6]);
-  for (const x of [-0.26, 0, 0.26]) p.push([box(r * 0.19, 3.6, 2, x * r, 11, r * 0.94), '#ffffff', 0]);
-  return bake(p, true);
-}
 export const INKY = '#2a1006';
-
-export function makeFlipper(f: Flipper, st: Style): THREE.Group {
-  const pts: number[] = [];
-  const s = 10;
-  for (let i = 0; i <= s; i++) {
-    const a = Math.PI / 2 + (i / s) * Math.PI;
-    pts.push(Math.cos(a) * f.r0, Math.sin(a) * f.r0);
-  }
-  for (let i = 0; i <= s; i++) {
-    const a = -Math.PI / 2 + (i / s) * Math.PI;
-    pts.push(f.length + Math.cos(a) * f.r1, Math.sin(a) * f.r1);
-  }
-  const stripe = [6, -f.r0 * 0.42, f.length * 0.92, -f.r1 * 0.42, f.length * 0.92, f.r1 * 0.42, 6, f.r0 * 0.42];
-  return bake([
-    [slab(pts, 17, 2, 2.5), st.flipper, 1.9],
-    [slab(stripe, 2.4, 18.4), st.stripe, 0],
-    [cyl(8, 9, 5, 0, 21, 0), st.metal, 1.2],
-    [ball(4, 0, 24, 0, 1, 0.6, 1), st.sling, 0.9],
-  ], true);
-}
-
-export function makeCage(st: Style): { base: THREE.Group; bars: THREE.Group } {
-  const c = st.cage;
-  const base = bake([[cyl(25, 27, 5, 0, 2.5, 0, 24), c.base], [ring(24, 2.2, 0, 5.5, 0), st.metal, 0.8]]);
-  const p: Part[] = [[ring(21, 2.6, 0, 34, 0), c.bars[1], 1.1]];
-  for (let i = 0; i < 8; i++) {
-    const a = ((i + 0.5) / 8) * TAU;
-    p.push([cyl(1.9, 2.1, 30, Math.cos(a) * 21, 20, Math.sin(a) * 21, 8), c.bars[i % 2]!, 0.9]);
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TAU;
-    p.push([ball(5, Math.cos(a) * 21, 35, Math.sin(a) * 21, 1.3, 0.6, 1.3), c.knobs[i % 2]!, 0.9]);
-  }
-  return { base, bars: bake(p, true) };
-}
 
 let coin: THREE.Group | null = null;
 /** Les pièces partagent une seule géométrie : une pluie de pièces ne coûte rien. */
@@ -156,18 +97,6 @@ function coinModel(): THREE.Group {
     [cyl(9, 9, 3.4, 0, 0, 0, 20).rotateX(Math.PI / 2), GOLD, 1.2],
     [cyl(6, 6, 4.4, 0, 0, 0, 16).rotateX(Math.PI / 2), '#ffe88a', 0],
     [box(2.4, 6.5, 5, 0, 0, 0), '#e09a1a', 0],
-  ]);
-}
-
-export function makeJar(st: Style): THREE.Group {
-  const prof = [[0, 0], [9, 0], [15, 10], [14, 20], [8, 27], [8, 30], [11, 33], [0, 33]].map(([x, y]) => new THREE.Vector2(x, y));
-  return bake([
-    [new THREE.LatheGeometry(prof, 20), st.jar[0], 1.6],
-    [ring(14.8, 1.8, 0, 14, 0), st.jar[1], 0],
-    [ring(13, 1.4, 0, 21.5, 0), GOLD, 0],
-    [cyl(8, 8, 1.5, 0, 33.4, 0), '#5a2410', 0],
-    [ball(4, -2, 34, 1), GOLD, 0.7],
-    [ball(3.6, 4, 34, -1), GOLD, 0.7],
   ]);
 }
 
@@ -301,19 +230,6 @@ export function makePortal(pal: Palette, st: Style): { root: THREE.Group; swirl:
 }
 
 /** Canon de relance : le boulet attend dans sa bouche. */
-export function makeCannon(): { root: THREE.Group; barrel: THREE.Group } {
-  const root = new THREE.Group();
-  root.add(bake([[cyl(23, 27, 8, 0, 4, 0, 24), '#9a6a38'], [ring(23, 2.4, 0, 8, 0), GOLD, 0.9]]));
-  const barrel = bake([
-    [cyl(14, 11, 30, 0, 0, 0, 20).rotateZ(-Math.PI / 2).translate(16, 13, 0), '#17b8a6'],
-    [ball(12, 0, 13, 0), '#0f8d80'],
-    [cyl(17, 15, 7, 0, 0, 0, 20).rotateZ(-Math.PI / 2).translate(31, 13, 0), GOLD],
-    [cyl(13.6, 13.6, 4, 0, 0, 0, 20).rotateZ(-Math.PI / 2).translate(12, 13, 0), '#ff5a3a', 0.9],
-  ]);
-  root.add(barrel);
-  return { root, barrel };
-}
-
 export function makeHeart(): THREE.Group {
   return bake([[ball(6, -4, 3, 0), '#ff3b52'], [ball(6, 4, 3, 0), '#ff3b52'], [cone(9.2, 13, 0, -6, 0, 14).rotateX(Math.PI).translate(0, -11, 0), '#ff3b52']]);
 }

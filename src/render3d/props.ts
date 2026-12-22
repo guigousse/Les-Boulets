@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Ambience } from '../data/types';
 import { ball, box, cone, cyl, ring } from './kit';
 import type { Part } from './kit';
+import { cog } from './kits';
 import type { Style } from './style';
 
 /** Couleurs du monde autour de la table. */
@@ -62,9 +63,11 @@ export function hedge(v: Part[], st: Style, amb: Ambience, O: Outdoor, x: number
       else for (let k = -1; k < 2; k++) v.push([new THREE.OctahedronGeometry(5).scale(1, 2.4 - Math.abs(k), 1).rotateZ(-k * 0.4).translate(x + k * 7, r * 0.8 + 4, z + 4), amb === 'tomb' ? '#5fe0ff' : amb === 'dungeon' ? '#8ab0ff' : '#ff8a3a', 1]);
     }
   } else if (st.era === 'steam') {
-    // Caisses, fûts et tuyaux.
-    if (i % 3 === 0) v.push([box(r * 1.7, r * 1.5, r * 1.7, x, r * 0.7 - 8, z, 0.2), '#b0743e', 1.5], [box(r * 1.75, 3, r * 1.75, x, r * 1.1 - 8, z, 0.2), '#7a4a26', 0.9]);
-    else if (i % 3 === 1) v.push([cyl(r * 0.8, r * 0.8, r * 1.8, x, r * 0.8 - 8, z, 14), L[2]!, 1.5], [ring(r * 0.8, 1.8, x, r * 1.3 - 8, z), st.metal, 0.8], [ring(r * 0.8, 1.8, x, r * 0.5 - 8, z), st.metal, 0.8]);
+    // Caisses, fûts, roues dressées et tuyaux à volant.
+    if (i % 5 === 1) v.push([cog(r * 1.15, 10, 6, -3).rotateX(1.05).rotateZ(-s * 0.3).translate(x, r * 0.6, z), st.metal, 1.5], [cyl(r * 0.3, r * 0.3, 9, 0, 0, 0, 10).rotateX(1.05).rotateZ(-s * 0.3).translate(x, r * 0.6, z), '#8a3c20', 0.9]);
+    else if (i % 5 === 3) v.push([cyl(r * 0.36, r * 0.36, r * 2, x, r * 0.5, z, 8), '#c8743a', 1.4], [cyl(r * 0.55, r * 0.55, 5, x, r * 1.45, z, 8), st.metal, 1.1], [new THREE.TorusGeometry(r * 0.62, 2.6, 5, 14).rotateX(Math.PI / 2).translate(x, r * 1.45 + 9, z), '#e0382a', 1.1], [box(r * 1.2, 2.6, 3, x, r * 1.45 + 9, z), '#e0382a', 0], [box(3, 2.6, r * 1.2, x, r * 1.45 + 9, z), '#e0382a', 0]);
+    else if (i % 3 === 0) v.push([box(r * 1.7, r * 1.5, r * 1.7, x, r * 0.7 - 8, z, 0.2), '#b0743e', 1.5], [box(r * 1.75, 3, r * 1.75, x, r * 1.1 - 8, z, 0.2), '#7a4a26', 0.9]);
+    else if (i % 3 === 1) v.push([cyl(r * 0.8, r * 0.8, r * 1.8, x, r * 0.8 - 8, z, 14), L[2]!, 1.5], [cyl(r * 0.86, r * 0.86, 3, x, r * 1.3 - 8, z, 14), st.metal, 0.8], [cyl(r * 0.86, r * 0.86, 3, x, r * 0.5 - 8, z, 14), st.metal, 0.8]);
     else v.push([cyl(r * 0.45, r * 0.45, 50, 0, 0, 0, 12).rotateX(Math.PI / 2).translate(x, 2, z), st.rail, 1.4], [cyl(r * 0.6, r * 0.6, 7, 0, 0, 0, 12).rotateX(Math.PI / 2).translate(x, 2, z), st.metal, 1.1]);
   } else {
     // Modules, cristaux et balises.
@@ -170,7 +173,12 @@ export function monument(v: Part[], st: Style, stone: string, stone2: string, ac
   } else if (st.era === 'steam') {
     v.push([box(330, 120, 110, 200, 45, Z), '#b5553a', 2.3], [box(350, 16, 126, 200, 110, Z), '#6a3428', 2]);
     for (let k = -2; k <= 2; k++) v.push([box(36, 44, 6, 200 + k * 62, 50, Z + 56), '#ffd873', 1.6]);
-    for (const x of [90, 170, 310]) v.push([cyl(20, 26, 170, x, 190, Z, 16), '#c8703a', 2.1], [cyl(28, 25, 14, x, 276, Z, 16), st.metal, 1.8]);
+    // Grande horloge de gare, au centre de la façade.
+    v.push([cyl(54, 54, 12, 0, 0, 0, 32).rotateX(Math.PI / 2 - 0.4).translate(200, 128, Z + 62), st.metal, 2.2], [cyl(45, 45, 14, 0, 0, 0, 30).rotateX(Math.PI / 2 - 0.4).translate(200, 128, Z + 62), '#fff4d8', 0]);
+    const hand = (g: THREE.BufferGeometry, a: number): THREE.BufferGeometry => g.rotateZ(a).rotateX(-0.4).translate(200, 128, Z + 62);
+    for (let k = 0; k < 12; k++) v.push([hand(box(k % 3 ? 3 : 5, k % 3 ? 7 : 11, 3, 0, 37, 7), (k / 12) * TAU), '#5a2c18', 0]);
+    v.push([hand(box(6, 28, 3, 0, 11, 8), 1.05), '#3c1c10', 0], [hand(box(4, 38, 3, 0, 16, 9), -1.05), '#d8342f', 0]);
+    for (const x of [90, 150, 320]) v.push([cyl(20, 26, 170, x, 190, Z, 16), '#c8703a', 2.1], [cyl(28, 25, 14, x, 276, Z, 16), st.metal, 1.8]);
   } else {
     v.push([cyl(90, 120, 60, 200, 10, Z, 28), '#39408c', 2.2], [cyl(44, 66, 190, 200, 120, Z, 24), '#5a66c8', 2.2], [ball(58, 200, 240, Z), '#b0f4ff', 2.2]);
     for (const [y, r] of [[60, 62], [130, 56], [190, 52]] as const) v.push([ring(r, 5, 200, y, Z), y === 130 ? '#ff4fb8' : '#5ff4ff', 1.2]);

@@ -7,6 +7,8 @@ import { Hazard, Sling } from '../game/entities';
 import { rng } from '../render/decor';
 import { bake, ball, box, cyl, toon } from './kit';
 import type { Part } from './kit';
+import { badge, collar, torch, torchGlow } from './kits';
+import { works, WELL } from './works';
 import { emblem, footOf, hedge, landmark, monument, outdoor } from './props';
 import { styleOf } from './style';
 import type { Style } from './style';
@@ -36,7 +38,7 @@ export function solidsOf(rt: LevelRuntime): Solids {
 
 const mix = (a: string, b: string, k: number): string => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 
-function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, st: Style): THREE.CanvasTexture {
+function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, st: Style, deck: boolean): THREE.CanvasTexture {
   const S = 2.2;
   const c = document.createElement('canvas');
   c.width = 400 * S;
@@ -48,28 +50,87 @@ function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, st: Sty
   const line = mix(pal.floorLight, pal.floorDark, 0.75);
   g.fillStyle = line;
   g.fillRect(0, 0, 400, 700);
-  if (st.era === 'steam' || st.era === 'future') {
-    // Plaques régulières : tôle rivetée, ou panneaux aux joints lumineux.
-    const W = st.era === 'steam' ? 80 : 100;
-    const neon = st.era === 'future';
+  if (deck) {
+    // Pont de dirigeable : longues lattes vernies, chevillées de laiton.
+    for (let i = 0; i < 16; i++) {
+      let y = -rand() * 180;
+      while (y < 700) {
+        const h = 150 + rand() * 90;
+        g.fillStyle = mix(base, pal.floorDark, rand() * 0.42);
+        g.fillRect(i * 25 + 0.9, y + 0.9, 23.2, h - 1.8);
+        g.strokeStyle = 'rgba(80,36,10,0.2)';
+        g.lineWidth = 1;
+        for (const k of [7, 13, 18]) {
+          g.beginPath();
+          g.moveTo(i * 25 + k, y + 6);
+          g.quadraticCurveTo(i * 25 + k + 3, y + h / 2, i * 25 + k, y + h - 6);
+          g.stroke();
+        }
+        g.fillStyle = '#f4c86a';
+        for (const k of [y + 6, y + h - 6]) g.fillRect(i * 25 + 5, k - 1.4, 2.8, 2.8), g.fillRect(i * 25 + 17, k - 1.4, 2.8, 2.8);
+        y += h;
+      }
+    }
+  } else if (st.era === 'steam') {
+    // Tôles d'acier de tailles variées, cousues de rivets ; certaines striées ou ajourées.
+    const brass = '#d8963e';
+    for (let y = 0, row = 0; y < 700; y += 70, row++)
+      for (let x = -(row % 2) * 40; x < 400; ) {
+        const w = [80, 120, 160][Math.floor(rand() * 3)]!;
+        const tone = mix(base, pal.floorDark, rand() * 0.42);
+        g.fillStyle = tone;
+        g.beginPath();
+        g.roundRect(x + 1.4, y + 1.4, w - 2.8, 67.2, 4);
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.13)';
+        g.fillRect(x + 4, y + 3, w - 8, 2.4);
+        g.fillStyle = 'rgba(20,10,20,0.2)';
+        g.fillRect(x + 4, y + 64.4, w - 8, 2.4);
+        const kind = rand();
+        if (kind < 0.26) {
+          // Tôle larmée.
+          g.strokeStyle = 'rgba(255,255,255,0.14)';
+          g.lineWidth = 3;
+          g.lineCap = 'round';
+          for (let i = 0; i * 14 + 18 < w - 10; i++)
+            for (let j = 0; j < 4; j++) {
+              const q = (i + j) % 2 ? 1 : -1;
+              const [a, b] = [x + 18 + i * 14, y + 14 + j * 14];
+              g.beginPath();
+              g.moveTo(a - 3.4 * q, b - 3.4);
+              g.lineTo(a + 3.4 * q, b + 3.4);
+              g.stroke();
+            }
+        } else if (kind < 0.36) {
+          // Bouche d'aération.
+          g.fillStyle = 'rgba(24,12,20,0.55)';
+          for (let j = 0; j < 4; j++) g.beginPath(), g.roundRect(x + w * 0.3, y + 16 + j * 10.5, w * 0.4, 5, 2.5), g.fill();
+        }
+        for (let i = 8; i < w; i += (w - 16) / Math.round((w - 16) / 22))
+          for (const j of [7, 63]) {
+            g.fillStyle = 'rgba(20,10,20,0.4)';
+            g.beginPath();
+            g.arc(x + i, y + j + 0.9, 2.3, 0, 7);
+            g.fill();
+            g.fillStyle = brass;
+            g.beginPath();
+            g.arc(x + i, y + j, 1.9, 0, 7);
+            g.fill();
+          }
+        x += w;
+      }
+  } else if (st.era === 'future') {
+    // Panneaux aux joints lumineux.
+    const W = 100;
     for (let y = 0; y < 700; y += W)
       for (let x = 0; x < 400; x += W) {
         g.fillStyle = mix(base, pal.floorDark, rand() * 0.24);
         g.beginPath();
-        g.roundRect(x + 1.6, y + 1.6, W - 3.2, W - 3.2, neon ? 14 : 5);
+        g.roundRect(x + 1.6, y + 1.6, W - 3.2, W - 3.2, 14);
         g.fill();
-        if (neon) {
-          g.strokeStyle = mix(base, pal.turquoise, 0.3);
-          g.lineWidth = 1.6;
-          g.stroke();
-          continue;
-        }
-        g.fillStyle = mix(base, pal.floorDark, 0.55);
-        for (const [i, j] of [[9, 9], [W - 9, 9], [9, W - 9], [W - 9, W - 9]] as const) {
-          g.beginPath();
-          g.arc(x + i, y + j, 2.6, 0, 7);
-          g.fill();
-        }
+        g.strokeStyle = mix(base, pal.turquoise, 0.3);
+        g.lineWidth = 1.6;
+        g.stroke();
       }
   }
   // Grandes dalles irrégulières, aux coins ronds.
@@ -93,7 +154,17 @@ function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, st: Sty
   // Emblème de l'ère, peint au centre.
   g.save();
   g.translate(200, 270);
-  emblem(g, st, base, { a: pal.turquoise, b: pal.red, gold: mix(pal.gold, '#ffffff', 0.15) });
+  if (st.era === 'steam' && !deck) {
+    // Puits vitré : les rouages y tournent pour de vrai (works.ts).
+    const d = g.createRadialGradient(0, 0, 10, 0, 0, WELL);
+    d.addColorStop(0, '#4a3038');
+    d.addColorStop(0.75, '#33222c');
+    d.addColorStop(1, '#1e1218');
+    g.fillStyle = d;
+    g.beginPath();
+    g.arc(0, 0, WELL, 0, 7);
+    g.fill();
+  } else emblem(g, st, base, { a: pal.turquoise, b: pal.red, gold: mix(pal.gold, '#ffffff', 0.15) });
   g.restore();
   g.globalAlpha = 1;
   // Couloir d'entrée et vidange.
@@ -145,22 +216,26 @@ function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, st: Sty
   return t;
 }
 
+/** Murs de l'ère vapeur : brique, fonte ou bois verni, tranchant sur le cuivre. */
+const STEEL: Partial<Record<Ambience, [string, string]>> = { station: ['#96503e', '#7a3c32'], pipes: ['#3f625e', '#33504e'], factory: ['#5c5a6c', '#4a4658'], airship: ['#8e5630', '#744222'], boiler: ['#54404e', '#42303e'] };
 const flip = (p: number[], right: boolean): number[] => (right ? p.map((v, i) => (i % 2 ? v : 400 - v)) : p);
 
 export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb: Ambience, all: Solids): THREE.Group {
   const out = new THREE.Group();
   const O = outdoor(amb);
   const st = styleOf(amb);
+  const deck = amb === 'airship';
+  const steam = st.era === 'steam';
   const GOLD = st.metal;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 700).rotateX(-Math.PI / 2).translate(200, 0, 350), toon({ map: floorTexture(room, rt, pal, st), vertexColors: false }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 700).rotateX(-Math.PI / 2).translate(200, 0, 350), toon({ map: floorTexture(room, rt, pal, st, deck), vertexColors: false }));
   floor.receiveShadow = true;
   out.add(floor);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3600, 702).rotateX(-Math.PI / 2).translate(200, -14, 350), toon({ color: O.ground, vertexColors: false }));
   ground.receiveShadow = true;
   out.add(ground);
 
-  const stone = mix(pal.wallLight, pal.wallDark, 0.32);
-  const stone2 = mix(pal.wallLight, pal.wallDark, 0.58);
+  const [stone, stone2] = STEEL[amb] ?? [mix(pal.wallLight, pal.wallDark, 0.32), mix(pal.wallLight, pal.wallDark, 0.58)];
+  const capColor = st.era === 'aztec' || st.era === 'future' ? pal.red : st.cap;
   const p: Part[] = [];
   const H = 19;
   const local = (a: Area): Area => move(inter(a, rect(-4000, room.originY - 30, 4000, room.originY + 730)), 0, -room.originY);
@@ -169,6 +244,7 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
   /** Maçonnerie : découpée le long des murs, pour qu'ils ne se traversent pas. */
   const stoneSlab = (pts: number[], h: number, color: string, ink: number): void => void p.push(solid(minus(poly(pts), taken), h, color, { bevel: 1.5, ink }));
   const exit = room.def.exit?.side;
+  const sides: Parameters<typeof works>[5] = [];
   for (const right of [false, true]) {
     const side = right ? 'right' : 'left';
     const entry = room.entry === side;
@@ -200,7 +276,7 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
       p.push(solid(poly(flip([-8, 560, 24, 560, 70, 612, 70, 640, 104, 690, -8, 690], right)), 4, stone, { y: H + 5, ink: 0.9 }));
       // Glyphe en relief sur le grand coin de pierre.
       const gx = right ? 352 : 48;
-      p.push([cyl(19, 20, 5, gx - (right ? -14 : 14), H + 11, 640, 24), pal.turquoise, 1.2], [cyl(11, 12, 5, gx - (right ? -14 : 14), H + 14, 640, 20), GOLD, 1], [ball(5, gx - (right ? -14 : 14), H + 17, 640, 1, 0.6, 1), pal.red, 0.8]);
+badge(p, st, gx - (right ? -14 : 14), H + 11, 640, pal.turquoise, pal.red);
     }
     if (!entry) {
       // Lance-pierre : bloc triangulaire.
@@ -208,7 +284,9 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
     }
     // Colonne-torche.
     const tx = right ? 396 : 4;
-    p.push([cyl(9, 11, 36, tx, 18, 284, 10), stone2], [cyl(13, 9, 8, tx, 38, 284, 12), GOLD, 1.2]);
+torch(p, st, tx, 284, stone2);
+    for (const o of torchGlow(st, tx, 284)) out.add(o);
+    sides.push({ right, top, bottom, corner: !entry && !pass });
   }
   // Plafond.
   const xl = exit === 'left' ? 60 : 70;
@@ -224,10 +302,23 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
   // Lisse turquoise le long de tout ce qui fait rebondir le boulet : un seul volume.
   const clip: [number, number] = [0, 700];
   p.push(solid(rails, RAIL_H, st.rail, { clip, ink: 1.3 }), solid(grow(rails, -1.5), 1, st.railTop, { y: RAIL_H, bevel: 0, ink: 0, clip }));
+  // Garnitures de l'ère, à intervalles réguliers sur les longues lisses.
+  let nth = 0;
+  for (const q of rt.statics) {
+    if (q.room !== room.index || q.role === 'dropGate' || q.role === 'element') continue;
+    const l = Math.hypot(q.bx - q.ax, q.by - q.ay);
+    if (l < 60) continue;
+    const n = Math.max(1, Math.round(l / 105));
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.5) / n;
+      const z = q.ay + (q.by - q.ay) * k - room.originY;
+      if (z > 6 && z < 694) collar(p, st, q.ax + (q.bx - q.ax) * k, z, -Math.atan2(q.by - q.ay, q.bx - q.ax), nth++);
+    }
+  }
   // Murs des éléments : corps de pierre sous un chapeau de couleur.
   const walls = local(all.walls);
   const cap = tidy(minus(grow(walls, 1), rails, local(all.lava), local(all.slings)));
-  p.push(solid(walls, 16, stone, { clip }), solid(cap, 6.5, pal.red, { y: 16, clip }), solid(grow(cap, -2.6), 0.8, mix(pal.red, '#ffffff', 0.35), { y: 22.5, bevel: 0, ink: 0, clip }));
+  p.push(solid(walls, 16, stone, { clip }), solid(cap, 6.5, capColor, { y: 16, clip }), solid(grow(cap, -2.6), 0.8, mix(capColor, '#ffffff', 0.35), { y: 22.5, bevel: 0, ink: 0, clip }));
   const drops = rt.statics.filter((q) => q.room === room.index && q.role === 'dropGate').map((q) => [q.ax, q.ay - room.originY, q.bx, q.by - room.originY] as const);
   if (drops.length) p.push(solid(minus(strokes(drops, 5), rails), 4, GOLD, { ink: 0.9 }));
 
@@ -290,6 +381,7 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
     g.children[0]!.castShadow = false;
     out.add(g);
   }
+  if (steam) out.userData.tick = works(out, room, rt, st, H, sides, deck);
   out.position.z = room.originY;
   return out;
 }
