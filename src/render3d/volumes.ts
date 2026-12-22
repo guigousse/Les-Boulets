@@ -35,6 +35,9 @@ export function poly(pts: number[]): Area {
   if (!ClipperLib.Clipper.Orientation(p)) p.reverse();
   return [p];
 }
+/** Contours d'un glyphe : les creux tournent à l'envers des pleins, on garde leur sens. */
+export const fromRings = (rings: number[][]): Area =>
+  union(rings.map((r) => Array.from({ length: r.length / 2 }, (_, i) => ({ X: Math.round(r[i * 2]! * S), Y: Math.round(r[i * 2 + 1]! * S) }))));
 export const rect = (x0: number, z0: number, x1: number, z1: number): Area => poly([x0, z0, x1, z0, x1, z1, x0, z1]);
 export function disc(x: number, z: number, r: number): Area {
   const p: number[] = [];

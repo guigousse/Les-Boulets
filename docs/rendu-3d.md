@@ -18,14 +18,23 @@ Prototype Three.js qui remplace seulement l'affichage. Physique, niveaux, règle
 | `scenery.ts` | sol peint, murs, végétation, couleurs par ambiance (`OUT`) |
 | `volumes.ts` | emprises au sol fusionnées et découpées (clipper-lib), puis mises en relief avec leur contour |
 | `moods.ts` | ambiances lumineuses et lumières (soleil, ciel, contre-jour, torches) |
+| `title.ts` | consigne de la salle en lettres 3D, affichée une fois à l'arrivée |
+| `glyphs.json` | contours de la police, produits par `tools/font/glyphs.py` |
 | `world3d.ts` | scène, caméra, lumières, entités, particules, traînée |
 
 ## Réglages
 
 - Caméra : `TILT` et `FOV` dans `world3d.ts`. `FACE_TILT` dans `models.ts` doit rester égal à `-TILT`.
-- Ombres : `mapSize` (2048) dans `moods.ts`, à baisser si un téléphone saccade.
+- Ombres : `mapSize` (1536) dans `moods.ts`, à baisser si un téléphone saccade.
 - Heure du jour : table `BY` dans `moods.ts` (une ambiance de section → un éclairage).
 - Tons des aplats : `ramp` dans `kit.ts`.
+
+## Fluidité
+
+- Budget : 150 à 275 000 triangles par image. En mode `?dev`, `__gl.info.render` donne la mesure.
+- Tous les objets du niveau sont fabriqués au lancement (`build` puis `warm`), pas à l'entrée d'une salle.
+- Pas de lampe ponctuelle : torches et cibles allumées éclairent par des nappes de lumière (`halo` dans `kit.ts`).
+- `adapt()` baisse la finesse d'affichage si la cadence passe sous 54 images par seconde.
 
 ## Volumes
 

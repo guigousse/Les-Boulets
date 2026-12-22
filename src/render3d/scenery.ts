@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import type { Ambience } from '../data/types';
 import type { Palette } from '../render/ambience';
-import { FONT } from '../render/ambience';
 import type { LevelRuntime, RuntimeRoom } from '../game/level-runtime';
 import { Hazard, Sling } from '../game/entities';
 import { rng } from '../render/decor';
@@ -155,25 +154,6 @@ function floorTexture(room: RuntimeRoom, rt: LevelRuntime, pal: Palette): THREE.
   g.lineTo(165, 700);
   g.lineTo(112, 622);
   g.fill();
-  // Consigne de la salle, peinte au sol.
-  for (const h of rt.hints) {
-    if (h.room !== room.index) continue;
-    g.font = `21px ${FONT}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    const w = g.measureText(h.text).width + 34;
-    const y = h.y - room.originY;
-    g.fillStyle = '#5a2c12';
-    g.beginPath();
-    g.roundRect(h.x - w / 2, y - 19, w, 42, 14);
-    g.fill();
-    g.fillStyle = '#fff0c4';
-    g.beginPath();
-    g.roundRect(h.x - w / 2 + 3, y - 16, w - 6, 33, 11);
-    g.fill();
-    g.fillStyle = '#6a2c10';
-    g.fillText(h.text, h.x, y + 1);
-  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -268,6 +248,7 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
   const v: Part[] = [];
   const rand = rng(room.index * 101 + 17);
   const L = O.leaves;
+  const far = new Map<string, Part[]>();
   const spots: { x: number; z: number; r: number }[] = [];
   for (const s of [-1, 1]) {
     const X = (d: number): number => (s < 0 ? -d : 400 + d);
@@ -293,6 +274,9 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
       }
       if (!ok) continue;
       spots.push({ x, z, r: foot });
+      // Le lointain est rangé par petits paquets : hors champ, il n'est pas dessiné.
+      const at = `${s}:${Math.floor(z / 175)}:${Math.floor(Math.abs(x - 200) / 190)}`;
+      const v = far.get(at) ?? far.set(at, []).get(at)!;
       if (kind < 0.5) {
         v.push([cyl(5, 8, h, x, h / 2 - 14, z, 8), '#8a5228'], [ball(r, x, h, z, 1, 0.85, 1), L[0]!, 2], [ball(r * 0.7, x + r * 0.6, h + 8, z + 6), L[1]!, 1.8], [ball(r * 0.62, x - r * 0.6, h + 5, z + 8), L[2]!, 1.8]);
       } else if (kind < 0.82) {
@@ -329,7 +313,14 @@ export function buildRoom(room: RuntimeRoom, rt: LevelRuntime, pal: Palette, amb
     for (let k = 0; k < 6; k++) v.push([box(380 - k * 56, 34, 300 - k * 46, 200, 3 + k * 34, -230), k % 2 ? stone : stone2, 2.2]);
     v.push([box(70, 40, 50, 200, 226, -230), pal.red, 2], [cone(34, 30, 200, 260, -230, 4), GOLD, 2]);
   }
-  out.add(bake(p), bake(v));
+  const near = bake(v);
+  near.children[0]!.castShadow = false;
+  out.add(bake(p), near);
+  for (const q of far.values()) {
+    const g = bake(q);
+    g.children[0]!.castShadow = false;
+    out.add(g);
+  }
   out.position.z = room.originY;
   return out;
 }

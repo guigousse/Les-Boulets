@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type { Ambience } from '../data/types';
+import { halo } from './kit';
 
 export interface Mood {
   name: string;
@@ -18,7 +19,7 @@ export interface Mood {
   /** Contre-jour doux, à l'opposé du soleil. */
   rim: string;
   rimPower: number;
-  /** Éclat des torches sur le plateau. */
+  /** Éclat des torches sur le plateau (75 = maximum). */
   torch: number;
   /** Voile coloré sur les bords de l'image. */
   haze: string;
@@ -47,7 +48,7 @@ export class Lights {
   private sun = new THREE.DirectionalLight();
   private rim = new THREE.DirectionalLight();
   private sky = new THREE.HemisphereLight();
-  private torches = [0, 1].map(() => new THREE.PointLight('#ff9a3a', 0, 250, 1));
+  private torches = [0, 1].map(() => halo());
   private dir = new THREE.Vector3();
   private torch = 0;
   haze = new THREE.Color();
@@ -55,7 +56,7 @@ export class Lights {
   constructor(scene: THREE.Scene) {
     const s = this.sun.shadow;
     this.sun.castShadow = true;
-    s.mapSize.set(2048, 2048);
+    s.mapSize.set(1536, 1536);
     // L'axe vertical de la carte d'ombre suit la longueur du plateau.
     s.camera.up.set(0, 0, -1);
     s.camera.left = -370;
@@ -67,7 +68,7 @@ export class Lights {
     s.bias = -0.0005;
     s.normalBias = 1;
     s.radius = 2;
-    scene.add(this.sun, this.sun.target, this.rim, this.rim.target, this.sky, ...this.torches);
+    scene.add(this.sun, this.sun.target, this.rim, this.rim.target, this.sky, ...this.torches.map((t) => t.mesh));
   }
 
   /** `k` : part du chemin vers la nouvelle ambiance (1 = tout de suite). */
@@ -91,8 +92,10 @@ export class Lights {
     this.rim.target.position.copy(this.sun.target.position);
     this.rim.position.set(200 - d.x * 500, 260, z - 300);
     this.torches.forEach((t, i) => {
-      t.position.set(i ? 384 : 16, 56, roomY + 286);
-      t.intensity = this.torch * (1 + Math.sin(time * 9 + i * 2) * 0.07 + Math.sin(time * 23 + i) * 0.04);
+      const k = 1 + Math.sin(time * 9 + i * 2) * 0.07 + Math.sin(time * 23 + i) * 0.04;
+      t.mesh.position.set(i ? 372 : 28, 1, roomY + 286);
+      t.mesh.scale.setScalar(118 * k);
+      t.set('#ff8a2a', (this.torch / 75) * k);
     });
   }
 }

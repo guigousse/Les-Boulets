@@ -140,7 +140,16 @@ export function makeCage(): { base: THREE.Group; bars: THREE.Group } {
   return { base, bars: bake(p, true) };
 }
 
+let coin: THREE.Group | null = null;
+/** Les pièces partagent une seule géométrie : une pluie de pièces ne coûte rien. */
 export function makeCoin(): THREE.Group {
+  if (!coin) {
+    coin = coinModel();
+    coin.children.forEach((m) => (m.userData.shared = true));
+  }
+  return coin.clone();
+}
+function coinModel(): THREE.Group {
   return bake([
     [cyl(9, 9, 3.4, 0, 0, 0, 20).rotateX(Math.PI / 2), GOLD, 1.2],
     [cyl(6, 6, 4.4, 0, 0, 0, 16).rotateX(Math.PI / 2), '#ffe88a', 0],
@@ -160,7 +169,75 @@ export function makeJar(pal: Palette): THREE.Group {
   ]);
 }
 
-/** Cible solaire, brasero ou cristal ; éteinte ou allumée. */
+const plate = (s: THREE.Shape, h: number, z: number): THREE.BufferGeometry => new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, z);
+/** Trait courbe en relief : `up` = sourire ou paupière close, sinon arc vers le haut. */
+const curve = (r: number, t: number, x: number, y: number, z: number, up: boolean): THREE.BufferGeometry =>
+  new THREE.TorusGeometry(r, t, 6, 14, Math.PI * 0.8).rotateZ(Math.PI * 0.1 + (up ? Math.PI : 0)).translate(x, y, z);
+
+/**
+ * Soleil : masque de pierre endormi quand il est éteint ; allumé, il ouvre de
+ * grands yeux, rit de toutes ses dents et ses rayons tournent.
+ */
+export function makeSun(lit: boolean): { root: THREE.Group; head: THREE.Group; rays: THREE.Group } {
+  const root = new THREE.Group();
+  root.add(bake([
+    [cyl(11, 15, 6, 0, 3, 0, 20), '#8d7a62', 1.3],
+    [cyl(6, 9, 8, 0, 9, 0, 16), lit ? '#e08a1f' : '#a08c70', 1.1],
+    [ring(11.5, 1.5, 0, 6, 0), lit ? GOLD : '#b9a684', 0.7],
+  ]));
+  const head = new THREE.Group();
+  head.position.set(0, 26, 0);
+  head.rotation.x = -0.8;
+  // Couronne : grands rayons pointus, petits rayons ronds entre eux.
+  const r: Part[] = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU;
+    const big = i % 2 === 0;
+    const s = new THREE.Shape();
+    const w = big ? 4.4 : 2.9;
+    const l = big ? 25 : 19.5;
+    s.moveTo(-w, 11);
+    s.quadraticCurveTo(-w * 0.9, 15, 0, l);
+    s.quadraticCurveTo(w * 0.9, 15, w, 11);
+    r.push([plate(s, 4, -3).rotateZ(a), lit ? (big ? '#ffab1c' : '#ff6f2a') : big ? '#a3927a' : '#8a7a66', 1.1]);
+  }
+  const rays = bake(r, true);
+  const c = lit ? { rim: '#ff9417', face: '#ffd22e', top: '#ffe978' } : { rim: '#7f6f5b', face: '#b7a78c', top: '#c9ba9e' };
+  const f: Part[] = [
+    [cyl(15, 15, 6, 0, 0, 0, 32).rotateX(Math.PI / 2), c.rim, 1.4],
+    [new THREE.SphereGeometry(13.4, 28, 10, 0, TAU, 0, Math.PI / 2).scale(1, 0.42, 1).rotateX(Math.PI / 2).translate(0, 0, 3), c.face, 0],
+    [ball(5.5, -4, 6.5, 6.4, 1.1, 0.6, 0.3), c.top, 0],
+  ];
+  const dark = '#4a1a08';
+  if (lit) {
+    for (const s of [-1, 1]) {
+      f.push([ball(2.5, s * 4.9, 2.6, 8.2, 1, 1.35, 0.5), dark, 0], [ball(1, s * 4.9 - 0.8, 4, 9.4), '#ffffff', 0], [ball(0.6, s * 4.9 + 0.8, 1.7, 9.4), '#ffffff', 0]);
+      f.push([curve(2.6, 0.6, s * 5, 6, 7, false), '#d9701a', 0]);
+      f.push([ball(2.5, s * 8.8, -1.6, 6, 1.15, 0.8, 0.4), '#ff7d5c', 0]);
+    }
+    // Grand rire ouvert : bouche, dents, langue.
+    const m = (k: number): THREE.Shape => {
+      const q = new THREE.Shape();
+      q.moveTo(-6 * k, 0);
+      q.absarc(0, 0, 6 * k, Math.PI, TAU, false);
+      q.closePath();
+      return q;
+    };
+    f.push([plate(m(1), 2, 7).translate(0, -1.6, 0), dark, 0.5]);
+    f.push([box(8.6, 1.7, 0.8, 0, -2.6, 9.3), '#ffffff', 0]);
+    f.push([ball(2.7, 0, -6.1, 8.8, 1.15, 0.6, 0.35), '#ff5a5a', 0]);
+  } else {
+    for (const s of [-1, 1]) f.push([curve(2.6, 0.75, s * 5, 2.4, 8, true), '#4d4032', 0], [ball(2.2, s * 8.6, -2.2, 6, 1.1, 0.7, 0.3), '#a5917a', 0]);
+    f.push([ball(1.5, 0, -5, 8, 1.2, 0.8, 0.4), '#4d4032', 0]);
+  }
+  head.add(rays, bake(f, true));
+  // Trop bombé pour recevoir sa propre ombre sans mouchetures.
+  head.traverse((m) => void (m.receiveShadow = false));
+  root.add(head);
+  return { root, head, rays };
+}
+
+/** Brasero ou cristal ; éteint ou allumé. */
 export function makeTarget(variant: string, lit: boolean): THREE.Group {
   const stone = '#a89478';
   const p: Part[] = [];
@@ -171,27 +248,18 @@ export function makeTarget(variant: string, lit: boolean): THREE.Group {
     p.push([cyl(14, 16, 6, 0, 3, 0, 10), stone]);
     for (const [x, z, h, t] of [[0, 0, 34, 0], [-7, 3, 22, 0.35], [7, 3, 24, -0.35], [0, 7, 17, 0]] as const)
       p.push([new THREE.OctahedronGeometry(6).scale(1, h / 12, 1).rotateZ(t).translate(x, 6 + h / 2.4, z), lit ? '#4ff3ff' : '#6f7f94', 1]);
-  } else {
-    p.push([cyl(13, 16, 8, 0, 4, 0, 8), stone]);
-    const sun: Part[] = [[cyl(12, 12, 5, 0, 0, 0, 24).rotateX(Math.PI / 2), lit ? '#ffd23a' : '#b9a68a']];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU;
-      sun.push([cone(3.6, 9, 0, 16, 0, 4).rotateZ(a), lit ? '#ff9a1f' : '#94826a', 0.9]);
-    }
-    sun.push([ring(8, 1.3).rotateX(Math.PI / 2).translate(0, 0, 3), lit ? '#fff3b0' : '#857358', 0]);
-    for (const s of [-1, 1]) sun.push([ball(1.7, s * 3.4, 1.8, 3.4), '#3a1a08', 0]);
-    sun.push([new THREE.TorusGeometry(3.4, 0.9, 5, 10, Math.PI).rotateZ(lit ? Math.PI : 0).translate(0, lit ? -1 : -5.4, 3.4), '#3a1a08', 0]);
-    for (const [g, c, k] of sun) p.push([g.rotateX(-0.6).translate(0, 21, 0), c, k]);
   }
   return bake(p, true);
 }
 
+/** Flamme en goutte, à trois tons, penchée vers la caméra. */
 export function makeFlame(): THREE.Group {
   const g = new THREE.Group();
-  for (const [r, h, c, y] of [[9, 28, '#ff5a1a', 12], [6.5, 20, '#ff9a24', 9.5], [3.8, 12, '#fff09a', 7]] as const) {
-    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9).translate(0, y, r * 0.2), new THREE.MeshBasicMaterial({ color: c }));
+  [['#ff4a14', 10, 34], ['#ff9a1c', 7, 24], ['#fff2a0', 4, 14]].forEach(([c, r, h], i) => {
+    const prof = [[0, 0], [0.62, 0.05], [0.95, 0.18], [1, 0.3], [0.78, 0.48], [0.45, 0.68], [0.18, 0.86], [0, 1]].map(([x, y]) => new THREE.Vector2(x! * (r as number), y! * (h as number)));
+    const m = new THREE.Mesh(new THREE.LatheGeometry(prof, 12).rotateX(-0.45).translate(0, 0, i * 4), new THREE.MeshBasicMaterial({ color: c as string }));
     g.add(m);
-  }
+  });
   return g;
 }
 

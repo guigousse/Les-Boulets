@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { Ambience, Theme } from '../data/types';
 import { characterFor } from '../data/boulets';
-import { Block, Bumper, Cage, Coin, CrackedWall, Diverter, Door, ExitGate, Hazard, Jar, Lever, Portal, SectionPassage, Sling, Sluice, Target } from '../game/entities';
+import { Block, BonusCoin, Bumper, Cage, Coin, CrackedWall, Diverter, Door, ExitGate, Hazard, Jar, Lever, Portal, SectionPassage, Sling, Sluice, Target } from '../game/entities';
 import type { AnyEntity, FxKind } from '../game/entities';
 import type { Flipper } from '../core/physics';
 import type { Current, LevelRuntime } from '../game/level-runtime';
@@ -15,11 +15,12 @@ import type { GameSession } from '../game/session';
 import { fireLevel } from '../game/scoring';
 import { FONT, PALETTES } from '../render/ambience';
 import type { Palette } from '../render/ambience';
-import { bake, ball, bar, box, contact, dispose, glow, toon } from './kit';
+import { bake, ball, bar, box, contact, dispose, glow, halo, toon } from './kit';
 import type { Part } from './kit';
 import * as M from './models';
 import type { BouletModel } from './models';
 import { Lights, moodOf } from './moods';
+import { Title } from './title';
 import { buildRoom, outdoor, solidsOf } from './scenery';
 import type { Solids } from './scenery';
 import { grow, minus, move, poly, rect, solid, strokes } from './volumes';
@@ -154,6 +155,8 @@ function footprint(e: AnyEntity): number {
 
 interface View {
   root: THREE.Object3D;
+  /** Accrochée à la scène. */
+  shown: boolean;
   tick: (dt: number, s: GameSession) => void;
 }
 
@@ -166,6 +169,14 @@ export class World3D {
   private lights = new Lights(this.scene);
   private fresh = true;
   private solids: Solids | null = null;
+  private title = new Title(TILT);
+  /** Salles dont la consigne a déjà défilé. */
+  private told = new Set<number>();
+  private veil = document.getElementById('veil');
+  private veilKey = '';
+  /** Finesse d'affichage : baisse d'elle-même si le téléphone ne suit pas. */
+  private fine = 2;
+  private pace = { last: 0, sum: 0, n: 0, before: 0, locked: false };
   private rt: LevelRuntime | null = null;
   private views = new Map<AnyEntity, View>();
   private rooms: THREE.Group[] = [];
@@ -190,6 +201,7 @@ export class World3D {
 
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    if (new URLSearchParams(location.search).has('dev')) (window as unknown as { __gl: unknown }).__gl = this.gl;
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.PCFShadowMap;
     this.scene.fog = new THREE.Fog('#8fe0e6', 1000, 3000);
@@ -198,7 +210,7 @@ export class World3D {
     this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), basic('#ffd68a', 0.32), 16);
     this.dots.frustumCulled = this.trail.frustumCulled = false;
     this.aimRing = new THREE.Mesh(new THREE.TorusGeometry(12, 2.4, 8, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff4a2a' }));
-    this.scene.add(this.level, this.particles.mesh, this.dots, this.trail, this.aimRing, this.cannon.root, this.shield);
+    this.scene.add(this.title.root, this.level, this.particles.mesh, this.dots, this.trail, this.aimRing, this.cannon.root, this.shield);
   }
 
   /** Vrai si tout ce que contient le niveau a déjà son modèle 3D. */
@@ -226,6 +238,7 @@ export class World3D {
     const rt = s.runtime;
     this.rt = rt;
     dispose(this.level);
+    for (const v of this.views.values()) if (!v.shown) dispose(v.root);
     this.level.clear();
     this.views.clear();
     this.flames = [];
@@ -234,6 +247,8 @@ export class World3D {
     this.waters = [];
     this.fresh = true;
     this.solids = solidsOf(rt);
+    this.told.clear();
+    this.title.clear();
     this.trailPts = [];
     this.particles.clear();
     this.rooms = rt.rooms.map((r) => {
@@ -269,6 +284,28 @@ export class World3D {
     this.level.add(this.hero.root);
     this.allies = [];
     this.zc = rt.rooms[s.currentRoom]!.originY + 350;
+    // Tout est fabriqué maintenant : aucun à-coup en entrant dans une salle.
+    for (const e of rt.entities) this.views.set(e, this.view(e, s));
+    this.warm();
+  }
+
+  /** Envoie formes et textures à la puce graphique avant le premier coup de flipper. */
+  private warm(): void {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) hidden.push(o), (o.visible = true);
+    });
+    const culled: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (o.frustumCulled) culled.push(o), (o.frustumCulled = false);
+    });
+    const rt = new THREE.WebGLRenderTarget(8, 8);
+    this.gl.setRenderTarget(rt);
+    this.gl.render(this.scene, this.camera.cam);
+    this.gl.setRenderTarget(null);
+    rt.dispose();
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
   }
 
   /** Emprise d'un objet, découpée par le décor fixe et ramenée à son origine. */
@@ -309,23 +346,62 @@ export class World3D {
         glow(g, '#ffd060', (e.flash / 0.15) * 0.9);
       };
     } else if (e instanceof Target) {
-      const off = M.makeTarget(e.variant, false);
-      const on = M.makeTarget(e.variant, true);
+      const sun = e.variant !== 'flame' && e.variant !== 'crystal';
+      const [so, sl] = sun ? [M.makeSun(false), M.makeSun(true)] : [null, null];
+      const off = so?.root ?? M.makeTarget(e.variant, false);
+      const on = sl?.root ?? M.makeTarget(e.variant, true);
       root.add(off, on);
       const fl = e.variant === 'flame' ? M.makeFlame() : null;
       if (fl) {
-        fl.position.y = 18;
+        fl.position.y = 19;
+        fl.scale.setScalar(1.15);
         on.add(fl);
         this.flames.push(fl);
       }
-      glow(on, '#ff9a20', 0.28);
-      tick = () => {
+      if (!sl) glow(on, '#ff9a20', 0.28);
+      // Lumière : une nappe au sol, un halo derrière l'objet et des rayons qui tournent.
+      const tint = e.variant === 'crystal' ? '#3fd8ff' : e.variant === 'flame' ? '#ff7a22' : '#ffb52a';
+      const pool = halo();
+      const aura = halo();
+      const beams = halo(true);
+      pool.mesh.position.y = 1.2;
+      beams.mesh.position.y = 1.6;
+      aura.mesh.position.set(0, 24, -8);
+      aura.mesh.rotation.x = Math.PI / 2 - TILT;
+      const light = new THREE.Group();
+      light.add(pool.mesh, beams.mesh, aura.mesh);
+      root.add(light);
+      let since = e.lit ? 9 : -1;
+      tick = (dt) => {
+        since = e.lit ? (since < 0 ? 0 : since + dt) : -1;
+        // Au réveil : un éclat bref, puis une lumière qui respire.
+        const burst = since < 0 ? 0 : Math.max(0, 1 - since / 0.7) ** 2;
+        const breath = Math.sin(this.time * 2.6 + e.x) * 0.07;
         root.visible = !e.hidden;
         off.visible = !e.lit;
-        on.visible = e.lit;
-        const k = 1 + e.flash * 1.4 + (e.lit ? Math.sin(this.time * 4 + e.x) * 0.03 : 0);
-        root.scale.setScalar(k * Math.min(1, e.shown * 4));
+        on.visible = light.visible = e.lit;
+        const k = 1 + e.flash * 1.2 + burst * 0.35;
+        off.scale.setScalar(k);
+        on.scale.setScalar(k);
+        root.scale.setScalar(Math.min(1, e.shown * 4));
+        if (so) so.head.rotation.z = Math.sin(this.time * 60) * e.flash * 0.5;
         glow(off, '#fff0b0', e.flash * 3);
+        if (!e.lit) return;
+        pool.mesh.scale.setScalar(88 * (1 + breath + burst * 0.7));
+        aura.mesh.scale.setScalar(44 * (1 + breath + burst));
+        beams.mesh.scale.setScalar(108 * (1 + breath * 0.6 + burst * 0.5));
+        beams.mesh.rotation.y = this.time * 0.35;
+        pool.set(tint, 0.95 + burst);
+        aura.set(tint, 0.8 + burst);
+        beams.set('#ffe08a', 0.42 + breath + burst * 0.6);
+        if (sl) {
+          sl.rays.rotation.z = -this.time * 0.7;
+          sl.head.rotation.z = Math.sin(this.time * 3.2 + e.x) * 0.1;
+          sl.head.position.y = 26 + Math.abs(Math.sin(this.time * 3.2 + e.x)) * 2.5;
+          glow(sl.rays, '#ff8a10', 0.4 + burst);
+          glow(sl.head.children[1]!, '#ffa818', 0.32 + burst * 0.6);
+        }
+        if (Math.random() < dt * 1.6) this.particles.emit('gold', e.x, e.y, 1);
       };
     } else if (e instanceof Cage) {
       const c = M.makeCage();
@@ -454,7 +530,7 @@ export class World3D {
     const r = footprint(e);
     if (r) root.add(contact(r));
     this.level.add(root);
-    return { root, tick };
+    return { root, tick, shown: true };
   }
 
   /** Canal d'eau d'un courant : plan animé dans un bassin de pierre. */
@@ -521,7 +597,7 @@ export class World3D {
     const rt = s.runtime;
     this.particles.update(dt);
     const cur = s.currentRoom;
-    this.rooms.forEach((g, i) => (g.visible = i >= cur - 1 && i <= cur + 2));
+    this.rooms.forEach((g, i) => (g.visible = Math.abs(i - cur) < 2));
 
     // Entités.
     const live = new Set<AnyEntity>();
@@ -533,12 +609,12 @@ export class World3D {
       v.root.position.set(e.x, 0, e.y);
       v.tick(dt, s);
     }
-    for (const [e, v] of this.views)
-      if (!live.has(e)) {
-        this.level.remove(v.root);
-        dispose(v.root);
-        this.views.delete(e);
-      }
+    for (const [e, v] of this.views) {
+      const on = live.has(e);
+      if (on !== v.shown) v.root.removeFromParent(), on && this.level.add(v.root), (v.shown = on);
+      // Pièces éphémères ramassées : leur vue ne resservira pas.
+      if (!on && !e.alive && e instanceof BonusCoin) this.views.delete(e);
+    }
     for (const { f, m } of this.flippers) {
       m.rotation.y = -f.angle;
       glow(m, '#40ffb0', f.pressed ? 0.35 : 0);
@@ -599,6 +675,7 @@ export class World3D {
 
     this.updateCannon(s);
     const oy = rt.rooms[cur]!.originY;
+    this.tell(dt, s, oy);
     this.shield.visible = s.shieldTime > 0 || s.shieldCharge > 0;
     this.shield.position.z = oy + SHIELD_Y + 10;
     glow(this.shield, '#ffb020', 0.5 + Math.sin(this.time * 8) * 0.3);
@@ -617,6 +694,41 @@ export class World3D {
     fog.near = this.camera.dist + 120;
     fog.far = this.camera.dist + 1500;
     this.scene.background = fog.color;
+  }
+
+  /** Consigne de la salle : elle attend la fin des bandeaux et l'arrivée de la caméra. */
+  private tell(dt: number, s: GameSession, oy: number): void {
+    const cur = s.currentRoom;
+    if (!this.told.has(cur)) {
+      if (this.title.busy) this.title.clear();
+      if (!s.banners.length && s.status === 'playing' && Math.abs(oy + 350 - this.zc) < 40) {
+        this.told.add(cur);
+        const h = this.rt!.hints.find((q) => q.room === cur);
+        if (h) this.title.show(h.text);
+      }
+    }
+    this.title.update(dt, this.xc, this.zc + 118);
+  }
+
+  /** Mesure la cadence réelle et ajuste la finesse, sans jamais osciller. */
+  private adapt(): void {
+    const p = this.pace;
+    const now = performance.now();
+    const d = now - p.last;
+    p.last = now;
+    if (p.locked || d > 120) return;
+    p.sum += d;
+    if (++p.n < 90) return;
+    const avg = p.sum / p.n;
+    p.sum = p.n = 0;
+    if (p.before && avg > p.before * 0.94) {
+      // Aucun gain : la limite est ailleurs (économie d'énergie…), on rend la finesse.
+      this.fine = Math.min(2, this.fine / 0.85);
+      p.locked = true;
+    } else if (avg > 18.5 && this.fine > 1.3) {
+      p.before = avg;
+      this.fine *= 0.85;
+    } else p.before = 0;
   }
 
   private updateCannon(s: GameSession): void {
@@ -659,7 +771,8 @@ export class World3D {
   /** Dessine la scène 3D, puis les textes de jeu sur le canvas du HUD. */
   draw(ctx: CanvasRenderingContext2D, dpr: number, s: GameSession): void {
     const { w, h } = this.camera;
-    const pr = Math.min(dpr, 2);
+    this.adapt();
+    const pr = Math.min(dpr, this.fine);
     const key = `${w}x${h}@${pr}`;
     if (key !== this.size) {
       this.size = key;
@@ -671,14 +784,13 @@ export class World3D {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Voile coloré sur les bords : la teinte de l'heure du jour.
-    const { r, g, b } = this.lights.haze;
-    const veil = (a: number): string => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
-    const edge = ctx.createRadialGradient(w / 2, h * 0.52, h * 0.3, w / 2, h * 0.52, h * 0.68);
-    edge.addColorStop(0, veil(0));
-    edge.addColorStop(1, veil(0.42));
-    ctx.fillStyle = edge;
-    ctx.fillRect(0, 0, w, h);
+    // Voile coloré sur les bords : la teinte de l'heure du jour, posée en CSS.
+    const hz = this.lights.haze;
+    const veil = [hz.r, hz.g, hz.b].map((v) => Math.round(v / 4) * 4).join(',');
+    if (this.veil && veil !== this.veilKey) {
+      this.veilKey = veil;
+      this.veil.style.background = `radial-gradient(circle at 50% 52%, rgba(${veil},0) 44%, rgba(${veil},0.42) 100%)`;
+    }
     const arc = (x: number, y: number, r: number, k: number, col: string): void => {
       const p = this.project(x, y, 30);
       for (const [lw, c, f] of [[8, 'rgba(40,16,6,0.75)', 1], [4.5, col, k]] as const) {

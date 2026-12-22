@@ -116,13 +116,61 @@ export function contact(r: number): THREE.Mesh {
   return m;
 }
 
+const halos = new Map<boolean, THREE.CanvasTexture>();
+/** Halo de lumière ; `beams` : des rayons en éventail. */
+function haloMap(beams: boolean): THREE.CanvasTexture {
+  let t = halos.get(beams);
+  if (!t) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    if (beams) {
+      g.fillStyle = '#fff';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const w = i % 2 ? 0.1 : 0.17;
+        g.beginPath();
+        g.moveTo(128, 128);
+        g.lineTo(128 + Math.cos(a - w) * 128, 128 + Math.sin(a - w) * 128);
+        g.lineTo(128 + Math.cos(a + w) * 128, 128 + Math.sin(a + w) * 128);
+        g.fill();
+      }
+      g.globalCompositeOperation = 'destination-in';
+    }
+    const d = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (const [k, v] of [[0, 1], [0.25, 0.72], [0.5, 0.34], [0.75, 0.1], [1, 0]] as const) d.addColorStop(k, `rgba(255,255,255,${v})`);
+    g.fillStyle = d;
+    g.fillRect(0, 0, 256, 256);
+    // Fond noir : le mélange « écran » ne regarde que la couleur.
+    g.globalCompositeOperation = 'destination-over';
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, 256, 256);
+    t = new THREE.CanvasTexture(c);
+    halos.set(beams, t);
+  }
+  return t;
+}
+/**
+ * Lumière posée à plat (rayon 1, à mettre à l'échelle). Mélange « écran » :
+ * elle éclaircit sans jamais brûler, et coûte bien moins qu'une vraie lampe.
+ */
+export function halo(beams = false): { mesh: THREE.Mesh; set: (color: string, k: number) => void } {
+  const mat = new THREE.MeshBasicMaterial({
+    map: haloMap(beams), transparent: true, depthWrite: false, fog: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mat);
+  mesh.renderOrder = 2;
+  return { mesh, set: (color, k) => void mat.color.set(color).multiplyScalar(k) };
+}
+
 // ————————————————————————————————————— Formes placées (y = hauteur)
 export const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0, ry = 0): THREE.BufferGeometry =>
   new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z);
 export const cyl = (r0: number, r1: number, h: number, x = 0, y = 0, z = 0, n = 20): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y, z);
 export const ball = (r: number, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry =>
-  new THREE.SphereGeometry(r, 18, 12).scale(sx, sy, sz).translate(x, y, z);
+  new THREE.SphereGeometry(r, r < 4.5 ? 8 : r < 11 ? 12 : 16, r < 4.5 ? 5 : r < 11 ? 8 : 10).scale(sx, sy, sz).translate(x, y, z);
 export const cone = (r: number, h: number, x = 0, y = 0, z = 0, n = 8): THREE.BufferGeometry =>
   new THREE.ConeGeometry(r, h, n).translate(x, y, z);
 export const ring = (r: number, t: number, x = 0, y = 0, z = 0): THREE.BufferGeometry =>
